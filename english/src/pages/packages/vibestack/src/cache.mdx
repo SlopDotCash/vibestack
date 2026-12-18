@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # cache.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/cache.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts","kind":"TypeScript","revision":"1e7017ed7741","exportedCount":38,"internalCount":89,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["Memory","dafnyLauncher","inSteadyCheck","installedProgram","recoverIsolatedProgram"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["Memory","openCache","withStableInstallation"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["Memory"]},{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["Key"]},{"relFile":"packages/vibestack/src/emulate/server.ts","route":"/packages/vibestack/src/emulate/server","symbols":["Key"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["installedPackages","otherToolBuild","toolScripts","withExploreTools"]},{"relFile":"packages/vibestack/src/guard.ts","route":"/packages/vibestack/src/guard","symbols":["Why"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["Memory"]},{"relFile":"packages/vibestack/src/parse.ts","route":"/packages/vibestack/src/parse","symbols":["Why"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Memory","certifyInstallation","collectGarbage","dafnyVersion","explainMisses"]},{"relFile":"packages/vibestack/src/prove.ts","route":"/packages/vibestack/src/prove","symbols":["Memory","dafnyLauncher","inSteadyCheck","installedProgram","verifierIdentity"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["Why"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/cache.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts","kind":"TypeScript","revision":"1e7017ed7741","exportedCount":38,"internalCount":89,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["Memory","dafnyLauncher","inSteadyCheck","installedProgram","recoverIsolatedProgram"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["Memory","openCache","withStableInstallation"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["Memory"]},{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["Key"]},{"relFile":"packages/vibestack/src/emulate/server.ts","route":"/packages/vibestack/src/emulate/server","symbols":["Key"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["installedPackages","otherToolBuild","toolScripts","withExploreTools"]},{"relFile":"packages/vibestack/src/guard.ts","route":"/packages/vibestack/src/guard","symbols":["Why"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["Memory"]},{"relFile":"packages/vibestack/src/parse.ts","route":"/packages/vibestack/src/parse","symbols":["Why"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Memory","certifyInstallation","collectGarbage","dafnyVersion","explainMisses"]},{"relFile":"packages/vibestack/src/prove.ts","route":"/packages/vibestack/src/prove","symbols":["Memory","dafnyLauncher","inSteadyCheck","installedProgram","verifierIdentity"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["Why"]}]}} />
 
 ### Data Shape Relationships
 
@@ -62,7 +62,7 @@ classDiagram
 
 ### Memory
 
-*Data Shape* · [cache.ts:1587–1596](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1587-L1596)
+*Data Shape* · [cache.ts:1587–1596](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1587-L1596)
 
 The remembered results of one check: whether it may read them, and every entry it read or wrote.
 
@@ -78,7 +78,7 @@ The remembered results of one check: whether it may read them, and every entry i
 
 ### Why
 
-*Data Shape* · [cache.ts:1600](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1600)
+*Data Shape* · [cache.ts:1600](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1600)
 
 How an entry was keyed, as `cache why` reads it: what it is for, when it was written, and each part as it was, or a long part by its digest.
 
@@ -91,7 +91,7 @@ How an entry was keyed, as `cache why` reads it: what it is for, when it was wri
 
 ### Changed
 
-*Data Shape* · [cache.ts:1999](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1999)
+*Data Shape* · [cache.ts:1999](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1999)
 
 A part of a key that differs between two entries for one subject, by its path: a value inside a part that is JSON is told apart by its own path.
 
@@ -103,7 +103,7 @@ A part of a key that differs between two entries for one subject, by its path: a
 
 ### Miss
 
-*Data Shape* · [cache.ts:2001](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2001)
+*Data Shape* · [cache.ts:2001](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2001)
 
 An entry written for a subject that already had one: the result was produced again because these parts of its key changed.
 
@@ -120,11 +120,11 @@ An entry written for a subject that already had one: the result was produced aga
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Key`** | type | What a key is made of, each part by its name. A part that cannot be known makes the entry one never reused. (map from text to optional text) | [cache.ts:1598](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1598) |
+| **`Key`** | type | What a key is made of, each part by its name. A part that cannot be known makes the entry one never reused. (map from text to optional text) | [cache.ts:1598](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1598) |
 
 ### inSteadyCheck
 
-*Exported Function* · [cache.ts:67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L67)
+*Exported Function* · [cache.ts:67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L67)
 
 Returns yes/no flag.
 
@@ -132,7 +132,7 @@ Returns `!!checking.getStore()`.
 
 ### USE_TOUCH_MS
 
-*Exported Function* · [cache.ts:69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L69)
+*Exported Function* · [cache.ts:69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L69)
 
 Returns number.
 
@@ -142,7 +142,7 @@ Sets the use touch milliseconds (`USE_TOUCH_MS`) to `24 * 60 * 60 * 1000`.
 
 ### certifyInstallation
 
-*Exported Function* · [cache.ts:149–157](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L149-L157)
+*Exported Function* · [cache.ts:149–157](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L149-L157)
 
 ```mermaid
 flowchart TD
@@ -208,7 +208,7 @@ Updates `check.certified = true`.
 
 ### steady
 
-*Exported Function* · [cache.ts:164–191](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L164-L191)
+*Exported Function* · [cache.ts:164–191](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L164-L191)
 
 Run a check, which reads Dafny's installation once: its final certification checks that installation even after a wholly warm run.
 
@@ -218,7 +218,7 @@ Delegates to `withCheckMemo(() => { const check: Check = { programs: new Map(), 
 
 ### withStableInstallation
 
-*Exported Function* · [cache.ts:193–199](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L193-L199)
+*Exported Function* · [cache.ts:193–199](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L193-L199)
 
 Takes `attempt` (function returning async `T`); asynchronously returns `T`.
 
@@ -227,7 +227,7 @@ Takes `attempt` (function returning async `T`); asynchronously returns `T`.
 
 ### installedPackages
 
-*Exported Function* · [cache.ts:948–973](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L948-L973)
+*Exported Function* · [cache.ts:948–973](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L948-L973)
 
 Takes `exe` (text) and `name` (text); returns list of text.
 
@@ -293,7 +293,7 @@ Validates conditions across 12 steps.
 
 ### installedProgram
 
-*Exported Function* · [cache.ts:1138–1259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1138-L1259)
+*Exported Function* · [cache.ts:1138–1259](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1138-L1259)
 
 Takes `root` (text) and `tool` (`keyof typeof TOOL_PACKAGES`); returns optional `Program`.
 
@@ -406,7 +406,7 @@ Validates conditions across 16 steps.
 
 ### verifyIsolatedProgram
 
-*Exported Function* · [cache.ts:1261–1278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1261-L1278)
+*Exported Function* · [cache.ts:1261–1278](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1261-L1278)
 
 Takes `program` (`Program`); returns yes/no flag.
 
@@ -471,7 +471,7 @@ Validates conditions across 11 steps.
 
 ### recoverIsolatedProgram
 
-*Exported Function* · [cache.ts:1280–1314](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1280-L1314)
+*Exported Function* · [cache.ts:1280–1314](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1280-L1314)
 
 Takes `root` (text), `tool` (`keyof typeof TOOL_PACKAGES`), and `current` (`Program`); returns optional `Program`.
 
@@ -546,7 +546,7 @@ Validates conditions across 13 steps.
 
 ### evaluatorForCheck
 
-*Exported Function* · [cache.ts:1316–1318](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1316-L1318)
+*Exported Function* · [cache.ts:1316–1318](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1316-L1318)
 
 Takes `root` (text); returns optional [`Evaluator`](/packages/vibestack/src/installed#evaluator).
 
@@ -554,7 +554,7 @@ Delegates to `checkEvaluator(root)`.
 
 ### stableInstallation
 
-*Exported Function* · [cache.ts:1320–1324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1320-L1324)
+*Exported Function* · [cache.ts:1320–1324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1320-L1324)
 
 Takes `same` (yes/no flag); returns yes/no flag.
 
@@ -570,7 +570,7 @@ Validates conditions across 3 steps.
 
 ### dafnyVersion
 
-*Exported Function* · [cache.ts:1342](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1342)
+*Exported Function* · [cache.ts:1342](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1342)
 
 The version of Dafny on the PATH, or why it could not be read: asked of Dafny only when its installation changed.
 
@@ -580,7 +580,7 @@ Calls `perDafny(readDafnyVersion, (r) => !r.problem)` (What is read of Dafny onc
 
 ### dafnyIdentity
 
-*Exported Function* · [cache.ts:1345](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1345)
+*Exported Function* · [cache.ts:1345](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1345)
 
 The verifier's version, launchers, managed assemblies, and any separately installed .NET host, by their bytes; read again while its version could not be.
 
@@ -590,7 +590,7 @@ Calls `perDafny(readDafnyIdentity, (identity) => identity.version !== undefined)
 
 ### verifierIdentity
 
-*Exported Function* · [cache.ts:1352–1356](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1352-L1356)
+*Exported Function* · [cache.ts:1352–1356](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1352-L1356)
 
 Dafny, told apart by its installation and the solver it is given. A Dafny that could not say its version, as a busy machine can make it, has no identity in this check, rather than another one that names no version.
 
@@ -600,7 +600,7 @@ Calls `perCheck(async () => { const [dafny, z3] = await Promise.all([dafnyIdenti
 
 ### dafnyLauncher
 
-*Exported Function* · [cache.ts:1357–1360](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1357-L1360)
+*Exported Function* · [cache.ts:1357–1360](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1357-L1360)
 
 Returns text.
 
@@ -608,7 +608,7 @@ Calls `installation()`, then returns `now.files ? now.launchers[0] : (findDafny(
 
 ### solver
 
-*Exported Function* · [cache.ts:1362–1365](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1362-L1365)
+*Exported Function* · [cache.ts:1362–1365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1362-L1365)
 
 Returns function returning async `{ path: string; version: string; }`.
 
@@ -616,7 +616,7 @@ Calls `perCheck(() => resolveSolver((at) => { const check = checking.getStore();
 
 ### answeringCode
 
-*Exported Function* · [cache.ts:1396–1405](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1396-L1405)
+*Exported Function* · [cache.ts:1396–1405](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1396-L1405)
 
 The code that decides what a kept run of a tool holds, as [`ANSWERS`](/packages/vibestack/src/action#answers) versions it (action.ts): all of action.ts and run.ts but `SCHEDULING`.
 
@@ -636,7 +636,7 @@ The code that decides what a kept run of a tool holds, as [`ANSWERS`](/packages/
 
 ### isUnsure
 
-*Exported Function* · [cache.ts:1451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1451)
+*Exported Function* · [cache.ts:1451](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1451)
 
 Returns yes/no flag.
 
@@ -644,7 +644,7 @@ Returns the unsure.
 
 ### toolScripts
 
-*Exported Function* · [cache.ts:1455](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1455)
+*Exported Function* · [cache.ts:1455](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1455)
 
 Every tool's script, where it is: a page that runs one of them may run any (explore.ts, [`pageInputs`](/packages/vibestack/src/explore#pageinputs)).
 
@@ -654,7 +654,7 @@ Transforms each item of `[...tools.keys()]`.
 
 ### otherToolBuild
 
-*Exported Function* · [cache.ts:1463–1493](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1463-L1493)
+*Exported Function* · [cache.ts:1463–1493](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1463-L1493)
 
 The same tools in their other build, which a page may reach instead of the copy that runs: the package's bin and exports run the built one while a checkout runs the source. Its scripts are the tools, not page code, and are never followed. The build may be stale or hold other code, in Vibestack's own package (`src/` and `dist/`) as in a project that vendors the tools (`vibestack/`, built into its own `dist/`), so a page that reaches it reads all of it: `digest` gives its bytes, or undefined for a build that is gone or holds anything but files and directories.
 
@@ -728,7 +728,7 @@ flowchart TD
 
 ### toolsCode
 
-*Exported Function* · [cache.ts:1496](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1496)
+*Exported Function* · [cache.ts:1496](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1496)
 
 The code of every tool, which such a page reads (excluding standalone CLI-only subtrees remote, qa, emulate).
 
@@ -736,7 +736,7 @@ Delegates to `code([...tools.keys()].filter((f) => !/^(?:remote|qa|emulate)[\\/]
 
 ### withExploreTools
 
-*Exported Function* · [cache.ts:1523](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1523)
+*Exported Function* · [cache.ts:1523](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1523)
 
 Takes `runsTools` (yes/no flag) and `run` (function returning `T`); returns `T`.
 
@@ -744,7 +744,7 @@ Delegates to `exploreRunsTools.run(runsTools, run)`.
 
 ### withTestsTools
 
-*Exported Function* · [cache.ts:1525](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1525)
+*Exported Function* · [cache.ts:1525](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1525)
 
 Takes `runsTools` (yes/no flag) and `run` (function returning `T`); returns `T`.
 
@@ -752,7 +752,7 @@ Delegates to `testsRunsTools.run(runsTools, run)`.
 
 ### withTracesTools
 
-*Exported Function* · [cache.ts:1527](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1527)
+*Exported Function* · [cache.ts:1527](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1527)
 
 Takes `runsTools` (yes/no flag) and `run` (function returning `T`); returns `T`.
 
@@ -760,7 +760,7 @@ Delegates to `tracesRunsTools.run(runsTools, run)`.
 
 ### withFormalCache
 
-*Exported Function* · [cache.ts:1622–1627](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1622-L1627)
+*Exported Function* · [cache.ts:1622–1627](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1622-L1627)
 
 Takes `directory` (text) and `run` (function returning async `T`); asynchronously returns `T`.
 
@@ -777,7 +777,7 @@ Takes `directory` (text) and `run` (function returning async `T`); asynchronousl
 
 ### entry
 
-*Exported Function* · [cache.ts:1638–1658](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1638-L1658)
+*Exported Function* · [cache.ts:1638–1658](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1638-L1658)
 
 The entry that remembers a result of `stage` for `subject`, under the tools that produce it and `key`. The subject names what the result is for across changes, a unit or a package, so that `cache why` can tell what changed between its entries; it is part of the key, which must still hold everything that decides the result.
 
@@ -801,7 +801,7 @@ Takes `root` (text), `stage` (`Stage`), `subject` (text), `key` (`Key`), and opt
 
 ### recall
 
-*Exported Function* · [cache.ts:1709–1711](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1709-L1711)
+*Exported Function* · [cache.ts:1709–1711](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1709-L1711)
 
 What an entry holds, or undefined. An entry that cannot be read, cut short by a kill or a full disk, is deleted and is a miss.
 
@@ -811,7 +811,7 @@ Returns `recallWithMeta<T>(memory, raw)?.value`.
 
 ### store
 
-*Exported Function* · [cache.ts:1894–1949](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1894-L1949)
+*Exported Function* · [cache.ts:1894–1949](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1894-L1949)
 
 Remember `value` under an entry, unless this process cannot say which tools computed it: then the next check computes it again.
 
@@ -872,7 +872,7 @@ Takes `memory` ([`Memory`](#memory)), `raw` ([`Entry`](#entry)), `value`, and op
 
 ### remembered
 
-*Exported Function* · [cache.ts:1959–1983](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1959-L1983)
+*Exported Function* · [cache.ts:1959–1983](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1959-L1983)
 
 `produce()`, or what it returned the last time for the same key, if that was worth keeping. This is what keeps a check, and an accept, proportional to what changed; only a nightly check reads none of it. Every entry read or written is recorded as used, so that a full check keeps its results while pruning older branches and profiles. A result also names the entries its producer used, the runs of tools beneath it, and a hit keeps those in use too: a change to these tools asks for the result again, and finds the runs still there. Work delayed by a queue reads the same entry once more on admission.
 
@@ -940,7 +940,7 @@ Returns `schedule ? schedule((waited) => waited ? remembered(memory, e, produce,
 
 ### isActionEntry
 
-*Exported Function* · [cache.ts:1986](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1986)
+*Exported Function* · [cache.ts:1986](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1986)
 
 Takes `name` (text); returns yes/no flag.
 
@@ -950,7 +950,7 @@ Returns whether the name starts with "action-" and `ENTRY.test(name)`.
 
 ### openCache
 
-*Exported Function* · [cache.ts:1992–1995](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1992-L1995)
+*Exported Function* · [cache.ts:1992–1995](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1992-L1995)
 
 The cache directory of a project, made if it is not there. Cross-worktree sharing happens read-through via `<git-common-dir>/vibestack-spec-cache/` on miss, avoiding eager cloning and `git` subprocess forks.
 
@@ -960,7 +960,7 @@ Creates directory `cache`, then returns the cache.
 
 ### explainMisses
 
-*Exported Function* · [cache.ts:2043–2094](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2043-L2094)
+*Exported Function* · [cache.ts:2043–2094](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2043-L2094)
 
 Why the cache missed: for each entry written for a subject that already had one, the parts of its key that differ from the nearest earlier entry for that subject, and how often each part differed. A subject whose spec changed shows its input; one whose tools or verifier changed shows that part, down to the value inside it.
 
@@ -1021,7 +1021,7 @@ Takes `root` (text); returns `{ entries: number; misses: Miss[]; parts: Record<s
 
 ### collectGarbage
 
-*Exported Function* · [cache.ts:2136–2140](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2136-L2140)
+*Exported Function* · [cache.ts:2136–2140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2136-L2140)
 
 Keep recent branches and profiles for a month, within the larger of 256 MiB and three times what this check uses; never evict this check's entries.
 
@@ -1045,7 +1045,7 @@ Takes `memory` ([`Memory`](#memory)) and optional `conservative` (yes/no flag).
 
 #### ViewManifest
 
-*Data Shape* · [cache.ts:622–628](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L622-L628)
+*Data Shape* · [cache.ts:622–628](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L622-L628)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -1057,7 +1057,7 @@ Takes `memory` ([`Memory`](#memory)) and optional `conservative` (yes/no flag).
 
 #### Entry
 
-*Data Shape* · [cache.ts:1605](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1605)
+*Data Shape* · [cache.ts:1605](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1605)
 
 An entry of `.spec-cache`, compressed, since a run of the simulator says megabytes: a line of JSON saying how it was keyed ([`Why`](#why)), and the JSON of what it holds.
 
@@ -1073,13 +1073,13 @@ An entry of `.spec-cache`, compressed, since a run of the simulator says megabyt
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`SharedCasInfo`** | type | Dafny's files and their stamps, as installed now: read once for each check ([`steady`](#steady)), and on every call outside one. (`{ casDir: string; fallbackMainCache?: string }` or none) | [cache.ts:43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L43) |
-| **`Check`** | type | `{ installation?: DafnyInstall \| { at: string; files?: undefined }; programs: Map<string, Program \| undefined>; evaluators: Map<string, Evaluator>; cacheDirs: M…` | [cache.ts:44–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L44-L65) |
-| **`PkgDigestEntry`** | type | `{ sig: string; digest: string; at: number }` | [cache.ts:226](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L226) |
-| **`Isolated`** | type | `{ dir: string; entry: string; script?: string }` | [cache.ts:294](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L294) |
-| **`Program`** | type | `{ exe: string; unchanged: () => boolean; verifyIsolated?: () => boolean } & ({ id: string; isolated: Isolated } \| { id: undefined; isolated?: never })` | [cache.ts:295](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L295) |
-| **`VersionUnsaid`** | class | `extends Error` | [cache.ts:1347](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1347) |
-| **`Stage`** | type | `(typeof STAGES)[number]` | [cache.ts:1506](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1506) |
+| **`SharedCasInfo`** | type | Dafny's files and their stamps, as installed now: read once for each check ([`steady`](#steady)), and on every call outside one. (`{ casDir: string; fallbackMainCache?: string }` or none) | [cache.ts:43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L43) |
+| **`Check`** | type | `{ installation?: DafnyInstall \| { at: string; files?: undefined }; programs: Map<string, Program \| undefined>; evaluators: Map<string, Evaluator>; cacheDirs: M…` | [cache.ts:44–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L44-L65) |
+| **`PkgDigestEntry`** | type | `{ sig: string; digest: string; at: number }` | [cache.ts:226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L226) |
+| **`Isolated`** | type | `{ dir: string; entry: string; script?: string }` | [cache.ts:294](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L294) |
+| **`Program`** | type | `{ exe: string; unchanged: () => boolean; verifyIsolated?: () => boolean } & ({ id: string; isolated: Isolated } \| { id: undefined; isolated?: never })` | [cache.ts:295](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L295) |
+| **`VersionUnsaid`** | class | `extends Error` | [cache.ts:1347](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1347) |
+| **`Stage`** | type | `(typeof STAGES)[number]` | [cache.ts:1506](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1506) |
 
 :::
 
@@ -1087,7 +1087,7 @@ An entry of `.spec-cache`, compressed, since a run of the simulator says megabyt
 
 #### zstdFast
 
-*Internal Helper* · [cache.ts:35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L35)
+*Internal Helper* · [cache.ts:35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L35)
 
 Takes `input` (text or `Uint8Array`).
 
@@ -1095,7 +1095,7 @@ Delegates to `zstdCompressSync(input, ZSTD_FAST)`.
 
 #### zstdDecompressBounded
 
-*Internal Helper* · [cache.ts:36](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L36)
+*Internal Helper* · [cache.ts:36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L36)
 
 Takes `input` (`Buffer`).
 
@@ -1103,7 +1103,7 @@ Delegates to `zstdDecompressSync(input, { maxOutputLength: MAX_DECOMPRESS_BYTES 
 
 #### gunzipBounded
 
-*Internal Helper* · [cache.ts:37](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L37)
+*Internal Helper* · [cache.ts:37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L37)
 
 Takes `input` (`Buffer`).
 
@@ -1111,7 +1111,7 @@ Delegates to `gunzipSync(input, { maxOutputLength: MAX_DECOMPRESS_BYTES })`.
 
 #### hashFileBytes
 
-*Internal Helper* · [cache.ts:38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L38)
+*Internal Helper* · [cache.ts:38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L38)
 
 Takes `file` (text).
 
@@ -1119,7 +1119,7 @@ Delegates to `createHash("sha256").update(fs.readFileSync(file)).digest("hex")`.
 
 #### pendingLimit
 
-*Internal Helper* · [cache.ts:75–77](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L75-L77)
+*Internal Helper* · [cache.ts:75–77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L75-L77)
 
 Takes `check` (`Check`); returns yes/no flag.
 
@@ -1127,7 +1127,7 @@ Returns whether `check.pending.size + check.pendingDafny.size` is at least the m
 
 #### includePrograms
 
-*Internal Helper* · [cache.ts:79–87](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L79-L87)
+*Internal Helper* · [cache.ts:79–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L79-L87)
 
 Takes `check` (`Check`) and optional `scope` ("all" or "lsc").
 
@@ -1150,7 +1150,7 @@ flowchart TD
 
 #### resetPending
 
-*Internal Helper* · [cache.ts:89–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L89-L96)
+*Internal Helper* · [cache.ts:89–96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L89-L96)
 
 Takes `check` (`Check`).
 
@@ -1163,7 +1163,7 @@ Takes `check` (`Check`).
 
 #### verifyPrograms
 
-*Internal Helper* · [cache.ts:98–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L98-L107)
+*Internal Helper* · [cache.ts:98–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L98-L107)
 
 Takes `check` (`Check`) and `scope` ("none", "lsc", or "all"); returns yes/no flag.
 
@@ -1205,7 +1205,7 @@ flowchart TD
 
 #### publishChecked
 
-*Internal Helper* · [cache.ts:109–117](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L109-L117)
+*Internal Helper* · [cache.ts:109–117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L109-L117)
 
 Takes optional `check`.
 
@@ -1243,7 +1243,7 @@ flowchart TD
 
 #### publishDafny
 
-*Internal Helper* · [cache.ts:119–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L119-L147)
+*Internal Helper* · [cache.ts:119–147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L119-L147)
 
 Takes `check` (`Check`) and optional `complete` (yes/no flag).
 
@@ -1298,7 +1298,7 @@ flowchart TD
 
 #### installation
 
-*Internal Helper* · [cache.ts:159–162](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L159-L162)
+*Internal Helper* · [cache.ts:159–162](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L159-L162)
 
 Returns `DafnyInstall | { at: string; files?: undefined; }`.
 
@@ -1306,7 +1306,7 @@ Calls `checking.getStore()`, then returns `scope ? (scope.installation ??= readD
 
 #### perCheck
 
-*Internal Helper* · [cache.ts:201–210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L201-L210)
+*Internal Helper* · [cache.ts:201–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L201-L210)
 
 Takes `read` (function returning async `T`); returns function returning async `T`.
 
@@ -1319,7 +1319,7 @@ Takes `read` (function returning async `T`); returns function returning async `T
 
 #### TOOL_PACKAGES
 
-*Configuration Table* · [cache.ts:212–215](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L212-L215)
+*Configuration Table* · [cache.ts:212–215](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L212-L215)
 
 | Key | Value |
 | :--- | :--- |
@@ -1328,7 +1328,7 @@ Takes `read` (function returning async `T`); returns function returning async `T
 
 #### toolScriptName
 
-*Internal Helper* · [cache.ts:216](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L216)
+*Internal Helper* · [cache.ts:216](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L216)
 
 Takes `tool` (`keyof typeof TOOL_PACKAGES`); returns "simulator" or "lsc-worker".
 
@@ -1336,7 +1336,7 @@ Returns tool === "quint" ? "simulator" : "lsc-worker.
 
 #### toolScriptPath
 
-*Internal Helper* · [cache.ts:217](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L217)
+*Internal Helper* · [cache.ts:217](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L217)
 
 Takes `tool` (`keyof typeof TOOL_PACKAGES`).
 
@@ -1344,7 +1344,7 @@ Builds a temporary path alongside the destination.
 
 #### isSkippedToolFile
 
-*Internal Helper* · [cache.ts:219–223](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L219-L223)
+*Internal Helper* · [cache.ts:219–223](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L219-L223)
 
 Takes `pkgName` (text) and `entryName` (text); returns yes/no flag.
 
@@ -1352,13 +1352,13 @@ Returns whether `/\.map$/i.test(entryName)` or `/\.md$/i.test(entryName)` or `SK
 
 #### pkgDigestsFile
 
-*Internal Helper* · [cache.ts:230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L230)
+*Internal Helper* · [cache.ts:230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L230)
 
 Builds a temporary path alongside the destination.
 
 #### loadPkgDigests
 
-*Internal Helper* · [cache.ts:232–249](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L232-L249)
+*Internal Helper* · [cache.ts:232–249](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L232-L249)
 
 Returns map from text to `PkgDigestEntry`.
 
@@ -1392,7 +1392,7 @@ flowchart TD
 
 #### flushPkgDigests
 
-*Internal Helper* · [cache.ts:251–272](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L251-L272)
+*Internal Helper* · [cache.ts:251–272](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L251-L272)
 
 ```mermaid
 flowchart TD
@@ -1429,7 +1429,7 @@ flowchart TD
 
 #### cachedPkgDigest
 
-*Internal Helper* · [cache.ts:274–289](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L274-L289)
+*Internal Helper* · [cache.ts:274–289](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L274-L289)
 
 Takes `dir` (text), `sig` (text), and `compute` (function returning text); returns text.
 
@@ -1448,7 +1448,7 @@ Takes `dir` (text), `sig` (text), and `compute` (function returning text); retur
 
 #### packageName
 
-*Internal Helper* · [cache.ts:291](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L291)
+*Internal Helper* · [cache.ts:291](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L291)
 
 Takes `name` (text); returns yes/no flag.
 
@@ -1456,7 +1456,7 @@ Delegates to `/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(name)`.
 
 #### nodeFlags
 
-*Internal Helper* · [cache.ts:293](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L293)
+*Internal Helper* · [cache.ts:293](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L293)
 
 Returns text.
 
@@ -1464,7 +1464,7 @@ Serializes `NODE_FLAGS.map((name) => process.env[name] ?? "")` to JSON.
 
 #### isoIndexPath
 
-*Internal Helper* · [cache.ts:298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L298)
+*Internal Helper* · [cache.ts:298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L298)
 
 Takes `index` (text); returns text.
 
@@ -1472,7 +1472,7 @@ Delegates to `index.replace(/\.json\.zst$/, ".iso.zst")`.
 
 #### viewManifestPath
 
-*Internal Helper* · [cache.ts:299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L299)
+*Internal Helper* · [cache.ts:299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L299)
 
 Takes `view` (text).
 
@@ -1480,7 +1480,7 @@ Builds a temporary path alongside the destination.
 
 #### leasesDir
 
-*Internal Helper* · [cache.ts:300](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L300)
+*Internal Helper* · [cache.ts:300](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L300)
 
 Takes [`cacheDir`](/packages/vibestack/src/remote/machine#cachedir) (text).
 
@@ -1488,7 +1488,7 @@ Builds a temporary path alongside the destination.
 
 #### locksDir
 
-*Internal Helper* · [cache.ts:301](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L301)
+*Internal Helper* · [cache.ts:301](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L301)
 
 Takes [`cacheDir`](/packages/vibestack/src/remote/machine#cachedir) (text).
 
@@ -1496,7 +1496,7 @@ Builds a temporary path alongside the destination.
 
 #### acquireViewLease
 
-*Internal Helper* · [cache.ts:305–326](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L305-L326)
+*Internal Helper* · [cache.ts:305–326](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L305-L326)
 
 Takes [`cacheDir`](/packages/vibestack/src/remote/machine#cachedir) (text) and `viewName` (text).
 
@@ -1535,7 +1535,7 @@ flowchart TD
 
 #### writeOnceAtomic
 
-*Internal Helper* · [cache.ts:328–342](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L328-L342)
+*Internal Helper* · [cache.ts:328–342](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L328-L342)
 
 Takes `target` (text), `bytes` (`Buffer`), and `expectedDigest` (text).
 
@@ -1563,7 +1563,7 @@ flowchart TD
 
 #### buildSourceDirs
 
-*Internal Helper* · [cache.ts:344–349](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L344-L349)
+*Internal Helper* · [cache.ts:344–349](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L344-L349)
 
 Takes `graphDirs` (list of text) and `isolatedRoot` (text); returns list of `{ prefix: string; dst: any; }`.
 
@@ -1571,7 +1571,7 @@ Sorts `graphDirs.map((dir, index) => ({ prefix: dir + path.sep, dst: path.join(i
 
 #### verifyHardlinkCtimeOnly
 
-*Internal Helper* · [cache.ts:351–379](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L351-L379)
+*Internal Helper* · [cache.ts:351–379](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L351-L379)
 
 Takes `file` (text), `prevDev` (`bigint`), `prevIno` (`bigint`), `prevSize` (`bigint`), `prevMtimeNs` (`bigint`), `ownerMode` (`bigint`), and `sourceDirs` (list of `{ prefix: string; dst: string }`).
 
@@ -1619,7 +1619,7 @@ flowchart TD
 
 #### verifyObservedFiles
 
-*Internal Helper* · [cache.ts:381–402](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L381-L402)
+*Internal Helper* · [cache.ts:381–402](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L381-L402)
 
 Takes `observations` (map from text to text), `links` (map from text to text), `graph` (list of `{ dir: string }`), and `isolatedRoot` (text); returns yes/no flag.
 
@@ -1659,7 +1659,7 @@ flowchart TD
 
 #### verifyParsedSourceFiles
 
-*Internal Helper* · [cache.ts:404–421](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L404-L421)
+*Internal Helper* · [cache.ts:404–421](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L404-L421)
 
 Takes `parsedFiles` (list of [`ParsedStamp`](/packages/vibestack/src/toolchain)), `parsedLinks` (list of [`ParsedStamp`](/packages/vibestack/src/toolchain)), and `sourceDirs` (list of `{ prefix: string; dst: string }`); returns yes/no flag.
 
@@ -1694,7 +1694,7 @@ flowchart TD
 
 #### sleepSync
 
-*Internal Helper* · [cache.ts:423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L423)
+*Internal Helper* · [cache.ts:423](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L423)
 
 Takes `ms` (number); returns "ok", "not-equal", or "timed-out".
 
@@ -1702,7 +1702,7 @@ Delegates to `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`.
 
 #### acquireProgramLock
 
-*Internal Helper* · [cache.ts:424–436](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L424-L436)
+*Internal Helper* · [cache.ts:424–436](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L424-L436)
 
 Takes `lockFile` (text) and optional `view` (text); returns optional function returning `void)`.
 
@@ -1732,7 +1732,7 @@ flowchart TD
 
 #### virtualStore
 
-*Internal Helper* · [cache.ts:438–441](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L438-L441)
+*Internal Helper* · [cache.ts:438–441](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L438-L441)
 
 Takes `dir` (text); returns optional text.
 
@@ -1742,7 +1742,7 @@ Takes `dir` (text); returns optional text.
 
 #### pnpmSearchPaths
 
-*Internal Helper* · [cache.ts:443–449](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L443-L449)
+*Internal Helper* · [cache.ts:443–449](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L443-L449)
 
 Takes `from` (text) and [`store`](#store) (text); returns list of text.
 
@@ -1753,7 +1753,7 @@ Takes `from` (text) and [`store`](#store) (text); returns list of text.
 
 #### shimNode
 
-*Internal Helper* · [cache.ts:451–478](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L451-L478)
+*Internal Helper* · [cache.ts:451–478](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L451-L478)
 
 Takes `exe` (text), `text` (text), and `observe` (function returning yes/no flag); returns optional text.
 
@@ -1821,7 +1821,7 @@ flowchart TD
 
 #### launcherInputs
 
-*Internal Helper* · [cache.ts:504–558](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L504-L558)
+*Internal Helper* · [cache.ts:504–558](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L504-L558)
 
 Takes `exe` (text), `packageDir` (text), and `exists` (function returning yes/no flag); returns optional `{ digest: string; entry: string; }`.
 
@@ -1879,7 +1879,7 @@ Takes `exe` (text), `packageDir` (text), and `exists` (function returning yes/no
 
 #### isStamps
 
-*Internal Helper* · [cache.ts:560–561](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L560-L561)
+*Internal Helper* · [cache.ts:560–561](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L560-L561)
 
 Takes `value`; returns yes/no flag.
 
@@ -1887,7 +1887,7 @@ Returns `Array.isArray(value) && value.every((entry) => Array.isArray(entry) && 
 
 #### readStampList
 
-*Internal Helper* · [cache.ts:563–565](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L563-L565)
+*Internal Helper* · [cache.ts:563–565](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L563-L565)
 
 Takes `value`; returns optional list of `[string, string]`.
 
@@ -1895,7 +1895,7 @@ Returns `decodeStamps(value)` (falling back to `(isStamps(value) ? value : undef
 
 #### readProgram
 
-*Internal Helper* · [cache.ts:567–620](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L567-L620)
+*Internal Helper* · [cache.ts:567–620](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L567-L620)
 
 Takes `index` (text), `key` (text), and `needsScript` (yes/no flag); returns optional `{ id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean; }`.
 
@@ -1948,7 +1948,7 @@ Takes `index` (text), `key` (text), and `needsScript` (yes/no flag); returns opt
 
 #### readViewManifest
 
-*Internal Helper* · [cache.ts:630–643](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L630-L643)
+*Internal Helper* · [cache.ts:630–643](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L630-L643)
 
 Takes `view` (text); returns optional [`ViewManifest`](#viewmanifest).
 
@@ -1964,7 +1964,7 @@ Takes `view` (text); returns optional [`ViewManifest`](#viewmanifest).
 
 #### packageFileEntry
 
-*Internal Helper* · [cache.ts:645–649](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L645-L649)
+*Internal Helper* · [cache.ts:645–649](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L645-L649)
 
 Takes `name` (text), `target` (optional text), `stamp` (optional text), and `digest` (text); returns text.
 
@@ -1972,7 +1972,7 @@ Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the stamp i
 
 #### packageContents
 
-*Internal Helper* · [cache.ts:651–696](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L651-L696)
+*Internal Helper* · [cache.ts:651–696](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L651-L696)
 
 Takes `root` (text), `pkgName` (text), `observed` (function returning yes/no flag), `observations` (map from text to text), `links` (map from text to text), and optional `isolated` (yes/no flag); returns text.
 
@@ -2035,7 +2035,7 @@ flowchart TD
 
 #### packageGraph
 
-*Internal Helper* · [cache.ts:698–946](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L698-L946)
+*Internal Helper* · [cache.ts:698–946](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L698-L946)
 
 Takes `exe` (text), `name` (text), and optional `skipPackages` (list of text); returns `{ graph: { dir: string; name: string; version: string; dependencies: [string, number | null][]; }[]; roots: (number | "" | undefined)[]; main: string; contents: (root: string, pkg…`.
 
@@ -2259,7 +2259,7 @@ Takes `exe` (text), `name` (text), and optional `skipPackages` (list of text); r
 
 #### viewByteSize
 
-*Internal Helper* · [cache.ts:982–1002](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L982-L1002)
+*Internal Helper* · [cache.ts:982–1002](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L982-L1002)
 
 Takes `viewDir` (text); returns number.
 
@@ -2303,7 +2303,7 @@ flowchart TD
 
 #### resolvedNodeForShim
 
-*Internal Helper* · [cache.ts:1004–1018](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1004-L1018)
+*Internal Helper* · [cache.ts:1004–1018](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1004-L1018)
 
 Takes `exe` (text); returns text.
 
@@ -2348,7 +2348,7 @@ flowchart TD
 
 #### touchIfStale
 
-*Internal Helper* · [cache.ts:1020–1026](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1020-L1026)
+*Internal Helper* · [cache.ts:1020–1026](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1020-L1026)
 
 Takes `target` (text) and optional `maxAgeMs` (number).
 
@@ -2360,7 +2360,7 @@ Takes `target` (text) and optional `maxAgeMs` (number).
 
 #### activeLeasedViews
 
-*Internal Helper* · [cache.ts:1028–1047](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1028-L1047)
+*Internal Helper* · [cache.ts:1028–1047](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1028-L1047)
 
 Takes [`cacheDir`](/packages/vibestack/src/remote/machine#cachedir) (text) and optional `excludePid` (number); returns set of text.
 
@@ -2399,7 +2399,7 @@ flowchart TD
 
 #### pruneOrphanedIsoIndices
 
-*Internal Helper* · [cache.ts:1049–1057](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1049-L1057)
+*Internal Helper* · [cache.ts:1049–1057](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1049-L1057)
 
 Takes `installationsDir` (text).
 
@@ -2423,7 +2423,7 @@ flowchart TD
 
 #### prunePrograms
 
-*Internal Helper* · [cache.ts:1059–1134](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1059-L1134)
+*Internal Helper* · [cache.ts:1059–1134](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1059-L1134)
 
 Takes `programsDir` (text), `keepViews` (set of text), and [`cacheDir`](/packages/vibestack/src/remote/machine#cachedir) (text).
 
@@ -2488,7 +2488,7 @@ Takes `programsDir` (text), `keepViews` (set of text), and [`cacheDir`](/package
 
 #### perDafny
 
-*Internal Helper* · [cache.ts:1330–1339](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1330-L1339)
+*Internal Helper* · [cache.ts:1330–1339](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1330-L1339)
 
 What is read of Dafny once for its installation as it is now: its launchers and its assemblies. A process that outlives a reinstall, as `watch` does, reads it again. A value `kept` refuses is read again next time.
 
@@ -2503,13 +2503,13 @@ Takes `read` (function returning async `T`) and optional `kept` (function return
 
 #### ext
 
-*Internal Helper* · [cache.ts:1367](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1367)
+*Internal Helper* · [cache.ts:1367](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1367)
 
 Calls `path.extname(import.meta.filename)`.
 
 #### codeWithout
 
-*Internal Helper* · [cache.ts:1385–1393](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1385-L1393)
+*Internal Helper* · [cache.ts:1385–1393](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1385-L1393)
 
 A script's code, named as [`loadTools`](#loadtools) names it, without the top-level declarations `left` names.
 
@@ -2519,7 +2519,7 @@ Calls `tokenize(text)`, if the tokens is missing, delegates to `sha(text)`, sets
 
 #### loadTools
 
-*Internal Helper* · [cache.ts:1415–1449](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1415-L1449)
+*Internal Helper* · [cache.ts:1415–1449](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1415-L1449)
 
 The tools' own scripts, as source or as built: `TOOL_DIRS`, never the projects below them (examples, Studio, the tools' own tests), whose checks rewrite their gen/ while this one reads, and every script they import. Read once, as this process loads them, so that a key names the code that runs, however the files change after. A script is named by its tokens and the line breaks between them, which decide what it does, and not by its comments or indentation, so that rewording a comment runs nothing again; that name is remembered across processes while the file is unchanged, from before it was read.
 
@@ -2571,7 +2571,7 @@ flowchart TD
 
 #### code
 
-*Internal Helper* · [cache.ts:1453](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1453)
+*Internal Helper* · [cache.ts:1453](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1453)
 
 The code of these scripts, by their names and tokens.
 
@@ -2581,7 +2581,7 @@ Delegates to `sha(...files.sort().map((f) => `$\{f\}\0$\{tools.get(f)?.code\}`))
 
 #### closure
 
-*Internal Helper* · [cache.ts:1498–1502](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1498-L1502)
+*Internal Helper* · [cache.ts:1498–1502](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1498-L1502)
 
 The scripts that run when these do.
 
@@ -2595,7 +2595,7 @@ Takes `roots` (list of text); returns list of text.
 
 #### existingTools
 
-*Internal Helper* · [cache.ts:1537](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1537)
+*Internal Helper* · [cache.ts:1537](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1537)
 
 Takes `names` (list of text); returns list of text.
 
@@ -2603,7 +2603,7 @@ Filters `names.map((f) => f + ext)` to items where the tools already contains `f
 
 #### existingClosure
 
-*Internal Helper* · [cache.ts:1538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1538)
+*Internal Helper* · [cache.ts:1538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1538)
 
 Takes `names` (list of text); returns list of text.
 
@@ -2611,7 +2611,7 @@ Delegates to `closure(...names.filter((f) => tools.has(f + ext)))` (The scripts 
 
 #### toolchainId
 
-*Internal Helper* · [cache.ts:1541–1584](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1541-L1584)
+*Internal Helper* · [cache.ts:1541–1584](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1541-L1584)
 
 Takes `root` (text), `stage` (`Stage`), and optional `runsTools` (yes/no flag); asynchronously returns optional `Key`.
 
@@ -2704,7 +2704,7 @@ flowchart TD
 
 #### localCache
 
-*Internal Helper* · [cache.ts:1608–1617](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1608-L1617)
+*Internal Helper* · [cache.ts:1608–1617](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1608-L1617)
 
 Takes `root` (text).
 
@@ -2712,7 +2712,7 @@ Calls `checking.getStore()`, if the scope is missing, delegates to `cacheDirecto
 
 #### sharedCache
 
-*Internal Helper* · [cache.ts:1619](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1619)
+*Internal Helper* · [cache.ts:1619](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1619)
 
 Takes `name` (text).
 
@@ -2720,7 +2720,7 @@ Returns `isActionEntry(name) ? formalCache.getStore() : undefined`.
 
 #### cacheFile
 
-*Internal Helper* · [cache.ts:1620](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1620)
+*Internal Helper* · [cache.ts:1620](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1620)
 
 Takes `root` (text) and `name` (text).
 
@@ -2728,7 +2728,7 @@ Builds a temporary path alongside the destination.
 
 #### shownPart
 
-*Internal Helper* · [cache.ts:1630–1631](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1630-L1631)
+*Internal Helper* · [cache.ts:1630–1631](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1630-L1631)
 
 Takes `part` (optional text); returns text.
 
@@ -2736,7 +2736,7 @@ Returns whether `part === undefined ? "(unknown)" : part.length <= SHOWN_PART ? 
 
 #### use
 
-*Internal Helper* · [cache.ts:1661–1681](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1661-L1681)
+*Internal Helper* · [cache.ts:1661–1681](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1661-L1681)
 
 Entries are deleted when unused for a while (see collectGarbage), so a hit says the entry is in use.
 
@@ -2792,7 +2792,7 @@ flowchart TD
 
 #### projectedEntry
 
-*Internal Helper* · [cache.ts:1682–1687](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1682-L1687)
+*Internal Helper* · [cache.ts:1682–1687](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1682-L1687)
 
 Takes `memory` ([`Memory`](#memory)) and `at` ([`Entry`](#entry)); returns optional [`Entry`](#entry).
 
@@ -2800,7 +2800,7 @@ Returns nothing (`undefined`) if the memory's action projection is missing or th
 
 #### dirGzSet
 
-*Internal Helper* · [cache.ts:1688–1697](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1688-L1697)
+*Internal Helper* · [cache.ts:1688–1697](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1688-L1697)
 
 Takes `check` (`Check`) and `dir` (text); returns set of text.
 
@@ -2835,7 +2835,7 @@ flowchart TD
 
 #### recallWithMeta
 
-*Internal Helper* · [cache.ts:1698–1707](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1698-L1707)
+*Internal Helper* · [cache.ts:1698–1707](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1698-L1707)
 
 Takes `memory` ([`Memory`](#memory)) and `raw` ([`Entry`](#entry)); returns optional `{ value: T; stale: boolean; }`.
 
@@ -2877,7 +2877,7 @@ flowchart TD
 
 #### resolveSharedCas
 
-*Internal Helper* · [cache.ts:1713–1763](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1713-L1763)
+*Internal Helper* · [cache.ts:1713–1763](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1713-L1763)
 
 Takes `root` (text); returns `SharedCasInfo`.
 
@@ -2942,7 +2942,7 @@ flowchart TD
 
 #### linkOrCloneFile
 
-*Internal Helper* · [cache.ts:1765–1782](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1765-L1782)
+*Internal Helper* · [cache.ts:1765–1782](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1765-L1782)
 
 Takes `source` (text) and `dest` (text); returns yes/no flag.
 
@@ -2959,7 +2959,7 @@ Takes `source` (text) and `dest` (text); returns yes/no flag.
 
 #### writeCacheReceipt
 
-*Internal Helper* · [cache.ts:1784–1803](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1784-L1803)
+*Internal Helper* · [cache.ts:1784–1803](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1784-L1803)
 
 Takes `root` (text), `file` (text), and `bytes` (`Buffer`).
 
@@ -3004,7 +3004,7 @@ flowchart TD
 
 #### parseReceipt
 
-*Internal Helper* · [cache.ts:1805–1810](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1805-L1810)
+*Internal Helper* · [cache.ts:1805–1810](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1805-L1810)
 
 Takes `bytes` (`Buffer`) and `decompress` (function returning `Buffer`); returns `T`.
 
@@ -3012,7 +3012,7 @@ Calls `decompress(bytes).toString("utf8")`, calls `text.indexOf("\n")`, throws a
 
 #### readReceiptWithMeta
 
-*Internal Helper* · [cache.ts:1812–1892](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1812-L1892)
+*Internal Helper* · [cache.ts:1812–1892](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L1812-L1892)
 
 Takes `memory` ([`Memory`](#memory)), `name`, and `file`; returns optional `{ value: T; stale: boolean; }`.
 
@@ -3087,7 +3087,7 @@ Takes `memory` ([`Memory`](#memory)), `name`, and `file`; returns optional `{ va
 
 #### leaves
 
-*Internal Helper* · [cache.ts:2003–2015](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2003-L2015)
+*Internal Helper* · [cache.ts:2003–2015](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2003-L2015)
 
 Takes `parts` (map from text to text); returns map from text to text.
 
@@ -3120,7 +3120,7 @@ flowchart TD
 
 #### isWhy
 
-*Internal Helper* · [cache.ts:2017–2020](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2017-L2020)
+*Internal Helper* · [cache.ts:2017–2020](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2017-L2020)
 
 Takes `value`; returns yes/no flag.
 
@@ -3128,7 +3128,7 @@ Returns `typeof value === "object" && value !== null && "stage" in value && STAG
 
 #### keyedEntries
 
-*Internal Helper* · [cache.ts:2023–2036](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2023-L2036)
+*Internal Helper* · [cache.ts:2023–2036](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2023-L2036)
 
 How each entry in the project's cache was keyed: its first line, or nothing for an entry that cannot be read.
 
@@ -3138,7 +3138,7 @@ Calls `cacheDirectory(root)`, returns an empty list if `!fs.existsSync(directory
 
 #### pruneSharedCas
 
-*Internal Helper* · [cache.ts:2100–2114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2100-L2114)
+*Internal Helper* · [cache.ts:2100–2114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2100-L2114)
 
 Takes `root` (text) and `inUse` (set of text).
 
@@ -3183,7 +3183,7 @@ flowchart TD
 
 #### pruneProofShared
 
-*Internal Helper* · [cache.ts:2116–2133](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2116-L2133)
+*Internal Helper* · [cache.ts:2116–2133](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2116-L2133)
 
 Takes `root` (text).
 
@@ -3222,7 +3222,7 @@ flowchart TD
 
 #### isTransientCacheTemp
 
-*Internal Helper* · [cache.ts:2142](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2142)
+*Internal Helper* · [cache.ts:2142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2142)
 
 Takes `name` (text); returns yes/no flag.
 
@@ -3230,7 +3230,7 @@ Returns whether the name ends with ".tmp" or the name ends with ".seed" or the n
 
 #### pruneCache
 
-*Internal Helper* · [cache.ts:2144–2178](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L2144-L2178)
+*Internal Helper* · [cache.ts:2144–2178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/cache.ts#L2144-L2178)
 
 Takes `directory` (text), `inUse` (set of text), optional `owns` (function returning yes/no flag), optional `maxEntries` (number), optional `conservative` (yes/no flag), and optional `baseBudget` (number).
 

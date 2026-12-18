@@ -9,13 +9,13 @@ import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
 
 # helpers.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/test/helpers.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts","kind":"TypeScript","revision":"aa7b687147c7","exportedCount":35,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["onBox"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["BOOTSTRAP"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/test/helpers.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts","kind":"TypeScript","revision":"aa7b687147c7","exportedCount":35,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["onBox"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["BOOTSTRAP"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### LaptopFixtureOptions
 
-*Data Shape* · [helpers.ts:189–195](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L189-L195)
+*Data Shape* · [helpers.ts:189–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L189-L195)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -29,7 +29,7 @@ import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
 
 ### dirs
 
-*Exported Function* · [helpers.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L12)
+*Exported Function* · [helpers.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L12)
 
 Returns list of text.
 
@@ -37,13 +37,13 @@ Sets the dirs to an empty list.
 
 ### registerCleanup
 
-*Exported Function* · [helpers.ts:13–17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L13-L17)
+*Exported Function* · [helpers.ts:13–17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L13-L17)
 
 Calls `afterAll(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, fo…`.
 
 ### repo
 
-*Exported Function* · [helpers.ts:19–30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L19-L30)
+*Exported Function* · [helpers.ts:19–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L19-L30)
 
 Takes `files` (map from text to text); returns text.
 
@@ -67,7 +67,7 @@ Iterates over entries across 10 steps.
 
 ### write
 
-*Exported Function* · [helpers.ts:32–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L32-L35)
+*Exported Function* · [helpers.ts:32–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L32-L35)
 
 Takes `dir` (text), `file` (text), and `body` (text).
 
@@ -75,7 +75,7 @@ Creates directory `path.dirname(path.join(dir, file))`, then writes file `path.j
 
 ### fakeTools
 
-*Exported Function* · [helpers.ts:37–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L37-L43)
+*Exported Function* · [helpers.ts:37–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L37-L43)
 
 Returns `{ cache: any; bin: any; script: (name: string, body: string) => void; }`.
 
@@ -111,7 +111,7 @@ Returns `cache`, `bin`, and `script`.
 
 ### read
 
-*Exported Function* · [helpers.ts:45](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L45)
+*Exported Function* · [helpers.ts:45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L45)
 
 Takes `dir` (text) and `file` (text).
 
@@ -119,7 +119,7 @@ Reads file `path.join(dir, file)`.
 
 ### git
 
-*Exported Function* · [helpers.ts:46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L46)
+*Exported Function* · [helpers.ts:46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L46)
 
 Takes `dir` (text) and `args` (list of text).
 
@@ -127,7 +127,7 @@ Trims whitespace from `execFileSync("git", args, { cwd: dir, encoding: "utf8" })
 
 ### opts
 
-*Configuration Table* · [helpers.ts:47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L47)
+*Configuration Table* · [helpers.ts:47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L47)
 
 | Key | Value |
 | :--- | :--- |
@@ -136,7 +136,7 @@ Trims whitespace from `execFileSync("git", args, { cwd: dir, encoding: "utf8" })
 
 ### sleep
 
-*Exported Function* · [helpers.ts:48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L48)
+*Exported Function* · [helpers.ts:48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L48)
 
 Takes `ms` (number); asynchronously returns any value.
 
@@ -144,7 +144,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 ### until
 
-*Exported Function* · [helpers.ts:50–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L50-L58)
+*Exported Function* · [helpers.ts:50–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L50-L58)
 
 Takes `readFn` (optional function returning `T`), `what` (text), and optional `ms` (number); asynchronously returns `T`.
 
@@ -163,7 +163,7 @@ Iterates over entries across 2 steps.
 
 ### BOOTSTRAP
 
-*Exported Function* · [helpers.ts:60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L60)
+*Exported Function* · [helpers.ts:60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L60)
 
 Builds a temporary path alongside the destination.
 
@@ -171,7 +171,7 @@ Builds a temporary path alongside the destination.
 
 ### FAKE_NODE
 
-*Exported Function* · [helpers.ts:61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L61)
+*Exported Function* · [helpers.ts:61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L61)
 
 Returns `"9.9.9"`.
 
@@ -181,7 +181,7 @@ Sets the fake node (`FAKE_NODE`) to "9.9.9".
 
 ### hasXz
 
-*Exported Function* · [helpers.ts:62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L62)
+*Exported Function* · [helpers.ts:62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L62)
 
 Returns yes/no flag.
 
@@ -191,7 +191,7 @@ Sets the has xz to whether `spawnSync("xz", ["--version"]).status` is 0.
 
 ### fakeToolchain
 
-*Exported Function* · [helpers.ts:64–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L64-L75)
+*Exported Function* · [helpers.ts:64–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L64-L75)
 
 Returns text.
 
@@ -214,7 +214,7 @@ Returns text.
 
 ### jobKey
 
-*Exported Function* · [helpers.ts:77–81](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L77-L81)
+*Exported Function* · [helpers.ts:77–81](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L77-L81)
 
 Takes `seed` (text); returns [`JobKey`](/packages/vibestack/src/remote/wire).
 
@@ -232,7 +232,7 @@ Validates conditions across 3 steps.
 
 ### BOX
 
-*Exported Function* · [helpers.ts:83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L83)
+*Exported Function* · [helpers.ts:83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L83)
 
 Builds a temporary path alongside the destination.
 
@@ -240,7 +240,7 @@ Builds a temporary path alongside the destination.
 
 ### GATE
 
-*Exported Function* · [helpers.ts:84](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L84)
+*Exported Function* · [helpers.ts:84](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L84)
 
 Returns `"n=0; while [ ! -f go ] && [ $n -lt 900 ]; do sleep 0.2; n=$((n+1)); done"`.
 
@@ -250,7 +250,7 @@ Sets the gate (`GATE`) to "n=0; while [ ! -f go ] && [ $n -lt 900 ]; do sleep 0.
 
 ### isAck
 
-*Exported Function* · [helpers.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L85)
+*Exported Function* · [helpers.ts:85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L85)
 
 Takes `line` (`Numbered<FromBox>` or [`Link`](/packages/vibestack/src/remote/wire)); returns yes/no flag.
 
@@ -258,7 +258,7 @@ Returns !("frame" in line) && line.t === "ack.
 
 ### boxFor
 
-*Exported Function* · [helpers.ts:87–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L87-L107)
+*Exported Function* · [helpers.ts:87–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L87-L107)
 
 Takes `script` (text), optional `setup` (list of text), and optional `files` (map from text to text); returns `{ dir: string; home: any; bare: any; request: RunRequest; worktree: any; advance: (changed: Record<string, string>) => any; }`.
 
@@ -286,7 +286,7 @@ Takes `script` (text), optional `setup` (list of text), and optional `files` (ma
 
 ### link
 
-*Exported Function* · [helpers.ts:109–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L109-L128)
+*Exported Function* · [helpers.ts:109–128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L109-L128)
 
 Takes `home` (text), `runId` (text), `fresh` (yes/no flag), optional `acknowledge` (yes/no flag), optional `client` (text), optional `key` ([`JobKey`](/packages/vibestack/src/remote/wire)), and optional `env` (`NodeJS.ProcessEnv`); returns `{ child: any; client: string; lines: (Numbered<FromBox> | Link)[]; send: (frame: ToBox | Link, n?: number) => void; hello: (seen: number) => void; frames: () => Numbered<FromBox>[…`.
 
@@ -310,7 +310,7 @@ Takes `home` (text), `runId` (text), `fresh` (yes/no flag), optional `acknowledg
 
 ### startRun
 
-*Exported Function* · [helpers.ts:130–139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L130-L139)
+*Exported Function* · [helpers.ts:130–139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L130-L139)
 
 Takes `home` (text), `runId` (text), `request` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)), optional `acknowledge` (yes/no flag), and optional `env` (`NodeJS.ProcessEnv`); asynchronously returns `Promise<{ child: any; client: string; lines: (Numbered<FromBox> | Link)[]; send: (frame: ToBox | Link, n?: number) => void; hello: (seen: number) => void; frames: () => Numbered<F…`.
 
@@ -350,7 +350,7 @@ Returns the first.
 
 ### text
 
-*Exported Function* · [helpers.ts:141–142](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L141-L142)
+*Exported Function* · [helpers.ts:141–142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L141-L142)
 
 Takes `frames` (list of `Numbered<FromBox>`) and optional `stream` ("out" or "err"); returns text.
 
@@ -358,7 +358,7 @@ Joins `frames.map(({ frame }) => (frame.t === stream ? Buffer.from(frame.data, "
 
 ### records
 
-*Exported Function* · [helpers.ts:144–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L144-L147)
+*Exported Function* · [helpers.ts:144–147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L144-L147)
 
 Takes `home` (text); returns list of [`RunRecord`](/packages/vibestack/src/remote/wire#runrecord).
 
@@ -366,7 +366,7 @@ Builds a temporary path alongside the destination, then returns `fs.existsSync(f
 
 ### runsLeft
 
-*Exported Function* · [helpers.ts:149–152](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L149-L152)
+*Exported Function* · [helpers.ts:149–152](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L149-L152)
 
 Takes `home` (text); returns list of any value.
 
@@ -376,7 +376,7 @@ Returns `[ ...fs.readdirSync(path.join(home, ".vibestack", "runs")).filter((name
 
 ### owned
 
-*Exported Function* · [helpers.ts:154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L154)
+*Exported Function* · [helpers.ts:154](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L154)
 
 Takes `home` (text) and `runId` (text).
 
@@ -384,7 +384,7 @@ Checks whether `path.join(home, ".vibestack", "runs", `$\{runId\}.sock`)` exists
 
 ### onBox
 
-*Exported Function* · [helpers.ts:156–157](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L156-L157)
+*Exported Function* · [helpers.ts:156–157](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L156-L157)
 
 Takes `home` (text) and `args` (list of text).
 
@@ -392,7 +392,7 @@ Parses `execFileSync(process.execPath, [BOX, ...args], { env: { ...…` as JSON.
 
 ### finish
 
-*Exported Function* · [helpers.ts:159–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L159-L172)
+*Exported Function* · [helpers.ts:159–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L159-L172)
 
 Takes `home` (text), `runId` (text), `request` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)), and optional `env` (`NodeJS.ProcessEnv`); asynchronously returns `Promise<{ record: RunRecord | null; out: string; err: string; phases: string[]; warm: string[]; result: { readonly t: "result"; readonly base: Sha; readonly result: Sha; readonly …`.
 
@@ -410,7 +410,7 @@ Takes `home` (text), `runId` (text), `request` ([`RunRequest`](/packages/vibesta
 
 ### lines
 
-*Exported Function* · [helpers.ts:174](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L174)
+*Exported Function* · [helpers.ts:174](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L174)
 
 Takes `file` (text).
 
@@ -418,7 +418,7 @@ Returns `fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") 
 
 ### withServer
 
-*Exported Function* · [helpers.ts:176–185](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L176-L185)
+*Exported Function* · [helpers.ts:176–185](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L176-L185)
 
 Takes `handler` (`http.RequestListener`) and `body` (function returning async completion).
 
@@ -450,7 +450,7 @@ Runs with guaranteed cleanup:
 
 ### POOL
 
-*Configuration Table* · [helpers.ts:187](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L187)
+*Configuration Table* · [helpers.ts:187](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L187)
 
 | Key | Value |
 | :--- | :--- |
@@ -460,7 +460,7 @@ Runs with guaranteed cleanup:
 
 ### laptopFixture
 
-*Exported Function* · [helpers.ts:197–222](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L197-L222)
+*Exported Function* · [helpers.ts:197–222](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L197-L222)
 
 Takes `files`, `remote`, optional `machine`, optional `box`, and optional `prepared`; returns `{ laptop: any; home: any; dir: string; startCli: (args: readonly string[], env?: NodeJS.ProcessEnv, cwd?: string) => { child: any; said: { out: string; err: string; }; code: Promi…`.
 
@@ -493,7 +493,7 @@ Validates conditions across 12 steps.
 
 ### laptopFor
 
-*Exported Function* · [helpers.ts:224–246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L224-L246)
+*Exported Function* · [helpers.ts:224–246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L224-L246)
 
 Takes `files` (map from text to text), optional `remote` (map from text to any value), optional `prepared` (yes/no flag), optional `control` (text), optional `before` (text), and optional `boxEnv` (text); returns `{ laptop: any; home: any; dir: string; vsr: (...args: string[]) => { child: any; said: { out: string; err: string; }; code: Promise<number | null>; }; client: (command: string) =>…`.
 
@@ -535,7 +535,7 @@ Returns `laptop`, `home`, `dir`, `vsr`, `client`, and `boxWorktree`.
 
 ### runOf
 
-*Exported Function* · [helpers.ts:248](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L248)
+*Exported Function* · [helpers.ts:248](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L248)
 
 Takes `err` (text); returns optional text.
 
@@ -543,7 +543,7 @@ Returns `/(?:\(run|attached to run) ([\w-]+)/.exec(err)?.[1]`.
 
 ### laptopWith
 
-*Exported Function* · [helpers.ts:250–269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L250-L269)
+*Exported Function* · [helpers.ts:250–269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/test/helpers.ts#L250-L269)
 
 Takes `remote` (map from text to any value), optional `files` (map from text to text), optional `machine` (map from text to any value), and optional `box` (text); returns `{ laptop: any; home: any; dir: string; tool: (name: string, body: string) => void; cli: (args: readonly string[], env?: NodeJS.ProcessEnv, cwd?: string) => Promise<{ out: string; …`.
 

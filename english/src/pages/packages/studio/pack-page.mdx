@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 # pack-page.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/pack-page.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/pack-page.ts","kind":"TypeScript","revision":"03d3ce66b2f4","exportedCount":2,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/scripts/build.mjs","route":"/packages/studio/scripts/build","symbols":["verifyPageFiles"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/pack-page.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/pack-page.ts","kind":"TypeScript","revision":"03d3ce66b2f4","exportedCount":2,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/scripts/build.mjs","route":"/packages/studio/scripts/build","symbols":["verifyPageFiles"]}]}} />
 
 ## Architecture
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ### recordPageFiles
 
-*Exported Function* · [pack-page.ts:14–18](https://github.com/lalalune/vibestack/blob/main/packages/studio/pack-page.ts#L14-L18)
+*Exported Function* · [pack-page.ts:14–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/pack-page.ts#L14-L18)
 
 Takes `page` (text), `bundle` (list of text), and `publicDir` (text).
 
@@ -39,7 +39,7 @@ Takes `page` (text), `bundle` (list of text), and `publicDir` (text).
 
 ### verifyPageFiles
 
-*Exported Function* · [pack-page.ts:20–33](https://github.com/lalalune/vibestack/blob/main/packages/studio/pack-page.ts#L20-L33)
+*Exported Function* · [pack-page.ts:20–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/pack-page.ts#L20-L33)
 
 Takes `page` (text); returns list of text.
 
@@ -102,7 +102,7 @@ Returns the files.
 
 #### manifest
 
-*Internal Helper* · [pack-page.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/studio/pack-page.ts#L5)
+*Internal Helper* · [pack-page.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/pack-page.ts#L5)
 
 Takes `page` (text); returns text.
 
@@ -110,7 +110,7 @@ Returns page + ".files.json.
 
 #### publicFiles
 
-*Internal Helper* · [pack-page.ts:7–12](https://github.com/lalalune/vibestack/blob/main/packages/studio/pack-page.ts#L7-L12)
+*Internal Helper* · [pack-page.ts:7–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/pack-page.ts#L7-L12)
 
 Takes `root` (text); returns list of text.
 
@@ -118,7 +118,7 @@ Delegates to `fs.readdirSync(root).flatMap((name) => { const file = path.join(ro
 
 #### Module Initialization
 
-*Module Entrypoint* · [pack-page.ts:35–37](https://github.com/lalalune/vibestack/blob/main/packages/studio/pack-page.ts#L35-L37)
+*Module Entrypoint* · [pack-page.ts:35–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/pack-page.ts#L35-L37)
 
 If `import.meta.main`, calls `verifyPageFiles(path.join(import.meta.dirname, "dist/page"))`.
 

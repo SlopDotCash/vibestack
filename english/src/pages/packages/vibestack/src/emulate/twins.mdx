@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # twins.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/twins.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts","kind":"TypeScript","revision":"b72c0d18130a","exportedCount":8,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["discoverWebsiteTwins"]},{"relFile":"packages/vibestack/src/emulate/website.ts","route":"/packages/vibestack/src/emulate/website","symbols":["WebsiteTwin","isWebsiteTwinName","parseWebsiteTwinCatalog"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/twins.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts","kind":"TypeScript","revision":"b72c0d18130a","exportedCount":8,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["discoverWebsiteTwins"]},{"relFile":"packages/vibestack/src/emulate/website.ts","route":"/packages/vibestack/src/emulate/website","symbols":["WebsiteTwin","isWebsiteTwinName","parseWebsiteTwinCatalog"]}]}} />
 
 ## Architecture
 
@@ -64,7 +64,7 @@ classDiagram
 
 ### WebsiteTwin
 
-*Data Shape* · [twins.ts:3–11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L3-L11)
+*Data Shape* · [twins.ts:3–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L3-L11)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -78,7 +78,7 @@ classDiagram
 
 ### WebsiteTwinCatalog
 
-*Data Shape* · [twins.ts:13–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L13-L16)
+*Data Shape* · [twins.ts:13–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L13-L16)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -87,7 +87,7 @@ classDiagram
 
 ### WebsiteTwinTarget
 
-*Data Shape* · [twins.ts:18–23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L18-L23)
+*Data Shape* · [twins.ts:18–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L18-L23)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -98,7 +98,7 @@ classDiagram
 
 ### WebsiteTwinDiscovery
 
-*Data Shape* · [twins.ts:25–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L25-L29)
+*Data Shape* · [twins.ts:25–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L25-L29)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -108,7 +108,7 @@ classDiagram
 
 ### WebsiteTwinOptions
 
-*Data Shape* · [twins.ts:31–36](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L31-L36)
+*Data Shape* · [twins.ts:31–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L31-L36)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -121,7 +121,7 @@ classDiagram
 
 ### isWebsiteTwinName
 
-*Exported Function* · [twins.ts:38–39](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L38-L39)
+*Exported Function* · [twins.ts:38–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L38-L39)
 
 Takes `name`; returns yes/no flag.
 
@@ -129,7 +129,7 @@ Returns whether the name is a string and `/^[a-zA-Z0-9_-]{1,64}$/.test(name)`.
 
 ### parseWebsiteTwinCatalog
 
-*Exported Function* · [twins.ts:63–102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L63-L102)
+*Exported Function* · [twins.ts:63–102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L63-L102)
 
 Takes `raw`; returns [`WebsiteTwinCatalog`](#websitetwincatalog).
 
@@ -146,7 +146,7 @@ Validates conditions across 4 steps.
 
 ### discoverWebsiteTwins
 
-*Exported Function* · [twins.ts:116–162](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L116-L162)
+*Exported Function* · [twins.ts:116–162](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L116-L162)
 
 Takes optional `options` ([`WebsiteTwinOptions`](#websitetwinoptions)); asynchronously returns [`WebsiteTwinDiscovery`](#websitetwindiscovery).
 
@@ -221,7 +221,7 @@ Validates conditions and handles failures across 15 steps.
 
 #### localPath
 
-*Internal Helper* · [twins.ts:41–50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L41-L50)
+*Internal Helper* · [twins.ts:41–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L41-L50)
 
 Takes `value` and `field` (text); returns text.
 
@@ -229,7 +229,7 @@ Throws an error if the value is not a string or the value does not start with "/
 
 #### searchControl
 
-*Internal Helper* · [twins.ts:52–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L52-L61)
+*Internal Helper* · [twins.ts:52–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L52-L61)
 
 Takes `value` and `field` (text); returns optional `{ readonly label: string; readonly field: string; }`.
 
@@ -237,7 +237,7 @@ Returns if the value is missing, throws an error if the value is missing or the 
 
 #### loopbackOrigin
 
-*Internal Helper* · [twins.ts:104–114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/twins.ts#L104-L114)
+*Internal Helper* · [twins.ts:104–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/twins.ts#L104-L114)
 
 Takes `baseUrl` (text); returns text.
 

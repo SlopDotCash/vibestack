@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 # alchemy.run.ts
 
-<ModuleBanner {...{"sourcePath":"examples/order/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/alchemy.run.ts","kind":"TypeScript","revision":"4509b17bffb7","exportedCount":1,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/alchemy.run.ts","kind":"TypeScript","revision":"4509b17bffb7","exportedCount":1,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
@@ -16,13 +16,13 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`OrderWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof OrderWorker>>` | [alchemy.run.ts:39](https://github.com/lalalune/vibestack/blob/main/examples/order/alchemy.run.ts#L39) |
+| **`OrderWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof OrderWorker>>` | [alchemy.run.ts:39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/alchemy.run.ts#L39) |
 
 :::details[Internal helpers & plumbing (4)]
 
 #### SenderTokens
 
-*Internal Helper* · [alchemy.run.ts:20–23](https://github.com/lalalune/vibestack/blob/main/examples/order/alchemy.run.ts#L20-L23)
+*Internal Helper* · [alchemy.run.ts:20–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/alchemy.run.ts#L20-L23)
 
 Returns `{ Shopper: unknown; Staff: unknown; }`.
 
@@ -30,7 +30,7 @@ Runs `{ Shopper: Alchemy.makeRandom("ShopperToken"), Staff: Alche…` concurrent
 
 #### OrderWorker
 
-*Internal Helper* · [alchemy.run.ts:25–37](https://github.com/lalalune/vibestack/blob/main/examples/order/alchemy.run.ts#L25-L37)
+*Internal Helper* · [alchemy.run.ts:25–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/alchemy.run.ts#L25-L37)
 
 Takes `tokens` (`Effect.Success<typeof SenderTokens>`).
 
@@ -38,7 +38,7 @@ Delegates to `Workers.Worker("OrderWorker", { main: "./deploy/worker.ts", worker
 
 #### requestJson
 
-*Effect Function* · [alchemy.run.ts:41–60](https://github.com/lalalune/vibestack/blob/main/examples/order/alchemy.run.ts#L41-L60)
+*Effect Function* · [alchemy.run.ts:41–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/alchemy.run.ts#L41-L60)
 
 Takes `url` (text), `method` ("GET", "POST", or "DELETE"), optional `body`, and optional `token` (`Redacted.Redacted<string>`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
 
@@ -50,7 +50,7 @@ Sets the headers to an empty object when the token is missing, otherwise `{ auth
 
 #### VerifyOrderDeploy
 
-*Internal Helper* · [alchemy.run.ts:62–119](https://github.com/lalalune/vibestack/blob/main/examples/order/alchemy.run.ts#L62-L119)
+*Internal Helper* · [alchemy.run.ts:62–119](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/alchemy.run.ts#L62-L119)
 
 Calls `Alchemy.Action( "VerifyOrderDeploy", (input: { url: string; workerName: string; shopper…`.
 

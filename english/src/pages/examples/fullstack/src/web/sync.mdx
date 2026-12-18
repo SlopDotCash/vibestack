@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Provides the browser-side sync layer for the fullstack example, handling client IDs, SSE frame parsing, and connection options so the todo UI stays updated with the server.
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/sync.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe","kind":"VibeLang","revision":"130d07e6955b","exportedCount":7,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/fullstack/src/web/components/AddTodo.tsx","route":"/examples/fullstack/src/web/components/AddTodo","symbols":["newId"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Tab"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/sync.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe","kind":"VibeLang","revision":"130d07e6955b","exportedCount":7,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/fullstack/src/web/components/AddTodo.tsx","route":"/examples/fullstack/src/web/components/AddTodo","symbols":["newId"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Tab"]}]}} />
 
 ## Architecture
 
@@ -34,7 +34,7 @@ flowchart LR
 
 ### SyncOptions
 
-*Data Shape* · [sync.vibe:12–15](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L12-L15)
+*Data Shape* · [sync.vibe:12–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L12-L15)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -43,7 +43,7 @@ flowchart LR
 
 ### Tab
 
-*Service* · [sync.vibe:19–29](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L19-L29)
+*Service* · [sync.vibe:19–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L19-L29)
 
 | Operation | Inputs | Returns | Failures |
 | :--- | :--- | :--- | :--- |
@@ -60,13 +60,13 @@ flowchart LR
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`Unanswered`** | payload `{ cause: unknown }` | [sync.vibe:17](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L17) |
+| **`Unanswered`** | payload `{ cause: unknown }` | [sync.vibe:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L17) |
 
 ## Public API
 
 ### newId
 
-*Exported Function* · [sync.vibe:31–33](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L31-L33)
+*Exported Function* · [sync.vibe:31–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L31-L33)
 
 Takes `name` (text) and `c` (`Client`); returns text.
 
@@ -76,7 +76,7 @@ Returns ``${name}-${c.made + 1}``.
 
 ### parseSseFrameData
 
-*Exported Function* · [sync.vibe:35–45](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L35-L45)
+*Exported Function* · [sync.vibe:35–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L35-L45)
 
 Takes `frame` (text); returns optional text.
 
@@ -119,7 +119,7 @@ Returns whether the data lines' length exceeds `0 ? dataLines.join("\n") : undef
 
 ### open
 
-*Exported Function* · [sync.vibe:49–152](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L49-L152)
+*Exported Function* · [sync.vibe:49–152](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L49-L152)
 
 Takes `base` (text), `name` (text), and optional `options` ([`SyncOptions`](#syncoptions)); returns `Effect<{ changes: any; get: () => any; dispatch: (event: Event) => Effect<boolean, never, never>; edit(op: Op): Effect<void, never, never>; enqueue(op: Op): Effect<void, never, ne…`.
 
@@ -200,7 +200,7 @@ sequenceDiagram
 
 ### browser
 
-*Effect Function* · [sync.vibe:154–156](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L154-L156)
+*Effect Function* · [sync.vibe:154–156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L154-L156)
 
 Takes `base` (text) and `name` (text).
 
@@ -217,6 +217,6 @@ Takes `base` (text) and `name` (text).
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Verdict`** | schema | ``readonly ok: boolean; readonly seq: number`` | [sync.vibe:47](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L47) |
+| **`Verdict`** | schema | ``readonly ok: boolean; readonly seq: number`` | [sync.vibe:47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/sync.vibe#L47) |
 
 :::

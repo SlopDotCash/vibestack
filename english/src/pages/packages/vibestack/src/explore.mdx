@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # explore.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/explore.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts","kind":"TypeScript","revision":"11c565fd1ca5","exportedCount":14,"internalCount":16,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["pageInputs"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["pageInputs","recordPreviewBuild"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["pageInputs"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/explore.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts","kind":"TypeScript","revision":"11c565fd1ca5","exportedCount":14,"internalCount":16,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["pageInputs"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["pageInputs","recordPreviewBuild"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["pageInputs"]}]}} />
 
 ## Architecture
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ### ExplorePlan
 
-*Data Shape* · [explore.ts:33–42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L33-L42)
+*Data Shape* · [explore.ts:33–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L33-L42)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -68,11 +68,11 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Explored`** | type | `{ kind: "held"; actions: number } \| { kind: "broke"; properties: string[]; report: string } \| { kind: "diverged"; output: string } \| { kind: "failed"; why: string; output: string }` | [explore.ts:44–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L44-L48) |
+| **`Explored`** | type | `{ kind: "held"; actions: number } \| { kind: "broke"; properties: string[]; report: string } \| { kind: "diverged"; output: string } \| { kind: "failed"; why: string; output: string }` | [explore.ts:44–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L44-L48) |
 
 ### pageInputs
 
-*Exported Function* · [explore.ts:428–430](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L428-L430)
+*Exported Function* · [explore.ts:428–430](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L428-L430)
 
 Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional `project` (text); returns optional text.
 
@@ -82,7 +82,7 @@ Returns `pageInputsInfo(root, mode, project)?.fingerprint`.
 
 ### explored
 
-*Exported Function* · [explore.ts:436–458](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L436-L458)
+*Exported Function* · [explore.ts:436–458](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L436-L458)
 
 What a run of Bombadil found, from its exit status and what it printed: an exploration that took no action held nothing, and a replay that could not follow its trace has diverged from the page.
 
@@ -153,7 +153,7 @@ flowchart TD
 
 ### MISSING_BOMBADIL_MESSAGE
 
-*Exported Function* · [explore.ts:460–461](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L460-L461)
+*Exported Function* · [explore.ts:460–461](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L460-L461)
 
 Returns `"@antithesishq/bombadil is not installed (add it to devDependencies to enable browser exploration)"`.
 
@@ -163,7 +163,7 @@ Sets the missing bombadil message (`MISSING_BOMBADIL_MESSAGE`) to @antithesishq/
 
 ### findBombadilBin
 
-*Exported Function* · [explore.ts:463–467](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L463-L467)
+*Exported Function* · [explore.ts:463–467](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L463-L467)
 
 Takes `ownerDir` (text) and optional `projectDir` (text); returns optional text.
 
@@ -171,7 +171,7 @@ Returns `findBin("bombadil", ownerDir)` (falling back to whether `(projectDir` i
 
 ### resolveExplorePlan
 
-*Exported Function* · [explore.ts:469–522](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L469-L522)
+*Exported Function* · [explore.ts:469–522](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L469-L522)
 
 Takes `directory` (text), optional `checking` (text), and optional `ownerOverride` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns optional [`ExplorePlan`](#exploreplan).
 
@@ -253,13 +253,13 @@ Validates conditions and handles failures across 15 steps.
 
 ### isExploreExcludedPath
 
-*Exported Function* · [explore.ts:537–546](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L537-L546)
+*Exported Function* · [explore.ts:537–546](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L537-L546)
 
 Takes `relPosix` (text); returns yes/no flag.
 
 ### nonTsExploreInputs
 
-*Exported Function* · [explore.ts:548–623](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L548-L623)
+*Exported Function* · [explore.ts:548–623](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L548-L623)
 
 Takes `ownerDir` (text), `plan` ([`ExplorePlan`](#exploreplan)), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
@@ -267,7 +267,7 @@ Validates conditions and iterates over entries across 18 steps.
 
 ### recordPreviewBuild
 
-*Exported Function* · [explore.ts:676–680](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L676-L680)
+*Exported Function* · [explore.ts:676–680](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L676-L680)
 
 Takes `root` (text) and `before` (text).
 
@@ -275,7 +275,7 @@ If `isFile(path.join(root, "dist", "index.html"))` and the before is `pageInputs
 
 ### isFreshDist
 
-*Exported Function* · [explore.ts:682–717](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L682-L717)
+*Exported Function* · [explore.ts:682–717](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L682-L717)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -318,7 +318,7 @@ Validates conditions, iterates over entries, and handles failures across 12 step
 
 ### resolveViteServeCommand
 
-*Exported Function* · [explore.ts:731–750](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L731-L750)
+*Exported Function* · [explore.ts:731–750](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L731-L750)
 
 Takes `root` (text) and `script` (text); returns optional text.
 
@@ -399,7 +399,7 @@ Validates conditions across 15 steps.
 
 ### served
 
-*Exported Function* · [explore.ts:799–854](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L799-L854)
+*Exported Function* · [explore.ts:799–854](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L799-L854)
 
 Run the package's app script or configured explore command until it serves, explore it, and stop it.
 
@@ -407,7 +407,7 @@ Takes `root` (text), `launch` (`{ command: string; script?: "start" | "dev"; url
 
 ### explore
 
-*Exported Function* · [explore.ts:861–960](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L861-L960)
+*Exported Function* · [explore.ts:861–960](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L861-L960)
 
 The explore stage of the package `directory`, checked from `checking`: nothing if it has no page. A trace saved by an earlier failure is replayed first; then the page is explored for the profile's time. A pass is remembered until what the page reads ([`pageInputs`](#pageinputs)), the installed Bombadil and the packages it loads, or the script change.
 
@@ -493,7 +493,7 @@ Takes `directory` (text), `remember` ([`Remember`](/packages/vibestack/src/util)
 
 #### pageOf
 
-*Internal Helper* · [explore.ts:50–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L50-L52)
+*Internal Helper* · [explore.ts:50–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L50-L52)
 
 Takes `root` (text); returns optional text.
 
@@ -501,7 +501,7 @@ Returns `fs.existsSync(path.join(root, "index.html")) ? "index.html" : filesUnde
 
 #### checkedOnly
 
-*Internal Helper* · [explore.ts:55–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L55-L58)
+*Internal Helper* · [explore.ts:55–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L55-L58)
 
 A package's files that only its checks or tooling read: tests, docs, lint/test configs, stories, drivers, traces, counterexamples, contracts, proofs and spec/.
 
@@ -511,7 +511,7 @@ Returns whether the file is a test file or `/^(?:vitest|eslint|knip|stylelint|pl
 
 #### isFile
 
-*Internal Helper* · [explore.ts:66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L66)
+*Internal Helper* · [explore.ts:66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L66)
 
 Takes `file` (text).
 
@@ -519,7 +519,7 @@ Takes `file` (text).
 
 #### makeWorkspaceLookup
 
-*Internal Helper* · [explore.ts:69–139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L69-L139)
+*Internal Helper* · [explore.ts:69–139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L69-L139)
 
 The workspace package `name` as seen from `from`: its directory, or nothing for a package installed from a registry or not installed.
 
@@ -587,7 +587,7 @@ Takes [`realPath`](/packages/vibestack/src/skill-links#realpath) (function retur
 
 #### offered
 
-*Internal Helper* · [explore.ts:144–163](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L144-L163)
+*Internal Helper* · [explore.ts:144–163](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L144-L163)
 
 Takes `dir` (text) and optional `subpath` (text); returns list of text.
 
@@ -600,7 +600,7 @@ Takes `dir` (text) and optional `subpath` (text); returns list of text.
 
 #### isVitePublicBase
 
-*Internal Helper* · [explore.ts:166–183](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L166-L183)
+*Internal Helper* · [explore.ts:166–183](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L166-L183)
 
 The literal public base in Vite's exported configuration names a URL.
 
@@ -642,7 +642,7 @@ flowchart TD
 
 #### reachableScriptBodies
 
-*Internal Helper* · [explore.ts:194–230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L194-L230)
+*Internal Helper* · [explore.ts:194–230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L194-L230)
 
 What the page of the package at `root` reads, which its exploration is remembered under: the package's files but those only its checks read; each file its code or its scripts name by a path, and each directory, which Tailwind scans as text, where it lies in `project`, the project being checked, or in a package the page reads; what each workspace package its code imports, or its scripts run, offers; and, in turn, what those name, the generated modules it imports among them, or all of them where its code names none, as through an alias. A page that runs one of these tools may run any of them, as Studio's does, and reads the code of them all, as the stages do (cache.ts). An unbounded enclosing directory has no reusable fingerprint.
 
@@ -704,7 +704,7 @@ flowchart TD
 
 #### pageInputsInfo
 
-*Internal Helper* · [explore.ts:232–426](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L232-L426)
+*Internal Helper* · [explore.ts:232–426](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L232-L426)
 
 Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), optional `project` (text), and optional `launch` (`{ readonly script?: "start" | "dev"; readonly command?: str…`); returns optional `{ fingerprint: string; runsTools: boolean; }`.
 
@@ -862,7 +862,7 @@ Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/te
 
 #### bombadil
 
-*Internal Helper* · [explore.ts:626–638](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L626-L638)
+*Internal Helper* · [explore.ts:626–638](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L626-L638)
 
 One `bombadil browser test` of `origin`: a bounded exploration, or the replay of a saved trace.
 
@@ -907,7 +907,7 @@ flowchart TD
 
 #### newestMtimeIn
 
-*Internal Helper* · [explore.ts:640–657](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L640-L657)
+*Internal Helper* · [explore.ts:640–657](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L640-L657)
 
 Takes `dir` (text) and `limitMs` (number); returns yes/no flag.
 
@@ -948,7 +948,7 @@ flowchart TD
 
 #### viteConfigHasDevHooks
 
-*Internal Helper* · [explore.ts:659–668](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L659-L668)
+*Internal Helper* · [explore.ts:659–668](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L659-L668)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -962,7 +962,7 @@ Takes `root` (text); returns yes/no flag.
 
 #### previewReceipt
 
-*Internal Helper* · [explore.ts:670](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L670)
+*Internal Helper* · [explore.ts:670](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L670)
 
 Takes `root` (text).
 
@@ -970,7 +970,7 @@ Builds a temporary path alongside the destination.
 
 #### previewKey
 
-*Internal Helper* · [explore.ts:672–674](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L672-L674)
+*Internal Helper* · [explore.ts:672–674](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L672-L674)
 
 Takes `root` (text) and `inputs` (text); returns text.
 
@@ -978,7 +978,7 @@ Serializes `[inputs, hashAssetDirectory(path.join(root, "dist")).hash]` to JSON.
 
 #### nodeBinPath
 
-*Internal Helper* · [explore.ts:719–729](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L719-L729)
+*Internal Helper* · [explore.ts:719–729](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L719-L729)
 
 Takes `root` (text); returns text.
 
@@ -1006,7 +1006,7 @@ flowchart TD
 
 #### answering
 
-*Internal Helper* · [explore.ts:757–780](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L757-L780)
+*Internal Helper* · [explore.ts:757–780](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/explore.ts#L757-L780)
 
 `origin` at the loopback address that first answers it over HTTP, or nothing if none does within `ANSWERS_WITHIN` or before `ended`. `localhost` names both 127.0.0.1 and [::1], and Chrome tries [::1] first: a server listening on 127.0.0.1 alone is reached through `localhost` only while no other process holds its port on [::1].
 

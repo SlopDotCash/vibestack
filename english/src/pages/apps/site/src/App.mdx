@@ -11,7 +11,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Renders the VibeStack landing page, including the hero prompt picker and studio demo that introduce the product.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx","kind":"React UI","revision":"3541141029b8","exportedCount":2,"internalCount":3,"uiCount":2,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["App"]},{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["App"]},{"relFile":"eslint.config.js","route":"/eslint.config","symbols":["App"]},{"relFile":"examples/everything-dev/apps/app/ui/src/App.tsx","route":"/examples/everything-dev/apps/app/ui/src/App","symbols":["App"]},{"relFile":"examples/everything-dev/apps/app/ui/src/main.tsx","route":"/examples/everything-dev/apps/app/ui/src/main","symbols":["App"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["App"]},{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["App"]},{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["App"]},{"relFile":"packages/studio/src/page/main.tsx","route":"/packages/studio/src/page/main","symbols":["App"]},{"relFile":"packages/vibestack/src/device-native.ts","route":"/packages/vibestack/src/device-native","symbols":["App"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["App"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["App"]}]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/App.tsx","kind":"React UI","revision":"3541141029b8","exportedCount":2,"internalCount":3,"uiCount":2,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["App"]},{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["App"]},{"relFile":"eslint.config.js","route":"/eslint.config","symbols":["App"]},{"relFile":"examples/everything-dev/apps/app/ui/src/App.tsx","route":"/examples/everything-dev/apps/app/ui/src/App","symbols":["App"]},{"relFile":"examples/everything-dev/apps/app/ui/src/main.tsx","route":"/examples/everything-dev/apps/app/ui/src/main","symbols":["App"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["App"]},{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["App"]},{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["App"]},{"relFile":"packages/studio/src/page/main.tsx","route":"/packages/studio/src/page/main","symbols":["App"]},{"relFile":"packages/vibestack/src/device-native.ts","route":"/packages/vibestack/src/device-native","symbols":["App"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["App"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["App"]}]}} />
 
 ## Architecture
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ### HeroPromptPicker
 
-*UI Component* · [App.tsx:68–204](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L68-L204)
+*UI Component* · [App.tsx:68–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/App.tsx#L68-L204)
 
 <ComponentPreview spec={{"name":"HeroPromptPicker","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","label":"Project mode","children":[{"role":"repeat","collection":"AGENT_PROMPTS","sample":{"role":"button","tag":"button","text":"{item.label}","inputType":"button"}}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"output","label":"Agent prompt","children":[{"role":"box","tag":"code","text":"Read     {activePrompt.suffix}","children":[{"role":"link","tag":"a","href":"/SKILL.md"}]}]},{"role":"component","tag":"Button","text":"Copied / Copy","label":"isCopied ? \"Copied agent prompt\" : \"Copy agent p","children":[{"role":"component","tag":"CopyMark","href":"#copymark"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Open in"},{"role":"repeat","collection":"AGENT_LAUNCHERS","sample":{"role":"link","tag":"a","label":"`Open in ${launcher.label}`","href":"launcher.buildUrl(activePrompt.prompt)","children":[{"role":"component","tag":"AgentMark","href":"#agentmark"}]}}]}]}}} />
 
@@ -103,7 +103,7 @@ Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/sr
 
 ### App
 
-*UI Component* · [App.tsx:206–247](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L206-L247)
+*UI Component* · [App.tsx:206–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/App.tsx#L206-L247)
 
 <ComponentPreview spec={{"name":"App","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"SiteHeader","href":"/apps/site/src/SiteHeader#siteheader"},{"role":"section","tag":"main","children":[{"role":"section","tag":"section","children":[{"role":"heading","tag":"h1","text":"Ship apps. Not slop."},{"role":"text","tag":"p","text":"Build formally verified full-stack applications in English. What you wan"},{"role":"component","tag":"HeroPromptPicker","href":"#heropromptpicker"}]},{"role":"section","tag":"section","children":[{"role":"component","tag":"ExplainerVideo","href":"/apps/site/src/ExplainerVideo#explainervideo"}]},{"role":"section","tag":"section","children":[{"role":"component","tag":"StudioWindow","href":"/apps/site/src/StudioWindow#studiowindow"},{"role":"link","tag":"a","text":"How it works →","href":"/docs/how-it-works"}]}]},{"role":"component","tag":"StackFooter","href":"/apps/site/src/StackFooter#stackfooter"}]}}} />
 
@@ -113,7 +113,7 @@ Renders a "Ship apps. Not slop." view, composed of [`SiteHeader`](/apps/site/src
 
 #### CopyMark
 
-*Internal Helper* · [App.tsx:16–33](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L16-L33)
+*Internal Helper* · [App.tsx:16–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/App.tsx#L16-L33)
 
 Takes `copied` (yes/no flag).
 
@@ -121,7 +121,7 @@ Renders a layout, with conditional content.
 
 #### AGENT_FILL_PATHS
 
-*Configuration Table* · [App.tsx:35–44](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L35-L44)
+*Configuration Table* · [App.tsx:35–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/App.tsx#L35-L44)
 
 | Key | Value |
 | :--- | :--- |
@@ -132,7 +132,7 @@ Renders a layout, with conditional content.
 
 #### AgentMark
 
-*Internal Helper* · [App.tsx:46–66](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L46-L66)
+*Internal Helper* · [App.tsx:46–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/App.tsx#L46-L66)
 
 Takes `id` ([`AgentLauncherId`](/apps/site/src/studioData)).
 

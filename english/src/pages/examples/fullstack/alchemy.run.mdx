@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 # alchemy.run.ts
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts","kind":"TypeScript","revision":"1479c37de382","exportedCount":1,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts","kind":"TypeScript","revision":"1479c37de382","exportedCount":1,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
@@ -16,19 +16,19 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`FullstackWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof makeFullstackWorker>>` | [alchemy.run.ts:42](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L42) |
+| **`FullstackWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof makeFullstackWorker>>` | [alchemy.run.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts#L42) |
 
 :::details[Internal helpers & plumbing (5)]
 
 #### webDir
 
-*Internal Helper* · [alchemy.run.ts:22](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L22)
+*Internal Helper* · [alchemy.run.ts:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts#L22)
 
 Resolves path from `import.meta.dirname` / `"dist/web"`.
 
 #### makeFullstackWorker
 
-*Internal Helper* · [alchemy.run.ts:25–40](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L25-L40)
+*Internal Helper* · [alchemy.run.ts:25–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts#L25-L40)
 
 Takes `webAssets` ([`HashedAssetDirectory`](/packages/vibestack/src/alchemy#hashedassetdirectory)).
 
@@ -36,7 +36,7 @@ Delegates to `Workers.Worker("FullstackTodoWorker", { main: "./deploy/worker.ts"
 
 #### requestJson
 
-*Effect Function* · [alchemy.run.ts:44–54](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L44-L54)
+*Effect Function* · [alchemy.run.ts:44–54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts#L44-L54)
 
 Takes `url` (text), `method` ("GET", "POST", or "DELETE"), and optional `body`; returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
 
@@ -48,7 +48,7 @@ Sets the response to `yield* HttpClient.get(url)` when the method is "GET", othe
 
 #### requestText
 
-*Effect Function* · [alchemy.run.ts:56–60](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L56-L60)
+*Effect Function* · [alchemy.run.ts:56–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts#L56-L60)
 
 Takes `url` (text); returns `{ status: number; text: string; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
 
@@ -60,7 +60,7 @@ Runs `HttpClient.get(url)`, then returns an object containing `status` and `text
 
 #### VerifyFullstackDeploy
 
-*Internal Helper* · [alchemy.run.ts:62–125](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L62-L125)
+*Internal Helper* · [alchemy.run.ts:62–125](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/alchemy.run.ts#L62-L125)
 
 Calls `Alchemy.Action( "VerifyFullstackDeploy", (input: { url: string; workerName: string }) =…`.
 

@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # variants.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/variants.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts","kind":"TypeScript","revision":"86dec7193148","exportedCount":3,"internalCount":9,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/variants.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts","kind":"TypeScript","revision":"86dec7193148","exportedCount":3,"internalCount":9,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -60,7 +60,7 @@ classDiagram
 
 ### Story
 
-*Data Shape* · [variants.ts:6–11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L6-L11)
+*Data Shape* · [variants.ts:6–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L6-L11)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -71,7 +71,7 @@ classDiagram
 
 ### Plan
 
-*Data Shape* · [variants.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L15)
+*Data Shape* · [variants.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L15)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -88,7 +88,7 @@ classDiagram
 
 ### plan
 
-*Exported Function* · [variants.ts:49–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L49-L148)
+*Exported Function* · [variants.ts:49–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L49-L148)
 
 Takes `c` ([`Found`](/packages/vibestack/src/conformance#found)) and `cap` (number); returns [`Plan`](#plan).
 
@@ -195,7 +195,7 @@ Iterates over entries and validates conditions across 36 steps.
 
 #### Planned
 
-*Data Shape* · [variants.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L14)
+*Data Shape* · [variants.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L14)
 
 `refuses`: the story renders the component disabled or loading, so its generated `play` checks nothing it was handed fires.
 
@@ -208,7 +208,7 @@ Iterates over entries and validates conditions across 36 steps.
 
 #### Code
 
-*Class* · [variants.ts:18–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L18-L26)
+*Class* · [variants.ts:18–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L18-L26)
 
 Source text standing for a value, such as `fn()`; the catalog leaves it out.
 
@@ -222,7 +222,7 @@ Source text standing for a value, such as `fn()`; the catalog leaves it out.
 
 #### Code.toJSON
 
-*Internal Helper* · [variants.ts:23–25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L23-L25)
+*Internal Helper* · [variants.ts:23–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L23-L25)
 
 Returns `undefined`.
 
@@ -230,7 +230,7 @@ Returns nothing (`undefined`).
 
 #### fields
 
-*Internal Helper* · [variants.ts:27–28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L27-L28)
+*Internal Helper* · [variants.ts:27–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L27-L28)
 
 Takes `values` (map from text to any value); returns list of text.
 
@@ -238,7 +238,7 @@ Transforms each item of `Object.entries(values)`.
 
 #### sanitize
 
-*Internal Helper* · [variants.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L31)
+*Internal Helper* · [variants.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L31)
 
 Storybook's own rules (storybook/src/csf: `sanitize`, `toStartCaseStr`, `toId`), so that an id here is the id it serves.
 
@@ -248,7 +248,7 @@ Delegates to `text.toLowerCase().replace(/[ ’–—―′¿'`~!@#$%^&*()_|+\-=
 
 #### startCase
 
-*Internal Helper* · [variants.ts:32–34](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L32-L34)
+*Internal Helper* · [variants.ts:32–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L32-L34)
 
 Takes `text` (text); returns text.
 
@@ -256,7 +256,7 @@ Trims whitespace from `text.replace(/[_\-.]/g, " ").replace(/([^\n])([A-Z])([a-z
 
 #### storyId
 
-*Internal Helper* · [variants.ts:35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L35)
+*Internal Helper* · [variants.ts:35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L35)
 
 Takes `component` (text) and `exportName` (text); returns text.
 
@@ -264,7 +264,7 @@ Returns ``${component}--${sanitize(startCase(exportName))}``.
 
 #### pascal
 
-*Internal Helper* · [variants.ts:38–41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L38-L41)
+*Internal Helper* · [variants.ts:38–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L38-L41)
 
 A story's export name: the words of a label run together, each capitalized.
 
@@ -274,7 +274,7 @@ Joins `label.split(/[^A-Za-z0-9]+/).filter(Boolean).map((word) => word[0].toUppe
 
 #### pair
 
-*Internal Helper* · [variants.ts:44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/variants.ts#L44)
+*Internal Helper* · [variants.ts:44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/variants.ts#L44)
 
 A bound as `[least, greatest]`, when the metadata wrote it as two numbers.
 

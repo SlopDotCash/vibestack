@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Declares the order example's HTTP routes and missing-route handling, demonstrating how endpoints connect to the OrderBook app.
 
-<ModuleBanner {...{"sourcePath":"examples/order/src/routes.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe","kind":"VibeLang","revision":"fb7c172b1c0c","exportedCount":3,"internalCount":1,"uiCount":0,"testCount":2,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/src/routes.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/routes.vibe","kind":"VibeLang","revision":"fb7c172b1c0c","exportedCount":3,"internalCount":1,"uiCount":0,"testCount":2,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
@@ -19,13 +19,13 @@ Declares the order example's HTTP routes and missing-route handling, demonstrati
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`NoRoute`** | No route of the shop is posted to at this path. (payload `{ path: string }`) | [routes.vibe:26](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L26) |
+| **`NoRoute`** | No route of the shop is posted to at this path. (payload `{ path: string }`) | [routes.vibe:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/routes.vibe#L26) |
 
 ## Public API
 
 ### routes
 
-*Exported Function* · [routes.vibe:15–23](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L15-L23)
+*Exported Function* · [routes.vibe:15–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/routes.vibe#L15-L23)
 
 One route for each thing that can be done to an order, each sent as the spec says (spec/index.md, "Story: Reach the shop over HTTP").
 
@@ -35,7 +35,7 @@ Sets the routes to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "S
 
 ### posted
 
-*Effect Function* · [routes.vibe:29–35](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L29-L35)
+*Effect Function* · [routes.vibe:29–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/routes.vibe#L29-L35)
 
 What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
 
@@ -62,7 +62,7 @@ Can fail with `NoRoute`.
 
 #### send
 
-*Effect Function* · [routes.vibe:10–12](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L10-L12)
+*Effect Function* · [routes.vibe:10–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/routes.vibe#L10-L12)
 
 Takes `id` (text), `event` (`E`), and `by` (`Sender<(typeof admits)[E["type"]][number]>`).
 

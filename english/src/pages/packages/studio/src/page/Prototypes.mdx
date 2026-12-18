@@ -9,7 +9,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # Prototypes.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Prototypes.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx","kind":"React UI","revision":"cb999982d2c1","exportedCount":7,"internalCount":1,"uiCount":7,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["Prototypes"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Prototypes.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx","kind":"React UI","revision":"cb999982d2c1","exportedCount":7,"internalCount":1,"uiCount":7,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["Prototypes"]}]}} />
 
 ## Architecture
 
@@ -35,7 +35,7 @@ flowchart LR
 
 ### AnchorPreview
 
-*UI Component* · [Prototypes.tsx:26–34](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L26-L34)
+*UI Component* · [Prototypes.tsx:26–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L26-L34)
 
 <ComponentPreview spec={{"name":"AnchorPreview","props":[{"name":"sel","type":"string","optional":true,"humanType":"text"},{"name":"txt","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"conditional","condition":"sel","whenTrue":{"role":"box","tag":"code","text":"{sel}"},"whenFalse":null},{"role":"conditional","condition":"txt","whenTrue":{"role":"text","tag":"span","text":"“ {txt} ”"},"whenFalse":null}]}}} />
 
@@ -45,7 +45,7 @@ Returns nothing (`null`) if the sel is missing and the txt is missing, then rend
 
 ### NoteComposer
 
-*UI Component* · [Prototypes.tsx:36–112](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L36-L112)
+*UI Component* · [Prototypes.tsx:36–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L36-L112)
 
 <ComponentPreview spec={{"name":"NoteComposer","props":[{"name":"pick","type":"ProtoPickDraft","optional":false,"humanType":"`ProtoPickDraft`"}],"variants":[],"tree":{"role":"box","tag":"form","children":[{"role":"text","tag":"span"},{"role":"component","tag":"AnchorPreview","href":"#anchorpreview"},{"role":"component","tag":"Textarea","label":"Prototype note","placeholder":"Write feedback…","href":"/template/packages/ui/src/components/Textarea#textarea"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Cancel","inputType":"button","href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Save","inputType":"submit","href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
 
@@ -72,7 +72,7 @@ Renders a "Mobile viewport" layout, composed of [`Tooltip`](/packages/studio/src
 
 ### NoteCard
 
-*UI Component* · [Prototypes.tsx:114–234](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L114-L234)
+*UI Component* · [Prototypes.tsx:114–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L114-L234)
 
 <ComponentPreview spec={{"name":"NoteCard","props":[{"name":"note","type":"PrototypeNote","optional":false,"humanType":"`PrototypeNote`"},{"name":"pinNum","type":"number","optional":false,"humanType":"number"},{"name":"active","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"showFile","type":"boolean","optional":false,"humanType":"yes/no flag"}],"variants":[{"label":"active=true","props":{"active":true}},{"label":"active=false","props":{"active":false}},{"label":"showFile=true","props":{"showFile":true}},{"label":"showFile=false","props":{"showFile":false}}],"tree":{"role":"section","tag":"article","label":"`Note ${pinNum}`","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","text":"{pinNum}"},{"role":"conditional","condition":"showFile","whenTrue":{"role":"text","tag":"span","text":"{note.file}"},"whenFalse":null}]},{"role":"component","tag":"AnchorPreview","href":"#anchorpreview"}]}}} />
 
@@ -126,7 +126,7 @@ Renders a "Mobile viewport" layout, composed of [`Icon`](/packages/studio/src/pa
 
 ### NotesPanel
 
-*UI Component* · [Prototypes.tsx:236–327](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L236-L327)
+*UI Component* · [Prototypes.tsx:236–327](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L236-L327)
 
 <ComponentPreview spec={{"name":"NotesPanel","props":[{"name":"files","type":"readonly PrototypeFile[]","optional":false,"humanType":"list of `PrototypeFile`"},{"name":"activeFile","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"},{"name":"notes","type":"readonly PrototypeNote[]","optional":false,"humanType":"list of `PrototypeNote`"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Prototype notes","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Notes"},{"role":"component","tag":"Button","text":"Page note","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
 
@@ -153,7 +153,7 @@ Renders a "Prototype notes" layout, composed of [`Button`](/template/packages/ui
 
 ### StoryLinks
 
-*UI Component* · [Prototypes.tsx:329–350](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L329-L350)
+*UI Component* · [Prototypes.tsx:329–350](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L329-L350)
 
 <ComponentPreview spec={{"name":"StoryLinks","props":[{"name":"file","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"}],"variants":[],"tree":{"role":"input","tag":"select","label":"Open linked story","children":[{"role":"box","tag":"option","text":"{found.length} linked story / stories"},{"role":"repeat","collection":"found","sample":{"role":"box","tag":"option","text":"{story.title} · {story.file}"}}]}}} />
 
@@ -175,7 +175,7 @@ Renders a "Open linked story" layout, iterating over `found`.
 
 ### PrototypeToolbar
 
-*UI Component* · [Prototypes.tsx:352–435](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L352-L435)
+*UI Component* · [Prototypes.tsx:352–435](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L352-L435)
 
 <ComponentPreview spec={{"name":"PrototypeToolbar","props":[{"name":"files","type":"readonly PrototypeFile[]","optional":false,"humanType":"list of `PrototypeFile`"},{"name":"activeFile","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"},{"name":"openTabUrl","type":"string","optional":false,"humanType":"text"},{"name":"totalOpenNotes","type":"number","optional":false,"humanType":"number"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"StoryLinks","href":"#storylinks"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Tooltip","children":[{"role":"box","tag":"div","label":"Prototype mode","children":[{"role":"repeat","collection":"modeItems","sample":null}]}],"href":"/packages/studio/src/page/text#tooltip"},{"role":"component","tag":"ViewportToggle","href":"/packages/studio/src/page/text#viewporttoggle"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"Tooltip","children":[{"role":"component","tag":"Button","children":[{"role":"link","tag":"a","label":"Open in new tab","href":"openTabUrl"}],"href":"/template/packages/ui/src/components/Button#button"}],"href":"/packages/studio/src/page/text#tooltip"},{"role":"component","tag":"InspectorToggle","href":"/packages/studio/src/page/text#inspectortoggle"}]}]}}} />
 
@@ -185,7 +185,7 @@ Sets the mode items to `[ { id: "interact", label: "Interact" }, { id: "comment"
 
 ### Prototypes
 
-*UI Component* · [Prototypes.tsx:437–520](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L437-L520)
+*UI Component* · [Prototypes.tsx:437–520](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L437-L520)
 
 <ComponentPreview spec={{"name":"Prototypes","props":[],"variants":[],"tree":{"role":"component","tag":"PrototypeToolbar","href":"#prototypetoolbar"}}} />
 
@@ -212,6 +212,6 @@ Renders a layout, composed of [`Alert`](/template/packages/ui/src/components/Ale
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`NotesScope`** | type | "page" or "all" | [Prototypes.tsx:24](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L24) |
+| **`NotesScope`** | type | "page" or "all" | [Prototypes.tsx:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Prototypes.tsx#L24) |
 
 :::

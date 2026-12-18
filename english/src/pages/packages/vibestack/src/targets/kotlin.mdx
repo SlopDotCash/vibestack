@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # kotlin.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/kotlin.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts","kind":"TypeScript","revision":"ef1109f90c0b","exportedCount":4,"internalCount":20,"uiCount":0,"testCount":1,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/kotlin.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts","kind":"TypeScript","revision":"ef1109f90c0b","exportedCount":4,"internalCount":20,"uiCount":0,"testCount":1,"usedBy":[]}} />
 
 ## Architecture
 
@@ -69,7 +69,7 @@ flowchart LR
 
 ### emitKotlinModule
 
-*Exported Function* · [kotlin.ts:355–597](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L355-L597)
+*Exported Function* · [kotlin.ts:355–597](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L355-L597)
 
 Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)); returns `{ readonly bridgePath: string; readonly bridgeContent: string; readonly testPath: string; readonly testContent: string; readonly files: readonly EmittedFile[]; }`.
 
@@ -179,7 +179,7 @@ Iterates over entries and validates conditions across 38 steps.
 
 ### emitKotlinOwner
 
-*Exported Function* · [kotlin.ts:599–601](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L599-L601)
+*Exported Function* · [kotlin.ts:599–601](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L599-L601)
 
 Takes `ctx` ([`EmitContext`](/packages/vibestack/src/targets/types#emitcontext)); returns [`EmitResult`](/packages/vibestack/src/targets/types#emitresult).
 
@@ -187,7 +187,7 @@ Returns an object containing `files` and `model`.
 
 ### buildKotlinReplayMain
 
-*Exported Function* · [kotlin.ts:756–807](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L756-L807)
+*Exported Function* · [kotlin.ts:756–807](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L756-L807)
 
 Takes `spec` ([`NativeModuleSpec`](/packages/vibestack/src/targets/swift#nativemodulespec)); returns text.
 
@@ -202,7 +202,7 @@ Takes `spec` ([`NativeModuleSpec`](/packages/vibestack/src/targets/swift#nativem
 
 ### kotlinTarget
 
-*Configuration Table* · [kotlin.ts:925–941](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L925-L941)
+*Configuration Table* · [kotlin.ts:925–941](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L925-L941)
 
 | Key | Value |
 | :--- | :--- |
@@ -230,7 +230,7 @@ Takes `spec` ([`NativeModuleSpec`](/packages/vibestack/src/targets/swift#nativem
 
 #### ktIdent
 
-*Internal Helper* · [kotlin.ts:57–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L57-L61)
+*Internal Helper* · [kotlin.ts:57–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L57-L61)
 
 Takes `name` (text); returns text.
 
@@ -238,7 +238,7 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")`, sets the safe to ``_${clean}`` when
 
 #### ktTypeStr
 
-*Internal Helper* · [kotlin.ts:63–73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L63-L73)
+*Internal Helper* · [kotlin.ts:63–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L63-L73)
 
 Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)); returns text.
 
@@ -252,7 +252,7 @@ Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)); returns text.
 
 #### kotlinExprDialect
 
-*Internal Helper* · [kotlin.ts:75–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L75-L112)
+*Internal Helper* · [kotlin.ts:75–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L75-L112)
 
 Returns [`NativeExprDialect`](/packages/vibestack/src/targets/swift#nativeexprdialect).
 
@@ -285,7 +285,7 @@ Returns [`NativeExprDialect`](/packages/vibestack/src/targets/swift#nativeexprdi
 
 #### ktEncodeExpr
 
-*Internal Helper* · [kotlin.ts:114–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L114-L128)
+*Internal Helper* · [kotlin.ts:114–128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L114-L128)
 
 Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)) and `expr` (text); returns text.
 
@@ -306,7 +306,7 @@ Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)) and `expr` (te
 
 #### ktDecodeExpr
 
-*Internal Helper* · [kotlin.ts:130–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L130-L153)
+*Internal Helper* · [kotlin.ts:130–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L130-L153)
 
 Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)) and `expr` (text); returns text.
 
@@ -333,7 +333,7 @@ Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)) and `expr` (te
 
 #### emitKtRecordJsonHelpers
 
-*Internal Helper* · [kotlin.ts:157–170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L157-L170)
+*Internal Helper* · [kotlin.ts:157–170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L157-L170)
 
 Takes `r` ([`NativeRecordDef`](/packages/vibestack/src/targets/swift#nativerecorddef)); returns list of text.
 
@@ -341,7 +341,7 @@ Transforms each item of its fields, transforms each item of its fields, and retu
 
 #### emitKtStdlibJsonCodec
 
-*Internal Helper* · [kotlin.ts:172–306](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L172-L306)
+*Internal Helper* · [kotlin.ts:172–306](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L172-L306)
 
 Returns list of text.
 
@@ -349,7 +349,7 @@ Returns `[ " private fun _jsonStr(s: String): String {", ' val sb = StringBuilde
 
 #### emitKtEventEncDec
 
-*Internal Helper* · [kotlin.ts:308–353](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L308-L353)
+*Internal Helper* · [kotlin.ts:308–353](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L308-L353)
 
 Takes `spec` ([`NativeModuleSpec`](/packages/vibestack/src/targets/swift#nativemodulespec)) and `eventTy` (text); returns list of text.
 
@@ -396,7 +396,7 @@ flowchart TD
 
 #### isKotlinFile
 
-*Internal Helper* · [kotlin.ts:609–614](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L609-L614)
+*Internal Helper* · [kotlin.ts:609–614](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L609-L614)
 
 Takes `name` (text); returns yes/no flag.
 
@@ -404,7 +404,7 @@ Returns whether the name ends with ".kt" or the name ends with ".kts" or the nam
 
 #### collectKotlinFiles
 
-*Internal Helper* · [kotlin.ts:616–618](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L616-L618)
+*Internal Helper* · [kotlin.ts:616–618](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L616-L618)
 
 Takes `dir` (text); returns list of text.
 
@@ -412,7 +412,7 @@ Delegates to `collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile)`.
 
 #### findGradleExecutable
 
-*Internal Helper* · [kotlin.ts:620–631](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L620-L631)
+*Internal Helper* · [kotlin.ts:620–631](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L620-L631)
 
 Takes `ownerDir` (text); returns optional text.
 
@@ -426,7 +426,7 @@ Takes `ownerDir` (text); returns optional text.
 
 #### kotlinFastStamps
 
-*Internal Helper* · [kotlin.ts:633–644](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L633-L644)
+*Internal Helper* · [kotlin.ts:633–644](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L633-L644)
 
 Takes `root` (text), `ownerDir` (text), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
 
@@ -434,7 +434,7 @@ Delegates to `computeOwnerFastStamps( root, collectKotlinFiles(ownerDir), clock,
 
 #### kotlinInputFingerprint
 
-*Internal Helper* · [kotlin.ts:646–648](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L646-L648)
+*Internal Helper* · [kotlin.ts:646–648](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L646-L648)
 
 Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
@@ -442,7 +442,7 @@ Delegates to `computeOwnerFingerprint(ownerDir, collectKotlinFiles(ownerDir), "k
 
 #### fingerprintKotlin
 
-*Internal Helper* · [kotlin.ts:650–666](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L650-L666)
+*Internal Helper* · [kotlin.ts:650–666](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L650-L666)
 
 Takes `ownerDir` (text); asynchronously returns [`TargetFingerprint`](/packages/vibestack/src/targets/types#targetfingerprint).
 
@@ -484,7 +484,7 @@ flowchart TD
 
 #### ensureKotlinSerializableStub
 
-*Internal Helper* · [kotlin.ts:668–673](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L668-L673)
+*Internal Helper* · [kotlin.ts:668–673](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L668-L673)
 
 Takes `root` (text); returns text.
 
@@ -492,7 +492,7 @@ Builds a temporary path alongside the destination, sets the content to package k
 
 #### isKotlinTestPath
 
-*Internal Helper* · [kotlin.ts:675–677](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L675-L677)
+*Internal Helper* · [kotlin.ts:675–677](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L675-L677)
 
 Takes `relPosixPath` (text); returns yes/no flag.
 
@@ -500,7 +500,7 @@ Returns whether `/(?:^|\/)(?:test|androidTest)\/.*\.kt$/.test(relPosixPath)` or 
 
 #### cleanStaleGradleJunitXml
 
-*Internal Helper* · [kotlin.ts:679–697](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L679-L697)
+*Internal Helper* · [kotlin.ts:679–697](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L679-L697)
 
 Takes `ownerDir` (text).
 
@@ -529,7 +529,7 @@ flowchart TD
 
 #### typecheckKotlinOwner
 
-*Internal Helper* · [kotlin.ts:699–754](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L699-L754)
+*Internal Helper* · [kotlin.ts:699–754](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L699-L754)
 
 Takes `req` ([`TypecheckRequest`](/packages/vibestack/src/targets/types#typecheckrequest)); asynchronously returns optional [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
@@ -616,7 +616,7 @@ flowchart TD
 
 #### replayKotlinOwner
 
-*Internal Helper* · [kotlin.ts:809–850](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L809-L850)
+*Internal Helper* · [kotlin.ts:809–850](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L809-L850)
 
 Takes `req` ([`ReplayRequest`](/packages/vibestack/src/targets/types#replayrequest)); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
@@ -670,7 +670,7 @@ flowchart TD
 
 #### testKotlinOwner
 
-*Internal Helper* · [kotlin.ts:852–923](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L852-L923)
+*Internal Helper* · [kotlin.ts:852–923](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/kotlin.ts#L852-L923)
 
 Takes `req` ([`TestRequest`](/packages/vibestack/src/targets/types#testrequest)); asynchronously returns optional [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 

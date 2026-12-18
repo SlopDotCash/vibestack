@@ -10,13 +10,13 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Declares reusable endpoint and route kinds, including sender checks, so examples and the remote project tooling share one routing vocabulary.
 
-<ModuleBanner {...{"sourcePath":"examples/order/src/kinds/endpoint.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe","kind":"VibeLang","revision":"9778cf138a80","exportedCount":5,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["idOn"]},{"relFile":"packages/vibestack/src/remote/project.ts","route":"/packages/vibestack/src/remote/project","symbols":["Route"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/src/kinds/endpoint.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe","kind":"VibeLang","revision":"9778cf138a80","exportedCount":5,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["idOn"]},{"relFile":"packages/vibestack/src/remote/project.ts","route":"/packages/vibestack/src/remote/project","symbols":["Route"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### Endpoint
 
-*Data Shape* · [endpoint.vibe:5–11](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L5-L11)
+*Data Shape* · [endpoint.vibe:5–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe#L5-L11)
 
 An instance of the Endpoint kind, as gen writes one into gen/&lt;name&gt;.ts.
 
@@ -30,7 +30,7 @@ An instance of the Endpoint kind, as gen writes one into gen/&lt;name&gt;.ts.
 
 ### Route
 
-*Data Shape* · [endpoint.vibe:20–24](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L20-L24)
+*Data Shape* · [endpoint.vibe:20–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe#L20-L24)
 
 A route of the program: an endpoint of the spec, and what a request to it does.
 
@@ -43,13 +43,13 @@ A route of the program: an endpoint of the spec, and what a request to it does.
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`NotThisSender`** | The caller is signed in as someone other than the one this route is sent as. (payload `{ path: string; as: string }`) | [endpoint.vibe:14](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L14) |
+| **`NotThisSender`** | The caller is signed in as someone other than the one this route is sent as. (payload `{ path: string; as: string }`) | [endpoint.vibe:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe#L14) |
 
 ## Public API
 
 ### route
 
-*Exported Function* · [endpoint.vibe:30–50](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L30-L50)
+*Exported Function* · [endpoint.vibe:30–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe#L30-L50)
 
 The route of one endpoint. `send` is given only that endpoint's event and a sender of the endpoint's own, and must return the proof that its step was taken: a route cannot answer with the proof of another step, nor send as another.
 
@@ -87,7 +87,7 @@ Helper **`sentAs(by)`** — Returns whether the by is the endpoint's as.
 
 ### idOn
 
-*Exported Function* · [endpoint.vibe:52–59](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L52-L59)
+*Exported Function* · [endpoint.vibe:52–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe#L52-L59)
 
 Takes `endpoint` ([`Endpoint`](#endpoint)) and `pathname` (text); returns optional text.
 
@@ -110,6 +110,6 @@ Validates conditions across 6 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Sends`** | type | The event an endpoint sends: the one of its machine's that its step names. (`Extract<Ev, { readonly type: I["does"] }>`) | [endpoint.vibe:17](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L17) |
+| **`Sends`** | type | The event an endpoint sends: the one of its machine's that its step names. (`Extract<Ev, { readonly type: I["does"] }>`) | [endpoint.vibe:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/kinds/endpoint.vibe#L17) |
 
 :::

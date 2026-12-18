@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # mbt.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/mbt.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts","kind":"TypeScript","revision":"c1d9a3d96551","exportedCount":11,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/mbt.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts","kind":"TypeScript","revision":"c1d9a3d96551","exportedCount":11,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[]}} />
 
 ## Architecture
 
@@ -58,7 +58,7 @@ classDiagram
 
 ### ModelStepMeta
 
-*Data Shape* · [mbt.ts:29–37](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L29-L37)
+*Data Shape* · [mbt.ts:29–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L29-L37)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -72,7 +72,7 @@ classDiagram
 
 ### ModelStateMeta
 
-*Data Shape* · [mbt.ts:39–45](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L39-L45)
+*Data Shape* · [mbt.ts:39–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L39-L45)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -84,7 +84,7 @@ classDiagram
 
 ### ModelAdapter
 
-*Data Shape* · [mbt.ts:55–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L55-L66)
+*Data Shape* · [mbt.ts:55–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L55-L66)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -96,7 +96,7 @@ classDiagram
 
 ### RunModelOptions
 
-*Data Shape* · [mbt.ts:68–72](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L68-L72)
+*Data Shape* · [mbt.ts:68–72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L68-L72)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -106,7 +106,7 @@ classDiagram
 
 ### ModelRunReport
 
-*Data Shape* · [mbt.ts:74–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L74-L79)
+*Data Shape* · [mbt.ts:74–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L74-L79)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -119,17 +119,17 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ModelState`** | type | `O extends { readonly initial: infer S } ? S : never` | [mbt.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L24) |
-| **`ModelEvent`** | type | `O extends { parseEvent(raw: unknown): infer E } ? Extract<Exclude<E, undefined>, { readonly type: string }> : never` | [mbt.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L25) |
-| **`ModelSender`** | type | `O extends { parseSender(raw: unknown): infer B } ? Exclude<B, undefined> : undefined` | [mbt.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L26) |
-| **`ModelInput`** | type | `[By] extends [undefined] ? E : E & { readonly by: By }` | [mbt.ts:27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L27) |
-| **`EventHandlers`** | type | `{ readonly [K in E["type"]]: ( event: Extract<E, { readonly type: K }>, ctx: Ctx, meta: ModelStepMeta<S, By>, ) => void \| Promise<void>; }` | [mbt.ts:47–53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L47-L53) |
+| **`ModelState`** | type | `O extends { readonly initial: infer S } ? S : never` | [mbt.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L24) |
+| **`ModelEvent`** | type | `O extends { parseEvent(raw: unknown): infer E } ? Extract<Exclude<E, undefined>, { readonly type: string }> : never` | [mbt.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L25) |
+| **`ModelSender`** | type | `O extends { parseSender(raw: unknown): infer B } ? Exclude<B, undefined> : undefined` | [mbt.ts:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L26) |
+| **`ModelInput`** | type | `[By] extends [undefined] ? E : E & { readonly by: By }` | [mbt.ts:27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L27) |
+| **`EventHandlers`** | type | `{ readonly [K in E["type"]]: ( event: Extract<E, { readonly type: K }>, ctx: Ctx, meta: ModelStepMeta<S, By>, ) => void \| Promise<void>; }` | [mbt.ts:47–53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L47-L53) |
 
 ## Public API
 
 ### runModel
 
-*Exported Function* · [mbt.ts:86–209](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L86-L209)
+*Exported Function* · [mbt.ts:86–209](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L86-L209)
 
 Takes `oracle` (`O`), `adapter` (`ModelAdapter<ModelState<O>, ModelEvent<O>, ModelSender<O>, …`), and `options` (`RunModelOptions<ModelState<O>, ModelEvent<O>, ModelSender<O…`); asynchronously returns `ModelRunReport<ModelState<O>, ModelEvent<O>>`.
 
@@ -205,7 +205,7 @@ Validates conditions and iterates over entries across 9 steps.
 
 #### wrapModelError
 
-*Internal Helper* · [mbt.ts:81–84](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/mbt.ts#L81-L84)
+*Internal Helper* · [mbt.ts:81–84](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/mbt.ts#L81-L84)
 
 Takes `where` (text) and `error`; returns `Error`.
 

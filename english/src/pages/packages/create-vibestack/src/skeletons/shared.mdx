@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Holds shared workflow config types and file-editing helpers reused across skeletons and modules.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts","kind":"TypeScript","revision":"ba97e0286b06","exportedCount":27,"internalCount":6,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["baseCheckWorkflow"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["isPlainRecord","stripPackageJsonEntries","stripTurboReferences","stripWorkspaceCatalogKeys","updateTextFile"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["toIdent"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["stripPackageJsonEntries","stripTurboReferences","stripWorkspaceCatalogKeys","updateTextFile"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["DEFAULT_GITIGNORE","toPascal"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts","kind":"TypeScript","revision":"ba97e0286b06","exportedCount":27,"internalCount":6,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["baseCheckWorkflow"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["isPlainRecord","stripPackageJsonEntries","stripTurboReferences","stripWorkspaceCatalogKeys","updateTextFile"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["toIdent"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["stripPackageJsonEntries","stripTurboReferences","stripWorkspaceCatalogKeys","updateTextFile"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["DEFAULT_GITIGNORE","toPascal"]}]}} />
 
 ## Architecture
 
@@ -46,7 +46,7 @@ classDiagram
 
 ### EvmWorkflowConfig
 
-*Data Shape* · [shared.ts:321–324](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L321-L324)
+*Data Shape* · [shared.ts:321–324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L321-L324)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -54,7 +54,7 @@ classDiagram
 
 ### CheckWorkflowOptions
 
-*Data Shape* · [shared.ts:330–344](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L330-L344)
+*Data Shape* · [shared.ts:330–344](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L330-L344)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -70,7 +70,7 @@ classDiagram
 
 ### isPlainRecord
 
-*Exported Function* · [shared.ts:6–8](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L6-L8)
+*Exported Function* · [shared.ts:6–8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L6-L8)
 
 Takes `value`; returns yes/no flag.
 
@@ -78,7 +78,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 ### updateTextFile
 
-*Exported Function* · [shared.ts:10–15](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L10-L15)
+*Exported Function* · [shared.ts:10–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L10-L15)
 
 Takes `filePath` (text) and `transform` (function returning text).
 
@@ -95,7 +95,7 @@ Validates conditions across 4 steps.
 
 ### stripWorkspaceCatalogKeys
 
-*Exported Function* · [shared.ts:17–40](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L17-L40)
+*Exported Function* · [shared.ts:17–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L17-L40)
 
 Takes `workspacePath` (text) and `keys` (list of text).
 
@@ -103,7 +103,7 @@ Sets the key set to `new Set(keys)`, then calls `updateTextFile(workspacePath, (
 
 ### stripTurboReferences
 
-*Exported Function* · [shared.ts:42–75](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L42-L75)
+*Exported Function* · [shared.ts:42–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L42-L75)
 
 Takes `turboPath` (text) and `options` (`{ readonly removeTasks?: readonly string[]; readonly remove…`).
 
@@ -178,7 +178,7 @@ Writes file `turboPath`.
 
 ### stripPackageJsonEntries
 
-*Exported Function* · [shared.ts:77–94](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L77-L94)
+*Exported Function* · [shared.ts:77–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L77-L94)
 
 Takes `pkgPath` (text), `depKeys` (list of text), and optional `scriptKeys` (list of text).
 
@@ -247,7 +247,7 @@ Writes file `pkgPath`.
 
 ### webOwnerEntry
 
-*Exported Function* · [shared.ts:96–103](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L96-L103)
+*Exported Function* · [shared.ts:96–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L96-L103)
 
 Takes `runtime` (`ScaffoldPlan["runtime"]`); returns `{ dir: string; lang: "ts"; runtime: "effect" | "plain"; faces: { effect: boolean; store: boolean; react: boolean; }; }`.
 
@@ -255,7 +255,7 @@ Returns an object containing `dir`, `lang`, `runtime`, and `effect`.
 
 ### webPackageName
 
-*Exported Function* · [shared.ts:105–107](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L105-L107)
+*Exported Function* · [shared.ts:105–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L105-L107)
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)); returns text.
 
@@ -263,7 +263,7 @@ Returns ``${workspacePackagePrefix(plan)}web``.
 
 ### polyglotRootPackageJson
 
-*Exported Function* · [shared.ts:109–135](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L109-L135)
+*Exported Function* · [shared.ts:109–135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L109-L135)
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)), optional `extraDevDependencies` (`Readonly<Record<string, string>>`), and optional `extraScripts` (`Readonly<Record<string, string>>`); returns text.
 
@@ -271,7 +271,7 @@ Delegates to `json({ name: plan.projectName, private: true, type: "module", engi
 
 ### REACT_VITE_CONFIG
 
-*Exported Function* · [shared.ts:137–144](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L137-L144)
+*Exported Function* · [shared.ts:137–144](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L137-L144)
 
 Returns `"import react from \"@vitejs/plugin-react\";\nimport { vibestackVite } from \"vibestack/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n plugins:…`.
 
@@ -279,7 +279,7 @@ Sets the react vite config (`REACT_VITE_CONFIG`) to \`\`import react from "@vite
 
 ### reactWebPackageJson
 
-*Exported Function* · [shared.ts:146–177](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L146-L177)
+*Exported Function* · [shared.ts:146–177](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L146-L177)
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)) and optional `extraDependencies` (`Readonly<Record<string, string>>`); returns text.
 
@@ -287,7 +287,7 @@ Delegates to `json({ name: webPackageName(plan), version: "0.1.0", private: true
 
 ### writeFiles
 
-*Exported Function* · [shared.ts:179–185](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L179-L185)
+*Exported Function* · [shared.ts:179–185](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L179-L185)
 
 Takes `root` (text) and `files` (`Readonly<Record<string, string>>`).
 
@@ -300,7 +300,7 @@ Takes `root` (text) and `files` (`Readonly<Record<string, string>>`).
 
 ### json
 
-*Exported Function* · [shared.ts:187–189](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L187-L189)
+*Exported Function* · [shared.ts:187–189](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L187-L189)
 
 Takes `value`; returns text.
 
@@ -308,7 +308,7 @@ Returns ``${JSON.stringify(value, null, 2)}\n``.
 
 ### toIdent
 
-*Exported Function* · [shared.ts:191–195](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L191-L195)
+*Exported Function* · [shared.ts:191–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L191-L195)
 
 Takes [`projectName`](/packages/studio/src/project#projectname) (text); returns text.
 
@@ -316,7 +316,7 @@ Calls `projectName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowe
 
 ### toPascal
 
-*Exported Function* · [shared.ts:197–202](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L197-L202)
+*Exported Function* · [shared.ts:197–202](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L197-L202)
 
 Takes `name` (text); returns text.
 
@@ -333,7 +333,7 @@ Validates conditions across 4 steps.
 
 ### COUNTER_SPEC_MD
 
-*Exported Function* · [shared.ts:204–241](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L204-L241)
+*Exported Function* · [shared.ts:204–241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L204-L241)
 
 Returns `"# Counter\n\nA minimal verified counter machine.\n\n## Story: Count up\n\n> As a user, I want to increment a counter and reset it back to zero so I can track a total reliably.\n\…`.
 
@@ -341,15 +341,15 @@ Sets the counter spec md (`COUNTER_SPEC_MD`) to whether \`\`# Counter A minimal 
 
 ### COUNTER_SPEC_INDEX_MD
 
-*Exported Function* · [shared.ts:243–248](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L243-L248)
+*Exported Function* · [shared.ts:243–248](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L243-L248)
 
-Returns \`"# Product\n\nWhat this product must do, area by area.\n\n- [Counter](./counter/)\n"\`.
+Returns \`"# Product\n\nWhat this product must do, area by area.\n\n- \[Counter\](./counter/)\n"\`.
 
-Sets the counter spec index md (`COUNTER_SPEC_INDEX_MD`) to \`\`# Product What this product must do, area by area. - [Counter](./counter/) \`\`.
+Sets the counter spec index md (`COUNTER_SPEC_INDEX_MD`) to \`\`# Product What this product must do, area by area. - \[Counter\](./counter/) \`\`.
 
 ### DEFAULT_GITIGNORE
 
-*Exported Function* · [shared.ts:250–264](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L250-L264)
+*Exported Function* · [shared.ts:250–264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L250-L264)
 
 Returns `"node_modules/\ndist/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.lemmascript/\n_apalache-out/\ncoverage/\n**/__traces__/bombadil/\n.env\n.env.*\n!.env.example\n.DS_Store\n"`.
 
@@ -357,7 +357,7 @@ Sets the default gitignore (`DEFAULT_GITIGNORE`) to \`\`node_modules/ dist/ gen/
 
 ### TS_ESLINT_CONFIG_JS
 
-*Exported Function* · [shared.ts:281–290](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L281-L290)
+*Exported Function* · [shared.ts:281–290](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L281-L290)
 
 Returns `"import js from \"@eslint/js\";\nimport tseslint from \"typescript-eslint\";\nimport { vibestackConfig } from \"vibestack/eslint\";\n\nexport default vibestackConfig({\n root: imp…`.
 
@@ -365,7 +365,7 @@ Sets the ts eslint config js (`TS_ESLINT_CONFIG_JS`) to \`\`import js from "@esl
 
 ### buildBaseTsconfig
 
-*Exported Function* · [shared.ts:292–308](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L292-L308)
+*Exported Function* · [shared.ts:292–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L292-L308)
 
 Takes optional `options` (`{ readonly jsx?: boolean; readonly include?: readonly strin…`); returns text.
 
@@ -373,7 +373,7 @@ Delegates to `json({ compilerOptions: { target: "es2023", module: "esnext", modu
 
 ### BASE_TSCONFIG
 
-*Exported Function* · [shared.ts:310](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L310)
+*Exported Function* · [shared.ts:310](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L310)
 
 Returns text.
 
@@ -381,7 +381,7 @@ Calls `buildBaseTsconfig({ jsx: true })`.
 
 ### baseCheckWorkflow
 
-*Exported Function* · [shared.ts:475–732](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L475-L732)
+*Exported Function* · [shared.ts:475–732](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L475-L732)
 
 Takes optional `optionsOrCommand` (text or [`CheckWorkflowOptions`](#checkworkflowoptions)); returns text.
 
@@ -395,7 +395,7 @@ Validates conditions across 28 steps.
 
 #### resolveCiVibestackSpec
 
-*Internal Helper* · [shared.ts:348–361](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L348-L361)
+*Internal Helper* · [shared.ts:348–361](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L348-L361)
 
 Takes `version` (optional text); returns `{ readonly spec: string; readonly cacheTag: string; }`.
 
@@ -411,7 +411,7 @@ Takes `version` (optional text); returns `{ readonly spec: string; readonly cach
 
 #### formatIndentedPaths
 
-*Internal Helper* · [shared.ts:363–365](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L363-L365)
+*Internal Helper* · [shared.ts:363–365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L363-L365)
 
 Takes `paths` (list of text) and `indent` (text); returns text.
 
@@ -419,7 +419,7 @@ Joins `paths.map((entry) => `$\{indent\}$\{entry\}`)` with "\n".
 
 #### formatHashFiles
 
-*Internal Helper* · [shared.ts:367–369](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L367-L369)
+*Internal Helper* · [shared.ts:367–369](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L367-L369)
 
 Takes `patterns` (list of text); returns text.
 
@@ -427,7 +427,7 @@ Joins `patterns.map((pattern) => `'$\{pattern\}'`)` with ", ".
 
 #### formatBrowserSetupSteps
 
-*Internal Helper* · [shared.ts:452–473](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L452-L473)
+*Internal Helper* · [shared.ts:452–473](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/shared.ts#L452-L473)
 
 Returns list of text.
 

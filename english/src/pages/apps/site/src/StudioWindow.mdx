@@ -11,7 +11,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Renders the mock studio window on the landing page, showing states, stories, status and order preview for the product demo.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/StudioWindow.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx","kind":"React UI","revision":"92df7cce6fba","exportedCount":6,"internalCount":1,"uiCount":6,"testCount":0,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["StudioWindow"]}]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/StudioWindow.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx","kind":"React UI","revision":"92df7cce6fba","exportedCount":6,"internalCount":1,"uiCount":6,"testCount":0,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["StudioWindow"]}]}} />
 
 ## Architecture
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ### StatusIndicator
 
-*UI Component* · [StudioWindow.tsx:91–107](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L91-L107)
+*UI Component* · [StudioWindow.tsx:91–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L91-L107)
 
 <ComponentPreview spec={{"name":"StatusIndicator","props":[{"name":"status","type":"StateId","optional":false,"humanType":"`StateId`"}],"variants":[],"tree":{"role":"text","tag":"span","text":"{status}","children":[{"role":"text","tag":"span"}]}}} />
 
@@ -47,7 +47,7 @@ Sets the dot color to "bg-ok" when the status is "Paid", otherwise whether `stat
 
 ### OrderPreviewCard
 
-*UI Component* · [StudioWindow.tsx:109–198](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L109-L198)
+*UI Component* · [StudioWindow.tsx:109–198](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L109-L198)
 
 <ComponentPreview spec={{"name":"OrderPreviewCard","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"cursor","type":"StudioCursor","optional":false,"humanType":"`StudioCursor`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"},{"name":"onTriggerTransition","type":"(id: TransitionId) => void","optional":false,"humanType":"function returning nothing"},{"name":"onFocusControl","type":"(id: ControlId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"component","tag":"Card","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"CardTitle","text":"Order","href":"/template/packages/ui/src/components/Card#cardtitle"},{"role":"component","tag":"StatusIndicator","href":"#statusindicator"}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","children":[{"role":"text","tag":"span","text":"/"}]},{"role":"text","tag":"span","text":"{snapshot.units} u"}]},{"role":"component","tag":"Progress","label":"Payment progress","href":"/template/packages/ui/src/components/Progress#progress"}]},{"role":"component","tag":"CardFooter","children":[{"role":"repeat","collection":"spec.controlOrder","sample":{"role":"component","tag":"Button","href":"/template/packages/ui/src/components/Button#button"}}],"href":"/template/packages/ui/src/components/Card#cardfooter"}],"href":"/template/packages/ui/src/components/Card#card"}}} />
 
@@ -57,7 +57,7 @@ Sets `{ snapshot, inspect }` to the cursor, then renders a [`Card`](/template/pa
 
 ### CompositionBar
 
-*UI Component* · [StudioWindow.tsx:200–240](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L200-L240)
+*UI Component* · [StudioWindow.tsx:200–240](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L200-L240)
 
 <ComponentPreview spec={{"name":"CompositionBar","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"activePart","type":"LayoutPartId | null","optional":false,"humanType":"`LayoutPartId` or none"},{"name":"onSelectPart","type":"(partId: LayoutPartId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","label":"Component tree","children":[{"role":"repeat","collection":"spec.partOrder","sample":{"role":"text","tag":"span","children":[{"role":"button","tag":"button","text":"{partId}","inputType":"button"}]}}]}}} />
 
@@ -67,7 +67,7 @@ Renders a "Component tree" layout, iterating over `spec.partOrder`.
 
 ### StoriesPane
 
-*UI Component* · [StudioWindow.tsx:242–305](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L242-L305)
+*UI Component* · [StudioWindow.tsx:242–305](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L242-L305)
 
 <ComponentPreview spec={{"name":"StoriesPane","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"density","type":"DensityMode","optional":false,"humanType":"`DensityMode`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"},{"name":"onSelectRule","type":"(ruleId: RuleId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"repeat","collection":"spec.storyOrder","sample":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"{story.title}"},{"role":"text","tag":"span","text":"✓ {story.rules.length}"}]},{"role":"repeat","collection":"story.rules","sample":null}]}}}} />
 
@@ -77,7 +77,7 @@ Renders a layout, composed of [`QuintSnippet`](#quintsnippet), iterating over `s
 
 ### StatesInspector
 
-*UI Component* · [StudioWindow.tsx:307–355](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L307-L355)
+*UI Component* · [StudioWindow.tsx:307–355](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L307-L355)
 
 <ComponentPreview spec={{"name":"StatesInspector","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"cursor","type":"StudioCursor","optional":false,"humanType":"`StudioCursor`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"}],"variants":[],"tree":{"role":"box","tag":"aside","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"{activeTransition.label}"},{"role":"text","tag":"span","text":"{activeTransition.from} → {activeTransition.to}"}]},{"role":"component","tag":"QuintSnippet","href":"#quintsnippet"}]},{"role":"repeat","collection":"view.invariants","sample":{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"✓ / ✗","label":"holds ? \"holds\" : \"violated\""},{"role":"text","tag":"span","text":"{rule.heading}"}]}}]}}} />
 
@@ -87,7 +87,7 @@ Sets the active transition to `spec.transitions[cursor.focus.transitionId]` when
 
 ### StudioWindow
 
-*UI Component* · [StudioWindow.tsx:357–578](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L357-L578)
+*UI Component* · [StudioWindow.tsx:357–578](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L357-L578)
 
 <ComponentPreview spec={{"name":"StudioWindow","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"}],"variants":[],"tree":{"role":"section","tag":"section","label":"Vibestack Studio","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"V"},{"role":"text","tag":"span","text":"{spec.projectName}"},{"role":"text","tag":"span"},{"role":"text","tag":"span","text":"Stories · Layout · States"}]},{"role":"list","tag":"ol","label":"Spec pipeline","children":[{"role":"repeat","collection":"PIPELINE_STEPS","sample":{"role":"list-item","tag":"li"}}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","label":"Spec density","children":[{"role":"repeat","collection":"([\"prose\", \"quint\"] as const)","sample":null}]},{"role":"component","tag":"Button","text":"Inspect","href":"/template/packages/ui/src/components/Button#button"}]}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Stories"},{"role":"text","tag":"span","text":"{spec.specFile}"}]},{"role":"component","tag":"StoriesPane","href":"#storiespane"}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Layout"},{"role":"component","tag":"CompositionBar","href":"#compositionbar"}]},{"role":"component","tag":"OrderPreviewCard","href":"#orderpreviewcard"}]}]}]}}} />
 
@@ -111,7 +111,7 @@ Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/u
 
 #### QuintSnippet
 
-*Internal Helper* · [StudioWindow.tsx:40–89](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L40-L89)
+*Internal Helper* · [StudioWindow.tsx:40–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StudioWindow.tsx#L40-L89)
 
 Calls `memo(function QuintSnippet({ code }: { readonly code: string }) { const parts = useMemo…`.
 

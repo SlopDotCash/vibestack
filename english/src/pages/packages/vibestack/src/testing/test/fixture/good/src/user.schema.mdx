@@ -9,13 +9,13 @@ import { TestSpecs } from '../../../../../../../../../components/reverse/TestSpe
 
 # user.schema.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts","kind":"TypeScript","revision":"21abf6453a30","exportedCount":8,"internalCount":0,"uiCount":0,"testCount":19,"usedBy":[{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Shape"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Shape"]},{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Refused"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Refused"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["Shape"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts","kind":"TypeScript","revision":"21abf6453a30","exportedCount":8,"internalCount":0,"uiCount":0,"testCount":19,"usedBy":[{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Shape"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Shape"]},{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Refused"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Refused"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["Shape"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### Tree
 
-*Data Shape* · [user.schema.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L14)
+*Data Shape* · [user.schema.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L14)
 
 A recursive schema.
 
@@ -28,15 +28,15 @@ A recursive schema.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Shape`** | schema | A tagged union. (`Schema.Union([ Schema.TaggedStruct("Circle", { radius: Schema.Finite }), Schema.TaggedStruct("Square", { side: Schema.F…`) | [user.schema.ts:8–11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L8-L11) |
-| **`Tree`** | schema | `Schema.Struct({ label: Schema.String, children: Schema.Array(Schema.suspend(() => Tree)) })` | [user.schema.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L15) |
-| **`User`** | schema | A schema whose encoding differs from its type. (`Schema.Struct({ id: UserId, age: Schema.FiniteFromString, shape: Shape })`) | [user.schema.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L18) |
+| **`Shape`** | schema | A tagged union. (`Schema.Union([ Schema.TaggedStruct("Circle", { radius: Schema.Finite }), Schema.TaggedStruct("Square", { side: Schema.F…`) | [user.schema.ts:8–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L8-L11) |
+| **`Tree`** | schema | `Schema.Struct({ label: Schema.String, children: Schema.Array(Schema.suspend(() => Tree)) })` | [user.schema.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L15) |
+| **`User`** | schema | A schema whose encoding differs from its type. (`Schema.Struct({ id: UserId, age: Schema.FiniteFromString, shape: Shape })`) | [user.schema.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L18) |
 
 ## Public API
 
 ### UserId
 
-*Exported Function* · [user.schema.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L5)
+*Exported Function* · [user.schema.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L5)
 
 A branded value.
 
@@ -46,7 +46,7 @@ Runs `Schema.Int.check(Schema.isGreaterThan(0))` through `Schema.brand("UserId")
 
 ### Opaque
 
-*Exported Function* · [user.schema.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L21)
+*Exported Function* · [user.schema.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L21)
 
 No value can be generated for a declaration that says nothing of its values: reported, never tested.
 
@@ -56,7 +56,7 @@ Calls `Schema.declare((u): u is WeakKey => typeof u === "object" && u !== null)`
 
 ### Refused
 
-*Exported Function* · [user.schema.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L23)
+*Exported Function* · [user.schema.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L23)
 
 Returns `Schema.Int`.
 
@@ -64,7 +64,7 @@ Calls `Schema.Int.check(Schema.makeFilter(() => false))`.
 
 ### limit
 
-*Exported Function* · [user.schema.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L25)
+*Exported Function* · [user.schema.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L25)
 
 Returns `3`.
 

@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Provides the create-vibestack command-line entry point that gathers user choices and drives project scaffolding.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts","kind":"TypeScript","revision":"836ad978a09b","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":12,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts","kind":"TypeScript","revision":"836ad978a09b","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":12,"usedBy":[]}} />
 
 ## Architecture
 
@@ -54,7 +54,7 @@ flowchart LR
 
 ### VibestackRunner
 
-*Data Shape* · [cli.ts:118–122](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L118-L122)
+*Data Shape* · [cli.ts:118–122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L118-L122)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -66,14 +66,14 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Repository`** | type | `{ readonly kind: "made" } \| { readonly kind: "enclosing"; readonly root: string } \| { readonly kind: "none" }` | [cli.ts:85–88](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L85-L88) |
-| **`DevServes`** | type | "studio-and-app", "studio", "app", or "none" | [cli.ts:290](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L290) |
+| **`Repository`** | type | `{ readonly kind: "made" } \| { readonly kind: "enclosing"; readonly root: string } \| { readonly kind: "none" }` | [cli.ts:85–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L85-L88) |
+| **`DevServes`** | type | "studio-and-app", "studio", "app", or "none" | [cli.ts:290](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L290) |
 
 ## Behavior
 
 ### isRecord
 
-*Internal Helper* · [cli.ts:33–35](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L33-L35)
+*Internal Helper* · [cli.ts:33–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L33-L35)
 
 Takes `value`; returns yes/no flag.
 
@@ -81,7 +81,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 ### readPackageVersion
 
-*Internal Helper* · [cli.ts:37–43](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L37-L43)
+*Internal Helper* · [cli.ts:37–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L37-L43)
 
 Takes `packageRoot` (text); returns text.
 
@@ -89,7 +89,7 @@ Parses `fs.readFileSync(path.join(packageRoot, "package.json"), "ut…` as JSON,
 
 ### refuseOlderNode
 
-*Internal Helper* · [cli.ts:45–48](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L45-L48)
+*Internal Helper* · [cli.ts:45–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L45-L48)
 
 Takes `version` (text).
 
@@ -97,7 +97,7 @@ Returns if `Number(version.split(".")[0])` is at least the minimum node (`MIN_NO
 
 ### validateTargetDir
 
-*Internal Helper* · [cli.ts:50–64](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L50-L64)
+*Internal Helper* · [cli.ts:50–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L50-L64)
 
 Takes `targetDir` (text); returns yes/no flag.
 
@@ -157,7 +157,7 @@ Returns false.
 
 ### generatesBosTypes
 
-*Internal Helper* · [cli.ts:67–71](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L67-L71)
+*Internal Helper* · [cli.ts:67–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L67-L71)
 
 Whether `targetDir` is an everything.dev app whose UI's API types `bos types gen` writes (types:gen).
 
@@ -173,7 +173,7 @@ Takes `targetDir` (text); returns yes/no flag.
 
 ### runCommandAsync
 
-*Internal Helper* · [cli.ts:73–79](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L73-L79)
+*Internal Helper* · [cli.ts:73–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L73-L79)
 
 Takes `bin` (text), `args` (list of text), and `cwd` (text); asynchronously returns number.
 
@@ -181,7 +181,7 @@ Calls `spawn(...commandSpec(bin, args), { cwd, stdio: "inherit", shell: THROUGH_
 
 ### runPnpmAsync
 
-*Internal Helper* · [cli.ts:81–83](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L81-L83)
+*Internal Helper* · [cli.ts:81–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L81-L83)
 
 Takes `args` (list of text) and `cwd` (text); asynchronously returns number.
 
@@ -189,7 +189,7 @@ Delegates to `runCommandAsync("pnpm", args, cwd)`.
 
 ### initRepository
 
-*Internal Helper* · [cli.ts:90–95](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L90-L95)
+*Internal Helper* · [cli.ts:90–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L90-L95)
 
 Takes `targetDir` (text); returns `Repository`.
 
@@ -205,7 +205,7 @@ Validates conditions across 3 steps.
 
 ### enclosingRepositoryCi
 
-*Internal Helper* · [cli.ts:97–106](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L97-L106)
+*Internal Helper* · [cli.ts:97–106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L97-L106)
 
 Takes `targetDir` (text), `repository` (`Repository`), and [`hasNodeManifest`](/packages/vibestack/src/upgrade#hasnodemanifest) (yes/no flag); returns list of text.
 
@@ -224,7 +224,7 @@ Validates conditions across 6 steps.
 
 ### commitProject
 
-*Internal Helper* · [cli.ts:108–116](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L108-L116)
+*Internal Helper* · [cli.ts:108–116](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L108-L116)
 
 Takes `targetDir` (text) and [`projectName`](/packages/studio/src/project#projectname) (text).
 
@@ -252,7 +252,7 @@ If the failed exists, calls `process.stderr.write(`\nWarning: git could not make
 
 ### resolveVibestackCommand
 
-*Internal Helper* · [cli.ts:124–144](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L124-L144)
+*Internal Helper* · [cli.ts:124–144](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L124-L144)
 
 Takes `version` (text); returns optional [`VibestackRunner`](#vibestackrunner).
 
@@ -290,7 +290,7 @@ Validates conditions across 4 steps.
 
 ### runEcosystemSetup
 
-*Internal Helper* · [cli.ts:204–213](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L204-L213)
+*Internal Helper* · [cli.ts:204–213](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L204-L213)
 
 Takes `bin` (text), `args` (list of text), `cwd` (text), and `label` (text).
 
@@ -302,7 +302,7 @@ Takes `bin` (text), `args` (list of text), `cwd` (text), and `label` (text).
 
 ### installAndSetup
 
-*Internal Helper* · [cli.ts:234–288](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L234-L288)
+*Internal Helper* · [cli.ts:234–288](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L234-L288)
 
 Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan)).
 
@@ -310,7 +310,7 @@ Validates conditions across 4 steps.
 
 ### devServes
 
-*Internal Helper* · [cli.ts:292–301](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L292-L301)
+*Internal Helper* · [cli.ts:292–301](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L292-L301)
 
 Takes `targetDir` (text); returns [`DevServes`](#devserves).
 
@@ -357,13 +357,13 @@ Validates conditions across 7 steps.
 
 ### PACKAGE_ROOT
 
-*Internal Helper* · [cli.ts:303](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L303)
+*Internal Helper* · [cli.ts:303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L303)
 
 Gets the parent directory of `path.dirname(fileURLToPath(import.meta.url))`.
 
 ### PACKAGE_VERSION
 
-*Internal Helper* · [cli.ts:304](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L304)
+*Internal Helper* · [cli.ts:304](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L304)
 
 Returns text.
 
@@ -371,7 +371,7 @@ Calls `readPackageVersion(PACKAGE_ROOT)`.
 
 ### SERVES
 
-*Configuration Table* · [cli.ts:307–312](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L307-L312)
+*Configuration Table* · [cli.ts:307–312](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L307-L312)
 
 | Key | Value |
 | :--- | :--- |
@@ -382,7 +382,7 @@ Calls `readPackageVersion(PACKAGE_ROOT)`.
 
 ### shellWord
 
-*Internal Helper* · [cli.ts:314–316](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L314-L316)
+*Internal Helper* · [cli.ts:314–316](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L314-L316)
 
 Takes `word` (text); returns text.
 
@@ -390,13 +390,13 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"$\{word.replace(/[\\"$\`]/g, "\\$
 
 ### printNextSteps
 
-*Internal Helper* · [cli.ts:320–363](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L320-L363)
+*Internal Helper* · [cli.ts:320–363](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L320-L363)
 
 Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan)), `serves` ([`DevServes`](#devserves)), and `repository` (`Repository`).
 
 ### confirmDev
 
-*Internal Helper* · [cli.ts:365–375](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L365-L375)
+*Internal Helper* · [cli.ts:365–375](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L365-L375)
 
 Takes `serves` ([`DevServes`](#devserves)); asynchronously returns yes/no flag.
 
@@ -418,7 +418,7 @@ Validates conditions across 9 steps.
 
 ### wantsDev
 
-*Internal Helper* · [cli.ts:377–397](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L377-L397)
+*Internal Helper* · [cli.ts:377–397](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L377-L397)
 
 Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan)) and `serves` ([`DevServes`](#devserves)); asynchronously returns yes/no flag.
 
@@ -457,7 +457,7 @@ Validates conditions across 2 steps.
 
 ### runDev
 
-*Internal Helper* · [cli.ts:399–410](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L399-L410)
+*Internal Helper* · [cli.ts:399–410](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L399-L410)
 
 Takes `targetDir` (text); asynchronously returns number.
 
@@ -491,7 +491,7 @@ Returns `new Promise((resolve, reject) => { child.once("error", reject); child.o
 
 ### main
 
-*Internal Helper* · [cli.ts:412–462](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L412-L462)
+*Internal Helper* · [cli.ts:412–462](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L412-L462)
 
 ```mermaid
 flowchart TD
@@ -569,7 +569,7 @@ Branches on the command's kind:
 
 ### Module Initialization
 
-*Module Entrypoint* · [cli.ts:464–468](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L464-L468)
+*Module Entrypoint* · [cli.ts:464–468](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/cli.ts#L464-L468)
 
 Awaits `main().catch((error: unknown) => { const message = error instanceof Error ? error.messa…`.
 

@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Defines the shared types describing a scaffold plan, such as mode, language, runtime, modules and source.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/plan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts","kind":"TypeScript","revision":"7f9e153685f3","exportedCount":36,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["CreateCommand","TARGETS_DIR_ENV","discoverDirectoryTargets","formatUsage","parseArgs"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["ExampleName","ProjectMode","ProjectSource","ScaffoldPlan","TARGET_MANIFEST_FILES"]},{"relFile":"packages/create-vibestack/src/external.ts","route":"/packages/create-vibestack/src/external","symbols":["isValidNpmSpecifier"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["ScaffoldPlan"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/plan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts","kind":"TypeScript","revision":"7f9e153685f3","exportedCount":36,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["CreateCommand","TARGETS_DIR_ENV","discoverDirectoryTargets","formatUsage","parseArgs"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["ExampleName","ProjectMode","ProjectSource","ScaffoldPlan","TARGET_MANIFEST_FILES"]},{"relFile":"packages/create-vibestack/src/external.ts","route":"/packages/create-vibestack/src/external","symbols":["isValidNpmSpecifier"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["ScaffoldPlan"]}]}} />
 
 ## Architecture
 
@@ -58,7 +58,7 @@ flowchart LR
 
 ### ParseArgsOptions
 
-*Data Shape* · [plan.ts:55–58](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L55-L58)
+*Data Shape* · [plan.ts:55–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L55-L58)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -67,7 +67,7 @@ flowchart LR
 
 ### ScaffoldPlan
 
-*Data Shape* · [plan.ts:60–77](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L60-L77)
+*Data Shape* · [plan.ts:60–77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L60-L77)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -92,25 +92,25 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ExampleName`** | type | `(typeof EXAMPLES)[number]` | [plan.ts:38](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L38) |
-| **`ProjectMode`** | type | `(typeof MODES)[number]` | [plan.ts:39](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L39) |
-| **`BuiltinTarget`** | type | `(typeof BUILTIN_TARGETS)[number]` | [plan.ts:40](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L40) |
-| **`ScaffoldLang`** | type | `(typeof LANGS)[number]` | [plan.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L41) |
-| **`ScaffoldRuntime`** | type | `(typeof RUNTIMES)[number]` | [plan.ts:42](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L42) |
-| **`ScaffoldModule`** | type | `(typeof MODULES)[number]` | [plan.ts:43](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L43) |
-| **`DevStart`** | type | "ask", "start", or "skip" | [plan.ts:44](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L44) |
-| **`ProjectSource`** | type | `{ readonly kind: "template" } \| { readonly kind: "example"; readonly name: ExampleName }` | [plan.ts:46–48](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L46-L48) |
-| **`ScaffoldTarget`** | type | `{ readonly kind: "builtin"; readonly name: BuiltinTarget } \| { readonly kind: "directory"; readonly name: string; readonly dir: string } \| { readonly kind: "external"; readonly specifier: string }` | [plan.ts:50–53](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L50-L53) |
-| **`CliCommand`** | type | `{ readonly kind: "help" } \| { readonly kind: "version" } \| { readonly kind: "error"; readonly message: string } \| ({ readonly kind: "create" } & ScaffoldPlan)` | [plan.ts:79–83](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L79-L83) |
-| **`CreateCommand`** | type | `Extract<CliCommand, { kind: "create" }>` | [plan.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L85) |
+| **`ExampleName`** | type | `(typeof EXAMPLES)[number]` | [plan.ts:38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L38) |
+| **`ProjectMode`** | type | `(typeof MODES)[number]` | [plan.ts:39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L39) |
+| **`BuiltinTarget`** | type | `(typeof BUILTIN_TARGETS)[number]` | [plan.ts:40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L40) |
+| **`ScaffoldLang`** | type | `(typeof LANGS)[number]` | [plan.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L41) |
+| **`ScaffoldRuntime`** | type | `(typeof RUNTIMES)[number]` | [plan.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L42) |
+| **`ScaffoldModule`** | type | `(typeof MODULES)[number]` | [plan.ts:43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L43) |
+| **`DevStart`** | type | "ask", "start", or "skip" | [plan.ts:44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L44) |
+| **`ProjectSource`** | type | `{ readonly kind: "template" } \| { readonly kind: "example"; readonly name: ExampleName }` | [plan.ts:46–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L46-L48) |
+| **`ScaffoldTarget`** | type | `{ readonly kind: "builtin"; readonly name: BuiltinTarget } \| { readonly kind: "directory"; readonly name: string; readonly dir: string } \| { readonly kind: "external"; readonly specifier: string }` | [plan.ts:50–53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L50-L53) |
+| **`CliCommand`** | type | `{ readonly kind: "help" } \| { readonly kind: "version" } \| { readonly kind: "error"; readonly message: string } \| ({ readonly kind: "create" } & ScaffoldPlan)` | [plan.ts:79–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L79-L83) |
+| **`CreateCommand`** | type | `Extract<CliCommand, { kind: "create" }>` | [plan.ts:85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L85) |
 
 ### EXAMPLES
 
-*Exported Function* · [plan.ts:6](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L6)
+*Exported Function* · [plan.ts:6](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L6)
 
 ### MODES
 
-*Exported Function* · [plan.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L7)
+*Exported Function* · [plan.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L7)
 
 Returns `["vibelang", "typescript", "specs-only"]`.
 
@@ -118,15 +118,15 @@ Sets the modes (`MODES`) to `["vibelang", "typescript", "specs-only"]`.
 
 ### BUILTIN_TARGETS
 
-*Exported Function* · [plan.ts:8–22](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L8-L22)
+*Exported Function* · [plan.ts:8–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L8-L22)
 
 ### LANGS
 
-*Exported Function* · [plan.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L23)
+*Exported Function* · [plan.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L23)
 
 ### RUNTIMES
 
-*Exported Function* · [plan.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L24)
+*Exported Function* · [plan.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L24)
 
 Returns `["effect", "plain"]`.
 
@@ -134,11 +134,11 @@ Sets the runtimes (`RUNTIMES`) to `["effect", "plain"]`.
 
 ### MODULES
 
-*Exported Function* · [plan.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L25)
+*Exported Function* · [plan.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L25)
 
 ### GITHUB_RELEASES_BASE
 
-*Exported Function* · [plan.ts:27](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L27)
+*Exported Function* · [plan.ts:27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L27)
 
 Returns `"https://github.com/lalalune/vibestack/releases"`.
 
@@ -146,7 +146,7 @@ Sets the github releases base (`GITHUB_RELEASES_BASE`) to "https\://github.com/l
 
 ### VIBESTACK_LATEST_URL
 
-*Exported Function* · [plan.ts:28](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L28)
+*Exported Function* · [plan.ts:28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L28)
 
 Returns `"https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz"`.
 
@@ -154,7 +154,7 @@ Sets the vibestack latest URL (`VIBESTACK_LATEST_URL`) to ``${GITHUB_RELEASES_BA
 
 ### NPM_SPECIFIER_RE
 
-*Exported Function* · [plan.ts:29](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L29)
+*Exported Function* · [plan.ts:29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L29)
 
 Returns `RegExp`.
 
@@ -162,7 +162,7 @@ Sets the npm specifier re (`NPM_SPECIFIER_RE`) to `/^(?:@[a-z0-9~][a-z0-9-._~]*\
 
 ### TARGET_NAME_RE
 
-*Exported Function* · [plan.ts:30](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L30)
+*Exported Function* · [plan.ts:30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L30)
 
 Returns `RegExp`.
 
@@ -170,11 +170,11 @@ Sets the target name re (`TARGET_NAME_RE`) to `/^[a-z0-9][a-z0-9-]*$/`.
 
 ### TARGET_MANIFEST_FILES
 
-*Exported Function* · [plan.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L31)
+*Exported Function* · [plan.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L31)
 
 ### TARGETS_DIR_ENV
 
-*Exported Function* · [plan.ts:32](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L32)
+*Exported Function* · [plan.ts:32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L32)
 
 Returns `"CREATE_VIBESTACK_TARGETS_DIR"`.
 
@@ -182,7 +182,7 @@ Sets the targets directory environment (`TARGETS_DIR_ENV`) to "CREATE_VIBESTACK_
 
 ### TEMPLATE_PACKAGE_PREFIX
 
-*Exported Function* · [plan.ts:36](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L36)
+*Exported Function* · [plan.ts:36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L36)
 
 Returns `"@repo/"`.
 
@@ -190,7 +190,7 @@ Sets the template package prefix (`TEMPLATE_PACKAGE_PREFIX`) to "@repo/".
 
 ### workspacePackagePrefix
 
-*Exported Function* · [plan.ts:87–91](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L87-L91)
+*Exported Function* · [plan.ts:87–91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L87-L91)
 
 Takes `plan` ([`ScaffoldPlan`](#scaffoldplan)); returns text.
 
@@ -198,7 +198,7 @@ Returns whether its source kind is "template" and its target kind is `"builtin" 
 
 ### discoverDirectoryTargets
 
-*Exported Function* · [plan.ts:100–124](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L100-L124)
+*Exported Function* · [plan.ts:100–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L100-L124)
 
 Takes optional `options` ([`ParseArgsOptions`](#parseargsoptions)); returns `ReadonlyMap<string, string>`.
 
@@ -252,7 +252,7 @@ Returns the discovered.
 
 ### availableTargetNames
 
-*Exported Function* · [plan.ts:126–132](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L126-L132)
+*Exported Function* · [plan.ts:126–132](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L126-L132)
 
 Takes `discovered` (`ReadonlyMap<string, string>`); returns list of text.
 
@@ -281,13 +281,13 @@ Returns `[...names]`.
 
 ### formatUsage
 
-*Exported Function* · [plan.ts:134–162](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L134-L162)
+*Exported Function* · [plan.ts:134–162](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L134-L162)
 
 Takes optional `discovered` (`ReadonlyMap<string, string>`); returns text.
 
 ### releaseTarball
 
-*Exported Function* · [plan.ts:164–166](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L164-L166)
+*Exported Function* · [plan.ts:164–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L164-L166)
 
 Takes `pkg` ("vibestack" or "vibestack-studio") and `version` (text); returns text.
 
@@ -297,7 +297,7 @@ Returns ``${GITHUB_RELEASES_BASE}/download/v${version}/${pkg}-${version}.tgz``.
 
 ### vibestackPackageSpec
 
-*Exported Function* · [plan.ts:168–170](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L168-L170)
+*Exported Function* · [plan.ts:168–170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L168-L170)
 
 Takes `version` (text); returns text.
 
@@ -305,7 +305,7 @@ Returns `/^(?:vibestack@|[a-z][\w+.-]*:)/i.test(version) ? version : `vibestack@
 
 ### isValidNpmSpecifier
 
-*Exported Function* · [plan.ts:172–174](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L172-L174)
+*Exported Function* · [plan.ts:172–174](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L172-L174)
 
 Takes `specifier` (text); returns yes/no flag.
 
@@ -315,7 +315,7 @@ Delegates to `NPM_SPECIFIER_RE.test(specifier)`.
 
 ### sanitizeProjectName
 
-*Exported Function* · [plan.ts:176–188](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L176-L188)
+*Exported Function* · [plan.ts:176–188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L176-L188)
 
 Takes `raw` (text); returns text.
 
@@ -331,7 +331,7 @@ Validates conditions across 3 steps.
 
 ### normalizeVersionSpec
 
-*Exported Function* · [plan.ts:190–205](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L190-L205)
+*Exported Function* · [plan.ts:190–205](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L190-L205)
 
 Takes `raw` (text) and `cwd` (text); returns text.
 
@@ -402,7 +402,7 @@ Returns `version ? releaseTarball("vibestack", version) : raw`.
 
 ### parseArgs
 
-*Exported Function* · [plan.ts:475–615](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L475-L615)
+*Exported Function* · [plan.ts:475–615](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L475-L615)
 
 Takes `argv` (list of text), `cwd` (text), `defaultVersion` (text), and optional `options` ([`ParseArgsOptions`](#parseargsoptions)); returns `CliCommand`.
 
@@ -532,7 +532,7 @@ Delegates to `resolvePlan(raw, cwd)`.
 
 #### RawFlags
 
-*Data Shape* · [plan.ts:315–329](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L315-L329)
+*Data Shape* · [plan.ts:315–329](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L315-L329)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -556,13 +556,13 @@ Delegates to `resolvePlan(raw, cwd)`.
 
 #### DEFAULT_PACKAGE_ROOT
 
-*Internal Helper* · [plan.ts:34](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L34)
+*Internal Helper* · [plan.ts:34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L34)
 
 Gets the parent directory of `path.dirname(fileURLToPath(import.meta.url))`.
 
 #### hasTargetManifest
 
-*Internal Helper* · [plan.ts:93–98](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L93-L98)
+*Internal Helper* · [plan.ts:93–98](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L93-L98)
 
 Takes `dir` (text); returns yes/no flag.
 
@@ -570,7 +570,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 
 #### TARGET_DEFAULT_LANG
 
-*Configuration Table* · [plan.ts:207–221](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L207-L221)
+*Configuration Table* · [plan.ts:207–221](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L207-L221)
 
 | Key | Value |
 | :--- | :--- |
@@ -583,7 +583,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 
 #### TARGET_ALLOWED_LANGS
 
-*Configuration Table* · [plan.ts:223–237](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L223-L237)
+*Configuration Table* · [plan.ts:223–237](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L223-L237)
 
 | Key | Value |
 | :--- | :--- |
@@ -596,7 +596,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 
 #### LANG_DEFAULT_TARGET
 
-*Configuration Table* · [plan.ts:239–247](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L239-L247)
+*Configuration Table* · [plan.ts:239–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L239-L247)
 
 | Key | Value |
 | :--- | :--- |
@@ -607,7 +607,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 
 #### isOneOf
 
-*Internal Helper* · [plan.ts:280–282](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L280-L282)
+*Internal Helper* · [plan.ts:280–282](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L280-L282)
 
 Takes `list` (`T`) and `value` (text); returns yes/no flag.
 
@@ -615,7 +615,7 @@ Checks whether any item in the list satisfies the item is the value.
 
 #### takeFlagValue
 
-*Internal Helper* · [plan.ts:284–298](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L284-L298)
+*Internal Helper* · [plan.ts:284–298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L284-L298)
 
 Takes `argv` (list of text), `index` (number), and `flag` (text); returns optional `{ value: string; nextIndex: number; }`.
 
@@ -660,7 +660,7 @@ flowchart TD
 
 #### parseModuleList
 
-*Internal Helper* · [plan.ts:300–313](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L300-L313)
+*Internal Helper* · [plan.ts:300–313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L300-L313)
 
 Takes `raw` (text) and `flag` (text); returns `{ ok: true; values: ScaffoldModule[]; } | { ok: false; message: string; }`.
 
@@ -691,7 +691,7 @@ flowchart TD
 
 #### resolveModules
 
-*Internal Helper* · [plan.ts:331–374](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L331-L374)
+*Internal Helper* · [plan.ts:331–374](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L331-L374)
 
 Takes `target` (`ScaffoldTarget`), `usesDefaultOmakase` (yes/no flag), `withModules` (list of `ScaffoldModule`), and `withoutModules` (list of `ScaffoldModule`); returns `{ ok: true; modules: readonly ScaffoldModule[]; without: readonly ScaffoldModule[]; } | { ok: false; message: string; }`.
 
@@ -745,7 +745,7 @@ flowchart TD
 
 #### resolvePlan
 
-*Internal Helper* · [plan.ts:376–473](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L376-L473)
+*Internal Helper* · [plan.ts:376–473](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/plan.ts#L376-L473)
 
 Takes `raw` ([`RawFlags`](#rawflags)) and `cwd` (text); returns `CliCommand`.
 

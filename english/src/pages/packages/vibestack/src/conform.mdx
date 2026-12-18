@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # conform.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts","kind":"TypeScript","revision":"79eaaa607c5e","exportedCount":9,"internalCount":33,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Machine"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["Machine"]},{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Machine"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["Machine"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Machine"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Machine"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Machine"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Machine"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Machine","Simulated","resolveExternalDrivers"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Simulated"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Machine","writeConformance"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts","kind":"TypeScript","revision":"79eaaa607c5e","exportedCount":9,"internalCount":33,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Machine"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["Machine"]},{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Machine"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["Machine"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Machine"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Machine"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Machine"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Machine"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Machine","Simulated","resolveExternalDrivers"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Simulated"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Machine","writeConformance"]}]}} />
 
 ## Architecture
 
@@ -61,7 +61,7 @@ flowchart LR
 
 ### Machine
 
-*Data Shape* · [conform.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L24)
+*Data Shape* · [conform.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L24)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -71,7 +71,7 @@ flowchart LR
 
 ### ExternalDriverEntry
 
-*Data Shape* · [conform.ts:105–109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L105-L109)
+*Data Shape* · [conform.ts:105–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L105-L109)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -81,7 +81,7 @@ flowchart LR
 
 ### ConformanceOptions
 
-*Data Shape* · [conform.ts:956–960](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L956-L960)
+*Data Shape* · [conform.ts:956–960](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L956-L960)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -93,11 +93,11 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Simulated`** | type | `Found<any> & { traces: Sent<any>[][] }` | [conform.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L23) |
+| **`Simulated`** | type | `Found<any> & { traces: Sent<any>[][] }` | [conform.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L23) |
 
 ### conformanceFound
 
-*Exported Function* · [conform.ts:28–78](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L28-L78)
+*Exported Function* · [conform.ts:28–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L28-L78)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `traces` (list of list of [`Step`](/apps/site/src/docs/Steps#step)), and `witnesses` (list of `{ w: string; trace: Step[] }`); returns `Simulated`.
 
@@ -144,7 +144,7 @@ Iterates over entries across 11 steps.
 
 ### writeConformance
 
-*Exported Function* · [conform.ts:81–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L81-L94)
+*Exported Function* · [conform.ts:81–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L81-L94)
 
 gen/&lt;name&gt;.conformance.ts: the types a test/drivers/&lt;name&gt;.ts is written to, over a copy of conformance.ts.
 
@@ -160,7 +160,7 @@ Takes `model` ([`Model`](/packages/vibestack/src/gen#model)) and `write` (functi
 
 ### resolveExternalDrivers
 
-*Exported Function* · [conform.ts:111–139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L111-L139)
+*Exported Function* · [conform.ts:111–139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L111-L139)
 
 Takes optional `ownerDrivers` (`Readonly<Record<string, ResolvedDriverConfig>>`) and optional `scripts` (`Readonly<Record<string, unknown>>`); returns list of [`ExternalDriverEntry`](#externaldriverentry).
 
@@ -217,13 +217,13 @@ Returns `[...merged.values()]`.
 
 ### shelled
 
-*Exported Function* · [conform.ts:756–836](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L756-L836)
+*Exported Function* · [conform.ts:756–836](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L756-L836)
 
 Takes `root` (text); returns set of text.
 
 ### conformance
 
-*Exported Function* · [conform.ts:967–1143](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L967-L1143)
+*Exported Function* · [conform.ts:967–1143](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L967-L1143)
 
 Every driver, configured program and recorded trace of the package `root`. A driver's pass is remembered until what External drivers configured via `vibestack.json` `drivers` or `package.json#scripts["driver:*"]` are cached by input hash when `cache !== false`. A shell with no driver gets one to fill in; what the stage writes is added to `wrote`.
 
@@ -290,7 +290,7 @@ flowchart TD
 
 #### DriverRequest
 
-*Data Shape* · [conform.ts:141–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L141-L148)
+*Data Shape* · [conform.ts:141–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L141-L148)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -303,7 +303,7 @@ flowchart TD
 
 #### DriverResponse
 
-*Data Shape* · [conform.ts:150–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L150-L155)
+*Data Shape* · [conform.ts:150–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L150-L155)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -316,8 +316,8 @@ flowchart TD
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ExternalTraceStep`** | type | `[key: string, payload: Record<string, unknown>]` | [conform.ts:310](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L310) |
-| **`DriverVerdict`** | type | `{ summary: string; problem?: never } \| { problem: string; summary?: never }` | [conform.ts:886](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L886) |
+| **`ExternalTraceStep`** | type | `[key: string, payload: Record<string, unknown>]` | [conform.ts:310](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L310) |
+| **`DriverVerdict`** | type | `{ summary: string; problem?: never } \| { problem: string; summary?: never }` | [conform.ts:886](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L886) |
 
 :::
 
@@ -325,7 +325,7 @@ flowchart TD
 
 #### compareText
 
-*Internal Helper* · [conform.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L26)
+*Internal Helper* · [conform.ts:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L26)
 
 Takes `a` (text) and `b` (text); returns `1` or `0` or `-1`.
 
@@ -333,7 +333,7 @@ Returns whether `a < b ? -1 : a > b ? 1 : 0`.
 
 #### bigintReplacer
 
-*Internal Helper* · [conform.ts:102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L102)
+*Internal Helper* · [conform.ts:102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L102)
 
 Takes `_key` (text) and `value`.
 
@@ -341,7 +341,7 @@ Returns whether `typeof value` is `"bigint" ? value.toString() : value`.
 
 #### stringifyWire
 
-*Internal Helper* · [conform.ts:103](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L103)
+*Internal Helper* · [conform.ts:103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L103)
 
 Takes `value`; returns text.
 
@@ -349,7 +349,7 @@ Serializes `value` to JSON.
 
 #### createBoundedLineReader
 
-*Internal Helper* · [conform.ts:157–253](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L157-L253)
+*Internal Helper* · [conform.ts:157–253](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L157-L253)
 
 Takes `stream` (`NodeJS.ReadableStream`) and `maxLineBytes` (number); returns `{ next(): Promise<IteratorResult<string, undefined>>; close(): void; }`.
 
@@ -458,7 +458,7 @@ flowchart TD
 
 #### resolveDriverCwd
 
-*Internal Helper* · [conform.ts:255–262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L255-L262)
+*Internal Helper* · [conform.ts:255–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L255-L262)
 
 Takes `root` (text) and `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)); returns text.
 
@@ -466,7 +466,7 @@ Resolves path from `root`, sets the driver working directory to `path.resolve(re
 
 #### driver
 
-*Internal Helper* · [conform.ts:265–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L265-L308)
+*Internal Helper* · [conform.ts:265–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L265-L308)
 
 A real program, one JSON answer for each reset/event/raw request (JSONL v1/v2).
 
@@ -530,7 +530,7 @@ flowchart TD
 
 #### seededRandom
 
-*Internal Helper* · [conform.ts:335–343](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L335-L343)
+*Internal Helper* · [conform.ts:335–343](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L335-L343)
 
 Takes `seed` (number); returns function returning number.
 
@@ -542,7 +542,7 @@ Takes `seed` (number); returns function returning number.
 
 #### executeExternalStep
 
-*Internal Helper* · [conform.ts:345–419](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L345-L419)
+*Internal Helper* · [conform.ts:345–419](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L345-L419)
 
 Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `states` (map from text to any value), `key` (text), `payload` (map from text to any value), `multiEntity` (yes/no flag), `lines` (list of map from text to any value), `traceLabel` (text), and optional `meta` (`{ sawOutcome: boolean }`); asynchronously returns optional text.
 
@@ -588,7 +588,7 @@ Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine))
 
 #### replayExternalTrace
 
-*Internal Helper* · [conform.ts:421–441](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L421-L441)
+*Internal Helper* · [conform.ts:421–441](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L421-L441)
 
 Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `keys` (list of text), `multiEntity` (yes/no flag), `steps` (list of `ExternalTraceStep`), and `traceLabel` (text); asynchronously returns optional text.
 
@@ -631,7 +631,7 @@ flowchart TD
 
 #### shrinkExternalTrace
 
-*Internal Helper* · [conform.ts:443–462](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L443-L462)
+*Internal Helper* · [conform.ts:443–462](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L443-L462)
 
 Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `keys` (list of text), `multiEntity` (yes/no flag), `steps` (list of `ExternalTraceStep`), and `initialWhy` (text); asynchronously returns `{ trace: ExternalTraceStep[]; why: string; }`.
 
@@ -647,7 +647,7 @@ Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine))
 
 #### malformedProbesFor
 
-*Internal Helper* · [conform.ts:464–484](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L464-L484)
+*Internal Helper* · [conform.ts:464–484](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L464-L484)
 
 Takes `found` (`Found<any>`) and `domain` (`Oracle<any, any>`); returns list of any value.
 
@@ -685,13 +685,13 @@ flowchart TD
 
 #### drive
 
-*Internal Helper* · [conform.ts:486–498](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L486-L498)
+*Internal Helper* · [conform.ts:486–498](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L486-L498)
 
 Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)), `wrote` (map from text to text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); asynchronously returns optional text.
 
 #### compareDriver
 
-*Internal Helper* · [conform.ts:500–708](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L500-L708)
+*Internal Helper* · [conform.ts:500–708](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L500-L708)
 
 Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)), `wrote` (map from text to text), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and `program` (`ReturnType<typeof driver>`); asynchronously returns optional text.
 
@@ -861,7 +861,7 @@ Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverC
 
 #### stripScriptComments
 
-*Internal Helper* · [conform.ts:710–712](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L710-L712)
+*Internal Helper* · [conform.ts:710–712](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L710-L712)
 
 Takes `source` (text); returns text.
 
@@ -869,7 +869,7 @@ Delegates to `source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")`.
 
 #### normalizeShellModuleName
 
-*Internal Helper* · [conform.ts:716–726](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L716-L726)
+*Internal Helper* · [conform.ts:716–726](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L716-L726)
 
 Takes `raw` (text); returns optional text.
 
@@ -901,7 +901,7 @@ flowchart TD
 
 #### stripSimpleComments
 
-*Internal Helper* · [conform.ts:728–730](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L728-L730)
+*Internal Helper* · [conform.ts:728–730](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L728-L730)
 
 Takes `text` (text); returns text.
 
@@ -909,7 +909,7 @@ Delegates to `text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "")`
 
 #### stub
 
-*Internal Helper* · [conform.ts:839–854](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L839-L854)
+*Internal Helper* · [conform.ts:839–854](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L839-L854)
 
 What `check` writes where a shell has no driver yet: a driver that fails until a person fills it in.
 
@@ -919,13 +919,13 @@ Returns \`\`// The driver of $\{model.source\}: how \`pnpm check\` reaches the a
 
 #### WORKER_SCRIPT
 
-*Internal Helper* · [conform.ts:888](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L888)
+*Internal Helper* · [conform.ts:888](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L888)
 
 Builds a temporary path alongside the destination.
 
 #### problemText
 
-*Internal Helper* · [conform.ts:891–893](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L891-L893)
+*Internal Helper* · [conform.ts:891–893](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L891-L893)
 
 Takes `text` (text); returns text.
 
@@ -933,7 +933,7 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 #### readDriverVerdict
 
-*Internal Helper* · [conform.ts:895–904](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L895-L904)
+*Internal Helper* · [conform.ts:895–904](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L895-L904)
 
 Takes `stdout` (text); returns optional `DriverVerdict`.
 
@@ -948,7 +948,7 @@ Takes `stdout` (text); returns optional `DriverVerdict`.
 
 #### resolveVibeRegister
 
-*Internal Helper* · [conform.ts:906–913](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L906-L913)
+*Internal Helper* · [conform.ts:906–913](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L906-L913)
 
 Takes `root` (text); returns optional text.
 
@@ -960,7 +960,7 @@ Takes `root` (text); returns optional text.
 
 #### hasVibeFile
 
-*Internal Helper* · [conform.ts:915–923](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L915-L923)
+*Internal Helper* · [conform.ts:915–923](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L915-L923)
 
 Takes `dir` (text); returns yes/no flag.
 
@@ -986,7 +986,7 @@ flowchart TD
 
 #### packageUsesVibe
 
-*Internal Helper* · [conform.ts:925–930](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L925-L930)
+*Internal Helper* · [conform.ts:925–930](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L925-L930)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -996,7 +996,7 @@ Takes `root` (text); returns yes/no flag.
 
 #### driverCompileCacheDir
 
-*Internal Helper* · [conform.ts:932–934](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L932-L934)
+*Internal Helper* · [conform.ts:932–934](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L932-L934)
 
 Returns text.
 
@@ -1004,7 +1004,7 @@ Returns whether `process.env.NODE_COMPILE_CACHE` or `path.join(process.env.XDG_C
 
 #### counterexamplesDigest
 
-*Internal Helper* · [conform.ts:936–942](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L936-L942)
+*Internal Helper* · [conform.ts:936–942](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L936-L942)
 
 Takes `root` (text) and `name` (text); returns text.
 
@@ -1017,7 +1017,7 @@ Takes `root` (text) and `name` (text); returns text.
 
 #### driven
 
-*Internal Helper* · [conform.ts:944–954](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L944-L954)
+*Internal Helper* · [conform.ts:944–954](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform.ts#L944-L954)
 
 Takes `root` (text), `name` (text), `foundData` (`Uint8Array`), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), `wrote` (map from text to text), and `vibeRegister` (optional text); asynchronously returns `DriverVerdict`.
 

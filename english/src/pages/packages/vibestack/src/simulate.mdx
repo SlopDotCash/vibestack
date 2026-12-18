@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # simulate.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/simulate.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts","kind":"TypeScript","revision":"a3e557860e5f","exportedCount":11,"internalCount":18,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/page/componentsModel.ts","route":"/packages/studio/src/page/componentsModel","symbols":["Simulation"]},{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["harnessFiles"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Simulation","standIn"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["harnessFiles"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/simulate.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts","kind":"TypeScript","revision":"a3e557860e5f","exportedCount":11,"internalCount":18,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/page/componentsModel.ts","route":"/packages/studio/src/page/componentsModel","symbols":["Simulation"]},{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["harnessFiles"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Simulation","standIn"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["harnessFiles"]}]}} />
 
 ## Architecture
 
@@ -106,7 +106,7 @@ classDiagram
 
 ### Step
 
-*Data Shape* · [simulate.ts:29–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L29-L44)
+*Data Shape* · [simulate.ts:29–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L29-L44)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -122,7 +122,7 @@ classDiagram
 
 ### Harness
 
-*Data Shape* · [simulate.ts:157](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L157)
+*Data Shape* · [simulate.ts:157](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L157)
 
 What a spec's runs of Quint share: the check's memory, the model, and every file of Quint its harness reads.
 
@@ -137,7 +137,7 @@ What a spec's runs of Quint share: the check's memory, the model, and every file
 
 ### OpaqueReplayTrace
 
-*Data Shape* · [simulate.ts:451–454](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L451-L454)
+*Data Shape* · [simulate.ts:451–454](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L451-L454)
 
 What simulating a spec found: the `always`, `sometimes` and [`replay`](#replay) results, and what the traces stage checks programs against.
 
@@ -148,7 +148,7 @@ What simulating a spec found: the `always`, `sometimes` and [`replay`](#replay) 
 
 ### Simulation
 
-*Data Shape* · [simulate.ts:456–461](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L456-L461)
+*Data Shape* · [simulate.ts:456–461](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L456-L461)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -159,7 +159,7 @@ What simulating a spec found: the `always`, `sometimes` and [`replay`](#replay) 
 
 ### readTrace
 
-*Exported Function* · [simulate.ts:113–115](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L113-L115)
+*Exported Function* · [simulate.ts:113–115](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L113-L115)
 
 Takes `itf` (text), `model` ([`Model`](/packages/vibestack/src/gen#model)), `witness` (yes/no flag), and `refusal` (yes/no flag); returns list of [`Step`](#step).
 
@@ -167,7 +167,7 @@ Delegates to `readTraceObject(JSON.parse(itf), model, witness, refusal)` (A simu
 
 ### standIn
 
-*Exported Function* · [simulate.ts:118–131](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L118-L131)
+*Exported Function* · [simulate.ts:118–131](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L118-L131)
 
 Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain.
 
@@ -221,7 +221,7 @@ Returns the domain.
 
 ### harnessFiles
 
-*Exported Function* · [simulate.ts:159–164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L159-L164)
+*Exported Function* · [simulate.ts:159–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L159-L164)
 
 What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions.
 
@@ -240,7 +240,7 @@ Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `specs` (list of [`
 
 ### simulate
 
-*Exported Function* · [simulate.ts:214–266](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L214-L266)
+*Exported Function* · [simulate.ts:214–266](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L214-L266)
 
 Simulate the harness until `invariant` breaks; returns the traces Quint wrote, and the command that runs the same simulation again. Each run gives Quint's evaluator the compiled harness and writes the traces `quint run` writes for the same arguments; a run that ends with no answer that way is run by `quint run` itself, which says why. One run uses one core, so with `split` a large budget is split among up to four runs of a single thread, each with a seed of its own; how it is split depends only on the budget, so the same harness always gives the same traces. When a run breaks the invariant, the command is the one for that run. A run that ran is in gen/traces until the next check; one remembered (action.ts) is not.
 
@@ -267,7 +267,7 @@ Takes `harness` ([`Harness`](#harness)), `invariant` (text), `traces` (number), 
 
 ### search
 
-*Exported Function* · [simulate.ts:272–285](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L272-L285)
+*Exported Function* · [simulate.ts:272–285](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L272-L285)
 
 Look for a state that breaks `invariant`, which is how a goal is shown reachable: in longer traces while none is found, fewer of them as they lengthen, so each depth costs about as many events as `samples` traces of the first.
 
@@ -331,7 +331,7 @@ Returns the run.
 
 ### replay
 
-*Exported Function* · [simulate.ts:292–318](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L292-L318)
+*Exported Function* · [simulate.ts:292–318](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L292-L318)
 
 Replay one Quint trace through the TypeScript domain; throws at the first difference. With the model, sets are compared whatever their order and every definition the simulator evaluated is evaluated here too.
 
@@ -388,7 +388,7 @@ flowchart TD
 
 ### simulation
 
-*Exported Function* · [simulate.ts:570–833](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L570-L833)
+*Exported Function* · [simulate.ts:570–833](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L570-L833)
 
 Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `model` ([`Model`](/packages/vibestack/src/gen#model)), `domainOrLoad`, `seed` (number), and optional `retainQuint` (yes/no flag); asynchronously returns [`Simulation`](#simulation).
 
@@ -465,7 +465,7 @@ Iterates over entries across 17 steps.
 
 #### ModelLookup
 
-*Data Shape* · [simulate.ts:46–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L46-L52)
+*Data Shape* · [simulate.ts:46–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L46-L52)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -477,7 +477,7 @@ Iterates over entries across 17 steps.
 
 #### CompiledParts
 
-*Data Shape* · [simulate.ts:179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L179)
+*Data Shape* · [simulate.ts:179](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L179)
 
 A harness as Quint parses and typechecks it, once for all its runs: the table of its definitions, and each `val` and action of its run module as the expression a run names it by (simulator.ts). Undefined if Quint refuses the harness.
 
@@ -491,7 +491,7 @@ A harness as Quint parses and typechecks it, once for all its runs: the table of
 
 #### lookupFor
 
-*Internal Helper* · [simulate.ts:54–71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L54-L71)
+*Internal Helper* · [simulate.ts:54–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L54-L71)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)); returns [`ModelLookup`](#modellookup).
 
@@ -512,7 +512,7 @@ Takes `model` ([`Model`](/packages/vibestack/src/gen#model)); returns [`ModelLoo
 
 #### stringify
 
-*Internal Helper* · [simulate.ts:73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L73)
+*Internal Helper* · [simulate.ts:73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L73)
 
 Takes `value`; returns text.
 
@@ -520,7 +520,7 @@ Serializes `value` to JSON.
 
 #### readTraceObject
 
-*Internal Helper* · [simulate.ts:76–111](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L76-L111)
+*Internal Helper* · [simulate.ts:76–111](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L76-L111)
 
 A simulated trace; with opaque functions, from the step that settled their tables (gen/harness.ts), and empty if none did.
 
@@ -539,7 +539,7 @@ Takes `parsed` (`{ states: any[] }`), `model` ([`Model`](/packages/vibestack/src
 
 #### seedFor
 
-*Internal Helper* · [simulate.ts:137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L137)
+*Internal Helper* · [simulate.ts:137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L137)
 
 The simulator's seed, derived from what is simulated, so that the same harness always gives the same traces and a counterexample can be had again; the fixed test profile gives nightly runs another seed.
 
@@ -549,7 +549,7 @@ Delegates to `String(parseInt(digest([String(seed), ...what].join("\0")).slice(0
 
 #### simulating
 
-*Internal Helper* · [simulate.ts:144–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L144-L150)
+*Internal Helper* · [simulate.ts:144–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L144-L150)
 
 Takes `root` (text) and `go` (function returning async `T`); asynchronously returns `T`.
 
@@ -563,7 +563,7 @@ Takes `root` (text) and `go` (function returning async `T`); asynchronously retu
 
 #### ordinaryModelInput
 
-*Internal Helper* · [simulate.ts:166–173](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L166-L173)
+*Internal Helper* · [simulate.ts:166–173](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L166-L173)
 
 Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)) and `model` ([`Model`](/packages/vibestack/src/gen#model)); asynchronously returns optional [`Input`](/packages/vibestack/src/action#input).
 
@@ -599,7 +599,7 @@ flowchart TD
 
 #### compiled
 
-*Internal Helper* · [simulate.ts:181–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L181-L203)
+*Internal Helper* · [simulate.ts:181–203](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L181-L203)
 
 Takes `harness` ([`Harness`](#harness)); asynchronously returns optional [`CompiledParts`](#compiledparts).
 
@@ -611,7 +611,7 @@ Takes `harness` ([`Harness`](#harness)); asynchronously returns optional [`Compi
 
 #### firstBreak
 
-*Internal Helper* · [simulate.ts:321–342](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L321-L342)
+*Internal Helper* · [simulate.ts:321–342](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L321-L342)
 
 The first rule a trace breaks, in the spec's words, and how many steps it took; undefined if it breaks none.
 
@@ -646,7 +646,7 @@ flowchart TD
 
 #### lasso
 
-*Internal Helper* · [simulate.ts:353–421](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L353-L421)
+*Internal Helper* · [simulate.ts:353–421](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L353-L421)
 
 The shortest fair run in a trace that breaks a `leadsTo` rule, and how many loops the trace holds. A run is a lasso: the trace up to state `end`, then for ever either nothing (`loop === end`), which is fair if that state allows no fair event, or the states from `loop` to `end`, equal at both ends, again and again, which is fair if it takes every weakly fair event that each of its states allows and every strongly fair one that any allows. It breaks the rule if some state `from` on it is followed by none, itself included, that the rule relates it to. A rule with a bound (`within_<rule>`) is also broken by a trace in which that many events follow `from` and neither it nor any state they reach is related to it; then `loop === end` is the state the last of them reaches, and `within` the bound.
 
@@ -719,7 +719,7 @@ Takes `domain`, `model` ([`Model`](/packages/vibestack/src/gen#model)), and `tra
 
 #### changes
 
-*Internal Helper* · [simulate.ts:427–432](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L427-L432)
+*Internal Helper* · [simulate.ts:427–432](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L427-L432)
 
 What differs between two values, as `path = value` for each part that changed. Records and maps are compared entry by entry; a variant whose tag changed, a list or a scalar is shown whole.
 
@@ -729,7 +729,7 @@ Returns `isDeepStrictEqual(a, b) ? [] : b === undefined ? [`$\{at\} removed`] : 
 
 #### showTrace
 
-*Internal Helper* · [simulate.ts:438–445](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L438-L445)
+*Internal Helper* · [simulate.ts:438–445](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L438-L445)
 
 A trace as the initial state, then each event with only what it changed, and what it output if anything, with `marks` on the steps they name. A step not shown leaves the state as it was, so its mark goes on the last one shown before it.
 
@@ -739,7 +739,7 @@ Joins `trace.map((s, at) => ({ ...s, at })).filter((s) => s.at === 0 || s.event 
 
 #### opaqueTraceKey
 
-*Internal Helper* · [simulate.ts:463](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L463)
+*Internal Helper* · [simulate.ts:463](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L463)
 
 Takes `value`; returns text.
 
@@ -747,7 +747,7 @@ Serializes `encodeCachedValue(value)` to JSON.
 
 #### selectOpaqueReplayTraces
 
-*Internal Helper* · [simulate.ts:465–490](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L465-L490)
+*Internal Helper* · [simulate.ts:465–490](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L465-L490)
 
 Takes `traces` (list of list of [`Step`](#step)) and optional `maxTraces` (number); returns list of [`OpaqueReplayTrace`](#opaquereplaytrace).
 
@@ -789,7 +789,7 @@ flowchart TD
 
 #### witnessedIn
 
-*Internal Helper* · [simulate.ts:492–502](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L492-L502)
+*Internal Helper* · [simulate.ts:492–502](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L492-L502)
 
 Takes `traces` (list of list of [`Step`](#step)) and `goals` (list of text); returns map from text to list of [`Step`](#step).
 
@@ -822,7 +822,7 @@ flowchart TD
 
 #### inTurn
 
-*Internal Helper* · [simulate.ts:507–518](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L507-L518)
+*Internal Helper* · [simulate.ts:507–518](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L507-L518)
 
 Takes `go` (function returning async `T`); asynchronously returns `T`.
 
@@ -842,7 +842,7 @@ Takes `go` (function returning async `T`); asynchronously returns `T`.
 
 #### runMainAndAuxSimulations
 
-*Internal Helper* · [simulate.ts:527–568](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulate.ts#L527-L568)
+*Internal Helper* · [simulate.ts:527–568](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulate.ts#L527-L568)
 
 Simulate one spec and replay its traces through `domain`, its generated module. A spec is not simulated again while what Quint reads is unchanged, and its results are not said again while its rules keep their names and the definitions they held: the seed is part of what is simulated, so a failure comes back the same. A result cites a rule at the line it is on now, so prose that moves the rules simulates nothing again. Only a simulator that could not run is tried again.
 

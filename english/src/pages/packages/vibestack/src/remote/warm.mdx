@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # warm.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/warm.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts","kind":"TypeScript","revision":"df52dd8ebdde","exportedCount":10,"internalCount":15,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["pullPool","seedPool"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["pullPool","seedPool"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["WarmReport"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/warm.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts","kind":"TypeScript","revision":"df52dd8ebdde","exportedCount":10,"internalCount":15,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["pullPool","seedPool"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["pullPool","seedPool"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["WarmReport"]}]}} />
 
 ## Architecture
 
@@ -77,7 +77,7 @@ classDiagram
 
 ### WarmReport
 
-*Data Shape* · [warm.ts:28–37](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L28-L37)
+*Data Shape* · [warm.ts:28–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L28-L37)
 
 What the pool did for one run; kept in its RunRecord.
 
@@ -94,7 +94,7 @@ What the pool did for one run; kept in its RunRecord.
 
 ### WarmWant
 
-*Data Shape* · [warm.ts:220–232](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L220-L232)
+*Data Shape* · [warm.ts:220–232](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L220-L232)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -109,7 +109,7 @@ What the pool did for one run; kept in its RunRecord.
 
 ### Warming
 
-*Data Shape* · [warm.ts:234–239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L234-L239)
+*Data Shape* · [warm.ts:234–239](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L234-L239)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -120,13 +120,13 @@ What the pool did for one run; kept in its RunRecord.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ShareTotals`** | type | What the exchanges of one run did, summed, with the first trouble any of them had. (`Omit<Exchanged, "ledger">`) | [warm.ts:213](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L213) |
+| **`ShareTotals`** | type | What the exchanges of one run did, summed, with the first trouble any of them had. (`Omit<Exchanged, "ledger">`) | [warm.ts:213](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L213) |
 
 ## Public API
 
 ### seedPool
 
-*Exported Function* · [warm.ts:83–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L83-L97)
+*Exported Function* · [warm.ts:83–97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L83-L97)
 
 Places each pool entry a worktree's spec cache directories lack, creating a `.spec-cache` a new worktree has not made yet wherever the directory that holds it exists: a package this branch lacks gets none. Returns how many it placed.
 
@@ -177,7 +177,7 @@ Returns the seeded.
 
 ### specDirs
 
-*Exported Function* · [warm.ts:103–110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L103-L110)
+*Exported Function* · [warm.ts:103–110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L103-L110)
 
 The worktree's spec cache directories, worktree-relative: every `.spec-cache` down to SPEC_DEPTH, and its subdirectories, outside node_modules and hidden directories: `.cache/selftest/.spec-cache` is a test's scratch.
 
@@ -219,7 +219,7 @@ Returns `[...found]`.
 
 ### harvest
 
-*Exported Function* · [warm.ts:173–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L173-L204)
+*Exported Function* · [warm.ts:173–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L173-L204)
 
 Places the worktree's entries the pool lacks, and those the worktree made again since (a newer file that is not the pool's own): the worktree's cache deletes a copy it cannot read and recomputes it. An entry unused for SPEC_KEEP_MS stays out. With `sharing`, the ledger learns the format each directory with such entries writes, and with "rw" the entries new to the pool, and replacements of another size, once each, as fresh: without a store to publish to nothing would ever take them off that list. A box with no ledger it can read (one upgraded from an older ledger, or sharing for the first time) lists the pool's recent entries too, once: harvests never find them new. Returns how many were new.
 
@@ -291,7 +291,7 @@ Returns the fresh's length.
 
 ### ledgerAfter
 
-*Exported Function* · [warm.ts:207–210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L207-L210)
+*Exported Function* · [warm.ts:207–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L207-L210)
 
 Pure. The ledger after one exchange: what the exchange returned, whole, plus the entries harvested while it ran and the formats harvests have learned.
 
@@ -303,7 +303,7 @@ Sets the known to `new Set(before.fresh)`, then returns `{ ...returned, fresh: [
 
 ### pullPool
 
-*Exported Function* · [warm.ts:255–261](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L255-L261)
+*Exported Function* · [warm.ts:255–261](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L255-L261)
 
 One exchange before seeding, so a fresh box starts with other boxes' spec results: over within `ms` however long another run holds the exchange, and at once when `cancelled` resolves. Never throws: what went wrong is its `trouble`.
 
@@ -320,7 +320,7 @@ Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancel
 
 ### around
 
-*Exported Function* · [warm.ts:272–305](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L272-L305)
+*Exported Function* · [warm.ts:272–305](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L272-L305)
 
 Runs for as long as `child` does: every `everyMs`, and once after it exits whatever its exit code, harvests the worktree into the pool and, with a PackRemote, exchanges packs. Harvests never wait for an exchange; exchanges of one repository take turns across the box's runs, each over within `everyMs`, the last within LAST_SHARE_MS. The run gets one line for all of it once the command is over, with the first thing that went wrong, and none when nothing was seeded, harvested or exchanged.
 
@@ -354,7 +354,7 @@ Takes `want` ([`WarmWant`](#warmwant)), `child` (`{ readonly exited: Promise<unk
 
 #### entriesIn
 
-*Internal Helper* · [warm.ts:39](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L39)
+*Internal Helper* · [warm.ts:39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L39)
 
 Takes `dir` (text).
 
@@ -362,7 +362,7 @@ Takes `dir` (text).
 
 #### namesIn
 
-*Internal Helper* · [warm.ts:40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L40)
+*Internal Helper* · [warm.ts:40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L40)
 
 Takes `dir` (text); returns set of any value.
 
@@ -370,7 +370,7 @@ Takes `dir` (text); returns set of any value.
 
 #### statOf
 
-*Internal Helper* · [warm.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L41)
+*Internal Helper* · [warm.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L41)
 
 Takes `file` (text).
 
@@ -378,7 +378,7 @@ Returns `fs.statSync(file, { throwIfNoEntry: false })` (falling back to nothing 
 
 #### giveTimes
 
-*Internal Helper* · [warm.ts:42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L42)
+*Internal Helper* · [warm.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L42)
 
 Takes `file` (text) and `of` (`fs.Stats`).
 
@@ -386,7 +386,7 @@ Takes `file` (text) and `of` (`fs.Stats`).
 
 #### place
 
-*Internal Helper* · [warm.ts:50–76](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L50-L76)
+*Internal Helper* · [warm.ts:50–76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L50-L76)
 
 Puts `from` at `to` whole, never in part: a hard link, or a copy with the same times where the depot is on another device, made under another name and renamed when it copies or replaces. False when it could not, or when `to` was there and `how.replace` is off.
 
@@ -434,7 +434,7 @@ flowchart TD
 
 #### isFormat
 
-*Internal Helper* · [warm.ts:112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L112)
+*Internal Helper* · [warm.ts:112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L112)
 
 Takes `value`; returns yes/no flag.
 
@@ -442,7 +442,7 @@ Checks whether any item in the entry formats ([`ENTRY_FORMATS`](/packages/vibest
 
 #### isObject
 
-*Internal Helper* · [warm.ts:113](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L113)
+*Internal Helper* · [warm.ts:113](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L113)
 
 Takes `value`; returns yes/no flag.
 
@@ -450,7 +450,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### parseLedger
 
-*Internal Helper* · [warm.ts:115–124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L115-L124)
+*Internal Helper* · [warm.ts:115–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L115-L124)
 
 Takes `value`; returns [`Ledger`](/packages/vibestack/src/remote/packs#ledger).
 
@@ -490,7 +490,7 @@ flowchart TD
 
 #### readLedger
 
-*Internal Helper* · [warm.ts:126–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L126-L128)
+*Internal Helper* · [warm.ts:126–128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L126-L128)
 
 Takes `file` (text); returns [`Ledger`](/packages/vibestack/src/remote/packs#ledger).
 
@@ -498,7 +498,7 @@ Takes `file` (text); returns [`Ledger`](/packages/vibestack/src/remote/packs#led
 
 #### updateLedger
 
-*Internal Helper* · [warm.ts:131–138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L131-L138)
+*Internal Helper* · [warm.ts:131–138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L131-L138)
 
 Rewrites the ledger under its lock, unless `change` hands back the ledger it was given: every worktree of the box harvests into it.
 
@@ -508,7 +508,7 @@ Delegates to `withLock(`$\{file\}.lock`, () => { const before = readLedger(file)
 
 #### writtenFormat
 
-*Internal Helper* · [warm.ts:141–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L141-L150)
+*Internal Helper* · [warm.ts:141–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L141-L150)
 
 The format of the newest of `names` in `dir` that is an entry at all: what the cache.ts serving that directory writes now.
 
@@ -535,7 +535,7 @@ flowchart TD
 
 #### recentPool
 
-*Internal Helper* · [warm.ts:153–159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L153-L159)
+*Internal Helper* · [warm.ts:153–159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L153-L159)
 
 The pool's entries used within SPEC_KEEP_MS, as "&lt;slug&gt;/&lt;name&gt;".
 
@@ -547,7 +547,7 @@ Takes `pool` (text) and `now` (number); returns list of text.
 
 #### NOTHING_SHARED
 
-*Configuration Table* · [warm.ts:214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L214)
+*Configuration Table* · [warm.ts:214](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L214)
 
 | Key | Value |
 | :--- | :--- |
@@ -562,7 +562,7 @@ Takes `pool` (text) and `now` (number); returns list of text.
 
 #### plus
 
-*Internal Helper* · [warm.ts:215–218](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L215-L218)
+*Internal Helper* · [warm.ts:215–218](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L215-L218)
 
 Takes `a` (`ShareTotals`) and `b` (`ShareTotals`); returns `ShareTotals`.
 
@@ -570,7 +570,7 @@ Returns an object containing `pulled`, `pulledBytes`, and `pushed`.
 
 #### swapPacks
 
-*Internal Helper* · [warm.ts:242–249](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L242-L249)
+*Internal Helper* · [warm.ts:242–249](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/warm.ts#L242-L249)
 
 One exchange for a repository, done by `deadline` (epoch ms) whether it waits for another run's exchange or runs: null when that one held its turn past the deadline.
 

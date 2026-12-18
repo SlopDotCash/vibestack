@@ -9,13 +9,13 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # server.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/server.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts","kind":"TypeScript","revision":"453ee756af87","exportedCount":62,"internalCount":24,"uiCount":0,"testCount":1,"usedBy":[{"relFile":"apps/site/src/docs/prerender.tsx","route":"/apps/site/src/docs/prerender","symbols":["escapeHtml"]},{"relFile":"examples/assistant/test/emulator.ts","route":"/examples/assistant/test/emulator","symbols":["FaultRuleInput","RecordedRequest","RunningEmulator","asNumber","asRecord"]},{"relFile":"examples/dashboard/test/emulator.ts","route":"/examples/dashboard/test/emulator","symbols":["FaultRuleInput","RecordedRequest","RunningEmulator","asRecord","createEmulatorControlClient"]},{"relFile":"examples/everything-dev/emulators/webhook-emulator.mjs","route":"/examples/everything-dev/emulators/webhook-emulator","symbols":["createEmulatorServer"]},{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["tryParseJsonHeuristic"]},{"relFile":"packages/vibestack/src/emulate/fixtures.ts","route":"/packages/vibestack/src/emulate/fixtures","symbols":["asRecord","formatSseFrame"]},{"relFile":"packages/vibestack/src/emulate/registry.ts","route":"/packages/vibestack/src/emulate/registry","symbols":["CORS_HEADERS","EmulatorOptions","ParsedRequest","createEmulatorServer","saveJsonAtomic"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["saveJsonAtomic"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["saveJsonAtomic","tryParseJsonHeuristic"]},{"relFile":"packages/vibestack/src/emulate/website.ts","route":"/packages/vibestack/src/emulate/website","symbols":["EmulatorOptions","RunningEmulator","createEmulatorServer"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["ownGet"]},{"relFile":"selftest/selftests/emulate-qa.ts","route":"/selftest/selftests/emulate-qa","symbols":["RunningEmulator","createEmulatorServer"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/server.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts","kind":"TypeScript","revision":"453ee756af87","exportedCount":62,"internalCount":24,"uiCount":0,"testCount":1,"usedBy":[{"relFile":"apps/site/src/docs/prerender.tsx","route":"/apps/site/src/docs/prerender","symbols":["escapeHtml"]},{"relFile":"examples/assistant/test/emulator.ts","route":"/examples/assistant/test/emulator","symbols":["FaultRuleInput","RecordedRequest","RunningEmulator","asNumber","asRecord"]},{"relFile":"examples/dashboard/test/emulator.ts","route":"/examples/dashboard/test/emulator","symbols":["FaultRuleInput","RecordedRequest","RunningEmulator","asRecord","createEmulatorControlClient"]},{"relFile":"examples/everything-dev/emulators/webhook-emulator.mjs","route":"/examples/everything-dev/emulators/webhook-emulator","symbols":["createEmulatorServer"]},{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["tryParseJsonHeuristic"]},{"relFile":"packages/vibestack/src/emulate/fixtures.ts","route":"/packages/vibestack/src/emulate/fixtures","symbols":["asRecord","formatSseFrame"]},{"relFile":"packages/vibestack/src/emulate/registry.ts","route":"/packages/vibestack/src/emulate/registry","symbols":["CORS_HEADERS","EmulatorOptions","ParsedRequest","createEmulatorServer","saveJsonAtomic"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["saveJsonAtomic"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["saveJsonAtomic","tryParseJsonHeuristic"]},{"relFile":"packages/vibestack/src/emulate/website.ts","route":"/packages/vibestack/src/emulate/website","symbols":["EmulatorOptions","RunningEmulator","createEmulatorServer"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["ownGet"]},{"relFile":"selftest/selftests/emulate-qa.ts","route":"/selftest/selftests/emulate-qa","symbols":["RunningEmulator","createEmulatorServer"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### EmulatorOptions
 
-*Data Shape* · [server.ts:18–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L18-L26)
+*Data Shape* · [server.ts:18–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L18-L26)
 
 Startup configuration shared by stateful loopback HTTP+SSE emulator servers.
 
@@ -31,7 +31,7 @@ Startup configuration shared by stateful loopback HTTP+SSE emulator servers.
 
 ### RunningEmulator
 
-*Data Shape* · [server.ts:29–41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L29-L41)
+*Data Shape* · [server.ts:29–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L29-L41)
 
 Running loopback HTTP+SSE emulator server handle with namespace-aware state access.
 
@@ -51,7 +51,7 @@ Running loopback HTTP+SSE emulator server handle with namespace-aware state acce
 
 ### FaultRule
 
-*Data Shape* · [server.ts:44–56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L44-L56)
+*Data Shape* · [server.ts:44–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L44-L56)
 
 Armed fault rule returned by `/__control/fault` and matched against non-control requests.
 
@@ -71,7 +71,7 @@ Armed fault rule returned by `/__control/fault` and matched against non-control 
 
 ### RecordedRequest
 
-*Data Shape* · [server.ts:62–71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L62-L71)
+*Data Shape* · [server.ts:62–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L62-L71)
 
 Recorded wire request held in the emulator's ring buffer for `/__control/requests`.
 
@@ -88,7 +88,7 @@ Recorded wire request held in the emulator's ring buffer for `/__control/request
 
 ### RequestLogFilter
 
-*Data Shape* · [server.ts:74–78](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L74-L78)
+*Data Shape* · [server.ts:74–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L74-L78)
 
 Filter accepted by \{@link RequestLog.list\}.
 
@@ -100,7 +100,7 @@ Filter accepted by \{@link RequestLog.list\}.
 
 ### ParsedRequest
 
-*Data Shape* · [server.ts:81–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L81-L94)
+*Data Shape* · [server.ts:81–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L81-L94)
 
 Parsed incoming HTTP request with unified query + body parameter map.
 
@@ -121,7 +121,7 @@ Parsed incoming HTTP request with unified query + body parameter map.
 
 ### SseEnvelope
 
-*Data Shape* · [server.ts:97–103](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L97-L103)
+*Data Shape* · [server.ts:97–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L97-L103)
 
 Single Server-Sent Event frame dispatched through \{@link SseHub\}.
 
@@ -135,7 +135,7 @@ Single Server-Sent Event frame dispatched through \{@link SseHub\}.
 
 ### EmulatorContext
 
-*Data Shape* · [server.ts:112–122](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L112-L122)
+*Data Shape* · [server.ts:112–122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L112-L122)
 
 Shared context passed into emulator route and control handlers.
 
@@ -153,7 +153,7 @@ Shared context passed into emulator route and control handlers.
 
 ### EmulatorServerConfig
 
-*Data Shape* · [server.ts:125–156](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L125-L156)
+*Data Shape* · [server.ts:125–156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L125-L156)
 
 Emulator server specification consumed by \{@link createEmulatorServer\}.
 
@@ -173,7 +173,7 @@ Emulator server specification consumed by \{@link createEmulatorServer\}.
 
 ### SendSseStreamOptions
 
-*Data Shape* · [server.ts:419–423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L419-L423)
+*Data Shape* · [server.ts:419–423](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L419-L423)
 
 Options for \{@link sendSseStream\}.
 
@@ -185,7 +185,7 @@ Options for \{@link sendSseStream\}.
 
 ### AcceptWebSocketOptions
 
-*Data Shape* · [server.ts:490–505](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L490-L505)
+*Data Shape* · [server.ts:490–505](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L490-L505)
 
 Options for \{@link acceptWebSocket\}.
 
@@ -203,7 +203,7 @@ Options for \{@link acceptWebSocket\}.
 
 ### EmulatorWebSocket
 
-*Data Shape* · [server.ts:508–514](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L508-L514)
+*Data Shape* · [server.ts:508–514](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L508-L514)
 
 Server-side RFC 6455 WebSocket handle returned by \{@link acceptWebSocket\}.
 
@@ -217,7 +217,7 @@ Server-side RFC 6455 WebSocket handle returned by \{@link acceptWebSocket\}.
 
 ### SseHub
 
-*Class* · [server.ts:812–911](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L812-L911)
+*Class* · [server.ts:812–911](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L812-L911)
 
 Fan-out Server-Sent Events hub with optional per-client filters and reconnect replay.
 
@@ -227,7 +227,7 @@ Fan-out Server-Sent Events hub with optional per-client filters and reconnect re
 
 ### RequestLog
 
-*Class* · [server.ts:920–982](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L920-L982)
+*Class* · [server.ts:920–982](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L920-L982)
 
 Fixed-capacity ring buffer capturing non-control wire requests.
 
@@ -240,7 +240,7 @@ Fixed-capacity ring buffer capturing non-control wire requests.
 
 ### FaultArmory
 
-*Class* · [server.ts:1061–1128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1061-L1128)
+*Class* · [server.ts:1061–1128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1061-L1128)
 
 Armed HTTP fault rule registry supporting `429 Retry-After`, `503`, custom headers/bodies, latency `delayMs`, stalls, and connection drops.
 
@@ -250,7 +250,7 @@ Armed HTTP fault rule registry supporting `429 Retry-After`, `503`, custom heade
 
 ### EmulatorControlClient
 
-*Data Shape* · [server.ts:1757–1764](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1757-L1764)
+*Data Shape* · [server.ts:1757–1764](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1757-L1764)
 
 Typed HTTP client for an emulator's `/__control/*` plane.
 
@@ -267,14 +267,14 @@ Typed HTTP client for an emulator's `/__control/*` plane.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`FaultRuleInput`** | type | Input accepted by \{@link FaultArmory.arm\}. (`Omit<FaultRule, "remaining"> & { readonly remaining?: number }`) | [server.ts:59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L59) |
-| **`PayloadTooLargeError`** | class | Error raised when an incoming HTTP body exceeds the emulator size limit. (`extends Error`) | [server.ts:185–190](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L185-L190) |
+| **`FaultRuleInput`** | type | Input accepted by \{@link FaultArmory.arm\}. (`Omit<FaultRule, "remaining"> & { readonly remaining?: number }`) | [server.ts:59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L59) |
+| **`PayloadTooLargeError`** | class | Error raised when an incoming HTTP body exceeds the emulator size limit. (`extends Error`) | [server.ts:185–190](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L185-L190) |
 
 ## Public API
 
 ### NAMESPACE_HEADER
 
-*Exported Function* · [server.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L9)
+*Exported Function* · [server.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L9)
 
 Header checked first for request-scoped namespace isolation.
 
@@ -284,7 +284,7 @@ Sets the namespace header (`NAMESPACE_HEADER`) to "x-vibestack-namespace".
 
 ### NAMESPACE_COOKIE
 
-*Exported Function* · [server.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L12)
+*Exported Function* · [server.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L12)
 
 Cookie checked as fallback for request-scoped namespace isolation.
 
@@ -294,7 +294,7 @@ Sets the namespace cookie (`NAMESPACE_COOKIE`) to "vibestack-ns".
 
 ### DEFAULT_NAMESPACE
 
-*Exported Function* · [server.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L15)
+*Exported Function* · [server.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L15)
 
 Default namespace used when neither header nor cookie is present.
 
@@ -304,7 +304,7 @@ Sets the default namespace (`DEFAULT_NAMESPACE`) to "default".
 
 ### CORS_HEADERS
 
-*Configuration Table* · [server.ts:159–165](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L159-L165)
+*Configuration Table* · [server.ts:159–165](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L159-L165)
 
 Permissive CORS headers allowing browser/Playwright/workerd clients to reach loopback emulators directly.
 
@@ -317,7 +317,7 @@ Permissive CORS headers allowing browser/Playwright/workerd clients to reach loo
 
 ### ownGet
 
-*Exported Function* · [server.ts:193–196](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L193-L196)
+*Exported Function* · [server.ts:193–196](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L193-L196)
 
 Safe own-property lookup on plain object dictionaries, preventing prototype chain reads.
 
@@ -327,7 +327,7 @@ Returns nothing (`undefined`) when the record is missing or the key is missing, 
 
 ### pruneRecordCap
 
-*Exported Function* · [server.ts:199–205](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L199-L205)
+*Exported Function* · [server.ts:199–205](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L199-L205)
 
 Evict the oldest keys from a mutable record once its size exceeds `max`.
 
@@ -356,7 +356,7 @@ Walks through each key in `keys.slice(0, keys.length - max)`:
 
 ### asRecord
 
-*Exported Function* · [server.ts:208–211](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L208-L211)
+*Exported Function* · [server.ts:208–211](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L208-L211)
 
 Safe narrow to plain record.
 
@@ -366,7 +366,7 @@ Returns nothing (`undefined`) when the value is not an object or the value is no
 
 ### asString
 
-*Exported Function* · [server.ts:214–216](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L214-L216)
+*Exported Function* · [server.ts:214–216](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L214-L216)
 
 Safe narrow to string.
 
@@ -376,7 +376,7 @@ Returns whether `typeof value` is `"string" ? value : undefined`.
 
 ### asNumber
 
-*Exported Function* · [server.ts:219–226](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L219-L226)
+*Exported Function* · [server.ts:219–226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L219-L226)
 
 Safe narrow to finite number (parsing numeric strings from query/form payloads).
 
@@ -421,7 +421,7 @@ Returns nothing (`undefined`).
 
 ### asBoolean
 
-*Exported Function* · [server.ts:229–234](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L229-L234)
+*Exported Function* · [server.ts:229–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L229-L234)
 
 Safe narrow to boolean (parsing `"true"`/`"false"`/`"1"`/`"0"` from query/form payloads).
 
@@ -456,7 +456,7 @@ flowchart TD
 
 ### asStringArray
 
-*Exported Function* · [server.ts:237–244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L237-L244)
+*Exported Function* · [server.ts:237–244](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L237-L244)
 
 Safe narrow to string array.
 
@@ -504,7 +504,7 @@ Returns the out.
 
 ### asNumberArray
 
-*Exported Function* · [server.ts:247–257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L247-L257)
+*Exported Function* · [server.ts:247–257](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L247-L257)
 
 Safe narrow to finite number array (also accepting a single number).
 
@@ -567,7 +567,7 @@ Returns the out.
 
 ### randomToken
 
-*Exported Function* · [server.ts:260–262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L260-L262)
+*Exported Function* · [server.ts:260–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L260-L262)
 
 Generate a URL-safe random token with a caller-specified prefix.
 
@@ -577,7 +577,7 @@ Returns ``${prefix}${randomBytes(bytes).toString("base64url")}``.
 
 ### bearerToken
 
-*Exported Function* · [server.ts:265–270](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L265-L270)
+*Exported Function* · [server.ts:265–270](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L265-L270)
 
 Extract a Bearer token from normalized request headers.
 
@@ -594,7 +594,7 @@ Takes `headers` (`Readonly<Record<string, string>>`); returns optional text.
 
 ### verifyPkceS256
 
-*Exported Function* · [server.ts:273–278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L273-L278)
+*Exported Function* · [server.ts:273–278](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L273-L278)
 
 Verify an OAuth2 PKCE S256 verifier against its base64url challenge using timing-safe comparison.
 
@@ -611,7 +611,7 @@ Takes `verifier` (text) and `challenge` (text); returns yes/no flag.
 
 ### escapeHtml
 
-*Exported Function* · [server.ts:281–288](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L281-L288)
+*Exported Function* · [server.ts:281–288](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L281-L288)
 
 Escape special HTML characters for safe rendering in OAuth consent or status pages.
 
@@ -621,7 +621,7 @@ Delegates to `text .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") .replaceAl
 
 ### paginateSlice
 
-*Exported Function* · [server.ts:291–307](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L291-L307)
+*Exported Function* · [server.ts:291–307](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L291-L307)
 
 Paginate an array using an opaque base64url offset cursor.
 
@@ -644,7 +644,7 @@ Takes `items` (list of `T`), `cursor` (optional text), and `limit` (number); ret
 
 ### parseCookies
 
-*Exported Function* · [server.ts:310–326](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L310-L326)
+*Exported Function* · [server.ts:310–326](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L310-L326)
 
 Parse a `Cookie` header into a safe key-value map.
 
@@ -697,7 +697,7 @@ Returns the cookies.
 
 ### resolveNamespace
 
-*Exported Function* · [server.ts:329–340](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L329-L340)
+*Exported Function* · [server.ts:329–340](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L329-L340)
 
 Resolve request namespace from `x-vibestack-namespace` header, then `vibestack-ns` cookie, else default. Rejects prototype-polluting keys.
 
@@ -715,7 +715,7 @@ Takes `headers` (`Readonly<Record<string, string>>`), `cookies` (`Readonly<Recor
 
 ### sendJson
 
-*Exported Function* · [server.ts:343–356](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L343-L356)
+*Exported Function* · [server.ts:343–356](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L343-L356)
 
 Write a JSON response with CORS headers.
 
@@ -731,7 +731,7 @@ Takes `res` (`ServerResponse`), `status` (number), `data`, and optional `extraHe
 
 ### sendHtml
 
-*Exported Function* · [server.ts:359–372](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L359-L372)
+*Exported Function* · [server.ts:359–372](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L359-L372)
 
 Write an HTML response with CORS headers.
 
@@ -747,7 +747,7 @@ Takes `res` (`ServerResponse`), `status` (number), `html` (text), and optional `
 
 ### sendRedirect
 
-*Exported Function* · [server.ts:375–384](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L375-L384)
+*Exported Function* · [server.ts:375–384](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L375-L384)
 
 Write an HTTP redirect response (302 by default) with CORS headers.
 
@@ -763,7 +763,7 @@ Takes `res` (`ServerResponse`), `location` (text), optional `extraHeaders` (`Rea
 
 ### sendBytes
 
-*Exported Function* · [server.ts:387–403](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L387-L403)
+*Exported Function* · [server.ts:387–403](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L387-L403)
 
 Write raw binary bytes (e.g. PNG, WAV, protobuf) with CORS headers and exact `content-length`.
 
@@ -780,7 +780,7 @@ Takes `res` (`ServerResponse`), `status` (number), `data` (`Uint8Array` or `Buff
 
 ### formatSseFrame
 
-*Exported Function* · [server.ts:406–416](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L406-L416)
+*Exported Function* · [server.ts:406–416](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L406-L416)
 
 Format a single SSE envelope into wire frames.
 
@@ -848,7 +848,7 @@ Returns the frame.
 
 ### sendSseStream
 
-*Exported Function* · [server.ts:445–483](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L445-L483)
+*Exported Function* · [server.ts:445–483](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L445-L483)
 
 Write a finite Server-Sent Events stream (`text/event-stream`) with optional inter-chunk delay and terminal sentinel.
 
@@ -906,7 +906,7 @@ flowchart TD
 
 ### acceptWebSocket
 
-*Exported Function* · [server.ts:547–809](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L547-L809)
+*Exported Function* · [server.ts:547–809](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L547-L809)
 
 Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame codec (FIN, continuation, ping/pong, close, caps).
 
@@ -1079,7 +1079,7 @@ Takes `req` (`IncomingMessage`), `socket` (`Duplex`), and optional `options` ([`
 
 ### SseHub.connect
 
-*Exported Function* · [server.ts:819–865](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L819-L865)
+*Exported Function* · [server.ts:819–865](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L819-L865)
 
 Takes `res` (`ServerResponse`) and optional `options` (`{ readonly filter?: (envelope: SseEnvelope) => boolean; rea…`).
 
@@ -1136,7 +1136,7 @@ Validates conditions and handles failures across 8 steps.
 
 ### SseHub.broadcast
 
-*Exported Function* · [server.ts:867–883](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L867-L883)
+*Exported Function* · [server.ts:867–883](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L867-L883)
 
 Takes `envelope` ([`SseEnvelope`](#sseenvelope)).
 
@@ -1160,7 +1160,7 @@ Iterates over entries across 2 steps.
 
 ### SseHub.closeWhere
 
-*Exported Function* · [server.ts:885–897](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L885-L897)
+*Exported Function* · [server.ts:885–897](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L885-L897)
 
 Takes `predicate` (function returning `boo…`).
 
@@ -1172,7 +1172,7 @@ Takes `predicate` (function returning `boo…`).
 
 ### SseHub.closeAll
 
-*Exported Function* · [server.ts:899–910](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L899-L910)
+*Exported Function* · [server.ts:899–910](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L899-L910)
 
 Iterates over entries across 2 steps.
 
@@ -1187,7 +1187,7 @@ Iterates over entries across 2 steps.
 
 ### RequestLog.record
 
-*Exported Function* · [server.ts:934–952](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L934-L952)
+*Exported Function* · [server.ts:934–952](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L934-L952)
 
 Takes `req` ([`ParsedRequest`](#parsedrequest)); returns [`RecordedRequest`](#recordedrequest).
 
@@ -1219,7 +1219,7 @@ Returns the entry.
 
 ### RequestLog.list
 
-*Exported Function* · [server.ts:954–964](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L954-L964)
+*Exported Function* · [server.ts:954–964](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L954-L964)
 
 Takes optional `filter` (text or [`RequestLogFilter`](#requestlogfilter)); returns list of [`RecordedRequest`](#recordedrequest).
 
@@ -1236,7 +1236,7 @@ Validates conditions across 4 steps.
 
 ### RequestLog.clear
 
-*Exported Function* · [server.ts:966–969](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L966-L969)
+*Exported Function* · [server.ts:966–969](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L966-L969)
 
 Takes optional `namespace` (text).
 
@@ -1244,7 +1244,7 @@ Updates `this.#items = namespace ? this.#chronological((item) => item.namespace 
 
 ### RequestLog.#chronological
 
-*Exported Function* · [server.ts:971–981](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L971-L981)
+*Exported Function* · [server.ts:971–981](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L971-L981)
 
 Takes optional `accept` (function returning yes/no flag); returns list of [`RecordedRequest`](#recordedrequest).
 
@@ -1300,7 +1300,7 @@ Returns the chronological.
 
 ### matchesPathGlob
 
-*Exported Function* · [server.ts:1020–1022](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1020-L1022)
+*Exported Function* · [server.ts:1020–1022](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1020-L1022)
 
 Match a request pathname against an exact path or glob pattern (`*` single segment, `**` multi-segment, `?` single char).
 
@@ -1310,7 +1310,7 @@ Delegates to `compilePathGlob(pattern)(pathname)`.
 
 ### FaultArmory.arm
 
-*Exported Function* · [server.ts:1064–1085](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1064-L1085)
+*Exported Function* · [server.ts:1064–1085](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1064-L1085)
 
 Takes `rule` (`FaultRuleInput`); returns [`FaultRule`](#faultrule).
 
@@ -1329,7 +1329,7 @@ Validates conditions across 6 steps.
 
 ### FaultArmory.consume
 
-*Exported Function* · [server.ts:1087–1106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1087-L1106)
+*Exported Function* · [server.ts:1087–1106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1087-L1106)
 
 Takes `method` (text), `pathname` (text), and optional `namespace` (text); returns optional [`FaultRule`](#faultrule).
 
@@ -1380,7 +1380,7 @@ Returns nothing (`undefined`).
 
 ### FaultArmory.list
 
-*Exported Function* · [server.ts:1108–1113](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1108-L1113)
+*Exported Function* · [server.ts:1108–1113](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1108-L1113)
 
 Takes optional `namespace` (text); returns list of [`FaultRule`](#faultrule).
 
@@ -1388,7 +1388,7 @@ Sets the matching to `namespace ? this.#entries.filter(({ rule }) => !rule.names
 
 ### FaultArmory.clear
 
-*Exported Function* · [server.ts:1115–1127](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1115-L1127)
+*Exported Function* · [server.ts:1115–1127](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1115-L1127)
 
 Takes optional `namespace` (text) and optional `options` (`{ readonly includeUnscoped?: boolean }`).
 
@@ -1433,7 +1433,7 @@ For let i = this.#entries.length …; i &gt;= 0; i -= 1:
 
 ### tryParseJsonHeuristic
 
-*Exported Function* · [server.ts:1153–1170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1153-L1170)
+*Exported Function* · [server.ts:1153–1170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1153-L1170)
 
 Parse a JSON-like string payload heuristically, returning the original string on parse failure.
 
@@ -1469,7 +1469,7 @@ Tries the following:
 
 ### parseRequest
 
-*Exported Function* · [server.ts:1190–1245](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1190-L1245)
+*Exported Function* · [server.ts:1190–1245](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1190-L1245)
 
 Read and parse an incoming Node HTTP request into query, body, namespace, cookies, and merged params.
 
@@ -1560,7 +1560,7 @@ flowchart TD
 
 ### saveJsonAtomic
 
-*Exported Function* · [server.ts:1248–1259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1248-L1259)
+*Exported Function* · [server.ts:1248–1259](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1248-L1259)
 
 Atomically write JSON to disk using a `0o600` temp file + rename.
 
@@ -1594,7 +1594,7 @@ Tries the following:
 
 ### createEmulatorServer
 
-*Exported Function* · [server.ts:1497–1754](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1497-L1754)
+*Exported Function* · [server.ts:1497–1754](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1497-L1754)
 
 Create and start a zero-dep stateful loopback HTTP+SSE emulator server with namespace isolation, fault injection, request log, and `/__control/*` plane.
 
@@ -1751,7 +1751,7 @@ flowchart TD
 
 ### createEmulatorControlClient
 
-*Exported Function* · [server.ts:1767–1871](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1767-L1871)
+*Exported Function* · [server.ts:1767–1871](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1767-L1871)
 
 Create a typed client for `/__control/{reset,requests,state,fault}` on a running emulator server.
 
@@ -1851,7 +1851,7 @@ Helper **`callControl(method, pathname, options)`:**
 
 #### SseClient
 
-*Data Shape* · [server.ts:105–109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L105-L109)
+*Data Shape* · [server.ts:105–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L105-L109)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -1861,7 +1861,7 @@ Helper **`callControl(method, pathname, options)`:**
 
 #### CompiledFaultEntry
 
-*Data Shape* · [server.ts:1055–1058](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1055-L1058)
+*Data Shape* · [server.ts:1055–1058](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1055-L1058)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -1870,7 +1870,7 @@ Helper **`callControl(method, pathname, options)`:**
 
 #### PersistedNamespacesEnvelope
 
-*Data Shape* · [server.ts:1261–1264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1261-L1264)
+*Data Shape* · [server.ts:1261–1264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1261-L1264)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -1881,7 +1881,7 @@ Helper **`callControl(method, pathname, options)`:**
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`InvalidFaultError`** | class | `extends Error` | [server.ts:1024–1029](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1024-L1029) |
+| **`InvalidFaultError`** | class | `extends Error` | [server.ts:1024–1029](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1024-L1029) |
 
 :::
 
@@ -1889,7 +1889,7 @@ Helper **`callControl(method, pathname, options)`:**
 
 #### sanitizeNamespace
 
-*Internal Helper* · [server.ts:173–178](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L173-L178)
+*Internal Helper* · [server.ts:173–178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L173-L178)
 
 Takes `candidate` (optional text); returns optional text.
 
@@ -1897,7 +1897,7 @@ Returns nothing (`undefined`) if the candidate is missing, trims whitespace from
 
 #### safeNamespaceOrDefault
 
-*Internal Helper* · [server.ts:180–182](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L180-L182)
+*Internal Helper* · [server.ts:180–182](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L180-L182)
 
 Takes `candidate` (optional text) and `defaultNamespace` (text); returns text.
 
@@ -1905,7 +1905,7 @@ Returns `sanitizeNamespace(candidate)` (falling back to the default namespace).
 
 #### waitOnResponse
 
-*Internal Helper* · [server.ts:425–442](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L425-L442)
+*Internal Helper* · [server.ts:425–442](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L425-L442)
 
 Takes `ms` (number) and `res` (`ServerResponse`); asynchronously returns yes/no flag.
 
@@ -1913,7 +1913,7 @@ Returns `new Promise((resolve) => { if (res.writableEnded || res.destroyed) { re
 
 #### encodeWsFrame
 
-*Internal Helper* · [server.ts:516–535](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L516-L535)
+*Internal Helper* · [server.ts:516–535](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L516-L535)
 
 Takes `opcode` (number) and `payload` (`Buffer`); returns `Buffer`.
 
@@ -1938,7 +1938,7 @@ Takes `opcode` (number) and `payload` (`Buffer`); returns `Buffer`.
 
 #### buildWsClosePayload
 
-*Internal Helper* · [server.ts:537–544](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L537-L544)
+*Internal Helper* · [server.ts:537–544](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L537-L544)
 
 Takes optional `code` (number) and optional `reason` (text); returns `Buffer`.
 
@@ -1951,7 +1951,7 @@ Takes optional `code` (number) and optional `reason` (text); returns `Buffer`.
 
 #### matchesPathPrefix
 
-*Internal Helper* · [server.ts:913–917](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L913-L917)
+*Internal Helper* · [server.ts:913–917](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L913-L917)
 
 Takes `itemPath` (text) and `filterPath` (text); returns yes/no flag.
 
@@ -1959,7 +1959,7 @@ Returns true if the item path is the filter path, sets the prefix to the filter 
 
 #### globToRegExp
 
-*Internal Helper* · [server.ts:984–1010](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L984-L1010)
+*Internal Helper* · [server.ts:984–1010](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L984-L1010)
 
 Takes `pattern` (text); returns `RegExp`.
 
@@ -2002,7 +2002,7 @@ flowchart TD
 
 #### compilePathGlob
 
-*Internal Helper* · [server.ts:1012–1017](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1012-L1017)
+*Internal Helper* · [server.ts:1012–1017](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1012-L1017)
 
 Takes `pattern` (text); returns function returning yes/no flag.
 
@@ -2010,7 +2010,7 @@ Returns `() => true` if the pattern is "*" or the pattern is "**", returns `(pat
 
 #### validateFaultStatus
 
-*Internal Helper* · [server.ts:1031–1037](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1031-L1037)
+*Internal Helper* · [server.ts:1031–1037](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1031-L1037)
 
 Takes `status` (optional number); returns optional number.
 
@@ -2018,7 +2018,7 @@ Returns nothing (`undefined`) if the status is missing, throws `InvalidFaultErro
 
 #### sanitizeHeadersRecord
 
-*Internal Helper* · [server.ts:1039–1053](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1039-L1053)
+*Internal Helper* · [server.ts:1039–1053](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1039-L1053)
 
 Takes `raw`; returns optional map from text to text.
 
@@ -2055,7 +2055,7 @@ flowchart TD
 
 #### normalizeHeaders
 
-*Internal Helper* · [server.ts:1130–1139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1130-L1139)
+*Internal Helper* · [server.ts:1130–1139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1130-L1139)
 
 Takes `raw` (`IncomingMessage["headers"]`); returns map from text to text.
 
@@ -2082,7 +2082,7 @@ flowchart TD
 
 #### stripForbiddenKeys
 
-*Internal Helper* · [server.ts:1141–1150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1141-L1150)
+*Internal Helper* · [server.ts:1141–1150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1141-L1150)
 
 Takes `value`.
 
@@ -2114,7 +2114,7 @@ flowchart TD
 
 #### parseRawBody
 
-*Internal Helper* · [server.ts:1172–1187](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1172-L1187)
+*Internal Helper* · [server.ts:1172–1187](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1172-L1187)
 
 Takes `rawBody` (text) and `contentType` (text).
 
@@ -2146,7 +2146,7 @@ flowchart TD
 
 #### isPersistedEnvelope
 
-*Internal Helper* · [server.ts:1266–1269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1266-L1269)
+*Internal Helper* · [server.ts:1266–1269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1266-L1269)
 
 Takes `value`; returns yes/no flag.
 
@@ -2154,7 +2154,7 @@ Calls `asRecord(value)` (Safe narrow to plain record.), then returns whether the
 
 #### loadNamespacesFromFile
 
-*Internal Helper* · [server.ts:1271–1303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1271-L1303)
+*Internal Helper* · [server.ts:1271–1303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1271-L1303)
 
 Takes [`stateFile`](/packages/studio/src/project#statefile) (optional text), `defaultNamespace` (text), and `config` (`EmulatorServerConfig<S>`); returns map from text to `S`.
 
@@ -2199,7 +2199,7 @@ flowchart TD
 
 #### saveNamespacesToFile
 
-*Internal Helper* · [server.ts:1305–1321](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1305-L1321)
+*Internal Helper* · [server.ts:1305–1321](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1305-L1321)
 
 Takes [`stateFile`](/packages/studio/src/project#statefile) (optional text), `states` (`ReadonlyMap<string, S>`), and optional `serializeState` (function returning any value).
 
@@ -2229,7 +2229,7 @@ flowchart TD
 
 #### armFaultsFromParams
 
-*Internal Helper* · [server.ts:1323–1364](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1323-L1364)
+*Internal Helper* · [server.ts:1323–1364](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1323-L1364)
 
 Takes `params` (`Readonly<Record<string, unknown>>`), `faults` ([`FaultArmory`](#faultarmory)), and optional `explicitNamespace` (text).
 
@@ -2268,7 +2268,7 @@ flowchart TD
 
 #### handleSharedControl
 
-*Internal Helper* · [server.ts:1366–1459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1366-L1459)
+*Internal Helper* · [server.ts:1366–1459](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1366-L1459)
 
 Takes `parsed` ([`ParsedRequest`](#parsedrequest)), `res` (`ServerResponse`), `config` (`EmulatorServerConfig<S>`), `ctx` (`EmulatorContext<S>`), `peekState` (function returning `S`), `resetNamespaceNoSave` (function returning nothing), `resetAllNoSave` (function returning nothing), and `snapshotAll` (function returning map from text to any value); asynchronously returns yes/no flag.
 
@@ -2361,7 +2361,7 @@ flowchart TD
 
 #### buildRequestCorsHeaders
 
-*Internal Helper* · [server.ts:1461–1471](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1461-L1471)
+*Internal Helper* · [server.ts:1461–1471](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1461-L1471)
 
 Takes `incoming` (`IncomingMessage`); returns map from text to text.
 
@@ -2369,7 +2369,7 @@ Sets the request origin to the `origin` header, then returns `{ "access-control-
 
 #### buildPreflightHeaders
 
-*Internal Helper* · [server.ts:1473–1494](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1473-L1494)
+*Internal Helper* · [server.ts:1473–1494](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/server.ts#L1473-L1494)
 
 Takes `incoming` (`IncomingMessage`) and `config` (`EmulatorServerConfig<S>`); returns `Readonly<Record<string, string>>`.
 

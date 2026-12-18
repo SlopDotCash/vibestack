@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # analyze.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/analyze.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts","kind":"TypeScript","revision":"61e733ca8c97","exportedCount":14,"internalCount":24,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["Lookup"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Prop"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Prop","packageOf"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["modelFile"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["Lookup","Prop","componentSpec","isComponentSource","modelFile"]},{"relFile":"packages/vibestack/src/stories/variants.ts","route":"/packages/vibestack/src/stories/variants","symbols":["STATE"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/analyze.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts","kind":"TypeScript","revision":"61e733ca8c97","exportedCount":14,"internalCount":24,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["Lookup"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Prop"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Prop","packageOf"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["modelFile"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["Lookup","Prop","componentSpec","isComponentSource","modelFile"]},{"relFile":"packages/vibestack/src/stories/variants.ts","route":"/packages/vibestack/src/stories/variants","symbols":["STATE"]}]}} />
 
 ## Architecture
 
@@ -113,7 +113,7 @@ classDiagram
 
 ### Prop
 
-*Data Shape* · [analyze.ts:13–20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L13-L20)
+*Data Shape* · [analyze.ts:13–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L13-L20)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -126,7 +126,7 @@ classDiagram
 
 ### Found
 
-*Data Shape* · [analyze.ts:42–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L42-L65)
+*Data Shape* · [analyze.ts:42–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L42-L65)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -151,13 +151,13 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Lookup`** | type | Builds Programs over a project's components, their metadata and their models. Each reuses what the last one parsed, so a rebuild reads only the files that changed. (`[kind: "file" \| "directory", file: string] \| [kind: "manifest" \| "realpath", file: string, value: string]`) | [analyze.ts:144](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L144) |
+| **`Lookup`** | type | Builds Programs over a project's components, their metadata and their models. Each reuses what the last one parsed, so a rebuild reads only the files that changed. (`[kind: "file" \| "directory", file: string] \| [kind: "manifest" \| "realpath", file: string, value: string]`) | [analyze.ts:144](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L144) |
 
 ## Public API
 
 ### packageOf
 
-*Exported Function* · [analyze.ts:68–73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L68-L73)
+*Exported Function* · [analyze.ts:68–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L68-L73)
 
 The package a directory belongs to: the nearest `package.json` above it.
 
@@ -173,7 +173,7 @@ Takes `dir` (text) and optional `observe` (function returning nothing); returns 
 
 ### componentSpec
 
-*Exported Function* · [analyze.ts:75–86](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L75-L86)
+*Exported Function* · [analyze.ts:75–86](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L75-L86)
 
 Takes `own` (text) and optional `observe` (function returning nothing); returns `{ root?: string; specDir: string; }`.
 
@@ -195,7 +195,7 @@ Iterates over entries across 2 steps.
 
 ### modelFile
 
-*Exported Function* · [analyze.ts:92–110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L92-L110)
+*Exported Function* · [analyze.ts:92–110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L92-L110)
 
 The generated module of `spec`: in the component's own package, or, for a shared package such as a component library, in the spec's owner, else the root's (SPEC.md, "One spec tree").
 
@@ -250,7 +250,7 @@ flowchart TD
 
 ### modelTags
 
-*Exported Function* · [analyze.ts:112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L112)
+*Exported Function* · [analyze.ts:112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L112)
 
 Takes `text` (text); returns list of text.
 
@@ -258,7 +258,7 @@ Returns `[...new Set([...text.matchAll(/@model\s+(\S+)/g)].map((m) => m[1]))]`.
 
 ### isComponentSource
 
-*Exported Function* · [analyze.ts:115](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L115)
+*Exported Function* · [analyze.ts:115](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L115)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -266,7 +266,7 @@ Returns whether the file ends with ".tsx" and `!skippedSource.test(file)`.
 
 ### sources
 
-*Exported Function* · [analyze.ts:120–122](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L120-L122)
+*Exported Function* · [analyze.ts:120–122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L120-L122)
 
 The component files the globs name, sorted: never tests, stories, metadata or anything installed.
 
@@ -276,7 +276,7 @@ Transforms each item of `globSync(globs, { cwd: root, exclude: EXCLUDED_DIRS }).
 
 ### compare
 
-*Exported Function* · [analyze.ts:125](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L125)
+*Exported Function* · [analyze.ts:125](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L125)
 
 Plain order of text, the same on every machine.
 
@@ -286,7 +286,7 @@ Returns whether `Number(a > b) - Number(a < b)`.
 
 ### beside
 
-*Exported Function* · [analyze.ts:131–138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L131-L138)
+*Exported Function* · [analyze.ts:131–138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L131-L138)
 
 The files beside a component that change its stories, present or not: metadata, hand-written stories, its model.
 
@@ -302,7 +302,7 @@ Takes `abs` (text), `names` (list of text), and optional `sourceText` (text); re
 
 ### programs
 
-*Exported Function* · [analyze.ts:147–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L147-L298)
+*Exported Function* · [analyze.ts:147–298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L147-L298)
 
 Takes `root` (text), `configs` (map from text to optional text), and `configLookups` (list of `Lookup`); returns function returning `string | undefined, valid?: (lookup: Lookup) => boolean) => { program: any; imports: Map<string, Imports>; }`.
 
@@ -344,7 +344,7 @@ Validates conditions across 26 steps.
 
 ### STATE
 
-*Exported Function* · [analyze.ts:498](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L498)
+*Exported Function* · [analyze.ts:498](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L498)
 
 Returns `RegExp`.
 
@@ -352,7 +352,7 @@ Sets the state (`STATE`) to `/^(disabled|loading|error|invalid)$/`.
 
 ### analyze
 
-*Exported Function* · [analyze.ts:500–589](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L500-L589)
+*Exported Function* · [analyze.ts:500–589](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L500-L589)
 
 Takes `built` (`TS.Program`) and `abs` (text); returns list of [`Found`](#found).
 
@@ -386,7 +386,7 @@ Validates conditions across 15 steps.
 
 #### Meta
 
-*Data Shape* · [analyze.ts:23–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L23-L38)
+*Data Shape* · [analyze.ts:23–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L23-L38)
 
 A `<Component>.meta.ts(x)` as far as it can be read without running it (meta.ts, [`ComponentMeta`](/packages/vibestack/src/stories/meta#componentmeta)).
 
@@ -405,7 +405,7 @@ A `<Component>.meta.ts(x)` as far as it can be read without running it (meta.ts,
 
 #### Manual
 
-*Data Shape* · [analyze.ts:40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L40)
+*Data Shape* · [analyze.ts:40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L40)
 
 A hand-written `<Component>.stories.tsx`: its stories replace generated ones of the same name.
 
@@ -418,7 +418,7 @@ A hand-written `<Component>.stories.tsx`: its stories replace generated ones of 
 
 #### Model
 
-*Data Shape* · [analyze.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L41)
+*Data Shape* · [analyze.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L41)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -432,7 +432,7 @@ A hand-written `<Component>.stories.tsx`: its stories replace generated ones of 
 
 #### Imports
 
-*Data Shape* · [analyze.ts:145](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L145)
+*Data Shape* · [analyze.ts:145](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L145)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -443,7 +443,7 @@ A hand-written `<Component>.stories.tsx`: its stories replace generated ones of 
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Values`** | type | map from text to any value | [analyze.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L21) |
+| **`Values`** | type | map from text to any value | [analyze.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L21) |
 
 :::
 
@@ -451,7 +451,7 @@ A hand-written `<Component>.stories.tsx`: its stories replace generated ones of 
 
 #### dynamic
 
-*Internal Helper* · [analyze.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L11)
+*Internal Helper* · [analyze.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L11)
 
 A value in a metadata file that only running it would give, such as JSX or a function.
 
@@ -461,7 +461,7 @@ Calls `Symbol("dynamic")`.
 
 #### ancestors
 
-*Internal Helper* · [analyze.ts:111](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L111)
+*Internal Helper* · [analyze.ts:111](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L111)
 
 Takes `dir` (text); returns list of text.
 
@@ -469,7 +469,7 @@ Returns whether `dirname(dir)` is `dir ? [dir] : [dir, ...ancestors(dirname(dir)
 
 #### sibling
 
-*Internal Helper* · [analyze.ts:128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L128)
+*Internal Helper* · [analyze.ts:128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L128)
 
 Where `<name>.meta.ts(x)` or `<name>.stories.ts(x)` would stand beside a component.
 
@@ -479,7 +479,7 @@ Transforms each item of `["tsx", "ts"]`.
 
 #### key
 
-*Internal Helper* · [analyze.ts:300](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L300)
+*Internal Helper* · [analyze.ts:300](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L300)
 
 Takes `ts` (same type as `TS`) and `name` (`TS.PropertyName`).
 
@@ -487,7 +487,7 @@ Returns whether the name is an identifier or the name is string literal like or 
 
 #### declared
 
-*Internal Helper* · [analyze.ts:301–302](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L301-L302)
+*Internal Helper* · [analyze.ts:301–302](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L301-L302)
 
 Takes `ts` (same type as `TS`), `file` (`TS.SourceFile`), and `name` (text).
 
@@ -495,7 +495,7 @@ Finds the entry in `file.statements.flatMap((s) => (ts.isVariableStatement(s) ? 
 
 #### exported
 
-*Internal Helper* · [analyze.ts:303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L303)
+*Internal Helper* · [analyze.ts:303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L303)
 
 Takes `ts` (same type as `TS`) and `s` (`TS.Statement`).
 
@@ -503,7 +503,7 @@ Returns `ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts
 
 #### bare
 
-*Internal Helper* · [analyze.ts:305–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L305-L308)
+*Internal Helper* · [analyze.ts:305–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L305-L308)
 
 Takes `ts` (same type as `TS`) and `node` (`TS.Expression`); returns `TS.Expression`.
 
@@ -513,7 +513,7 @@ Takes `ts` (same type as `TS`) and `node` (`TS.Expression`); returns `TS.Express
 
 #### literal
 
-*Internal Helper* · [analyze.ts:310–348](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L310-L348)
+*Internal Helper* · [analyze.ts:310–348](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L310-L348)
 
 Takes `ts` (same type as `TS`), `given` (optional `TS.Expression`), and optional `seen` (set of `TS.Node`).
 
@@ -602,7 +602,7 @@ flowchart TD
 
 #### record
 
-*Internal Helper* · [analyze.ts:350](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L350)
+*Internal Helper* · [analyze.ts:350](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L350)
 
 Takes `value`; returns `Values`.
 
@@ -610,7 +610,7 @@ Returns whether the value exists and the value is an object and `!Array.isArray(
 
 #### records
 
-*Internal Helper* · [analyze.ts:351](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L351)
+*Internal Helper* · [analyze.ts:351](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L351)
 
 Takes `value`; returns `{ [k: string]: Values; }`.
 
@@ -618,7 +618,7 @@ Delegates to `Object.fromEntries(Object.entries(record(value)).map(([name, v]) =
 
 #### readMeta
 
-*Internal Helper* · [analyze.ts:355–374](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L355-L374)
+*Internal Helper* · [analyze.ts:355–374](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L355-L374)
 
 Takes `ts` (same type as `TS`), `checker` (`TS.TypeChecker`), and `file` (`TS.SourceFile`); returns optional [`Meta`](#meta).
 
@@ -632,7 +632,7 @@ Takes `ts` (same type as `TS`), `checker` (`TS.TypeChecker`), and `file` (`TS.So
 
 #### readManual
 
-*Internal Helper* · [analyze.ts:376–381](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L376-L381)
+*Internal Helper* · [analyze.ts:376–381](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L376-L381)
 
 Takes `ts` (same type as `TS`), `built` (`TS.Program`), and `file` (text); returns [`Manual`](#manual).
 
@@ -640,7 +640,7 @@ Sets the source to `built.getSourceFile(file)` (falling back to `ts.createSource
 
 #### readModel
 
-*Internal Helper* · [analyze.ts:383–398](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L383-L398)
+*Internal Helper* · [analyze.ts:383–398](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L383-L398)
 
 Takes `ts` (same type as `TS`), `checker` (`TS.TypeChecker`), `file` (`TS.SourceFile`), and `spec` (text); returns optional `{ model: Model; state: TS.Type; }`.
 
@@ -657,7 +657,7 @@ Takes `ts` (same type as `TS`), `checker` (`TS.TypeChecker`), `file` (`TS.Source
 
 #### shape
 
-*Internal Helper* · [analyze.ts:400–421](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L400-L421)
+*Internal Helper* · [analyze.ts:400–421](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L400-L421)
 
 Takes `ts` (same type as `TS`), `checker` (`TS.TypeChecker`), `type` (`TS.Type`), and `text` (text); returns `Pick<Prop, "kind"` or `"options">`.
 
@@ -723,7 +723,7 @@ flowchart TD
 
 #### body
 
-*Internal Helper* · [analyze.ts:423–434](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L423-L434)
+*Internal Helper* · [analyze.ts:423–434](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L423-L434)
 
 Takes `ts` (same type as `TS`) and `decl` (`TS.Declaration`).
 
@@ -738,7 +738,7 @@ Takes `ts` (same type as `TS`) and `decl` (`TS.Declaration`).
 
 #### readCitations
 
-*Internal Helper* · [analyze.ts:438–450](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L438-L450)
+*Internal Helper* · [analyze.ts:438–450](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L438-L450)
 
 Takes `ts` (same type as `TS`), `file` (`TS.SourceFile`), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns function returning list of `{ spec: string; heading: string; }`.
 
@@ -752,7 +752,7 @@ Takes `ts` (same type as `TS`), `file` (`TS.SourceFile`), and [`specDir`](/packa
 
 #### genUses
 
-*Internal Helper* · [analyze.ts:452–466](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L452-L466)
+*Internal Helper* · [analyze.ts:452–466](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L452-L466)
 
 Takes `ts` (same type as `TS`) and `file` (`TS.SourceFile`); returns list of text.
 
@@ -785,7 +785,7 @@ flowchart TD
 
 #### jsxChildren
 
-*Internal Helper* · [analyze.ts:468–491](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L468-L491)
+*Internal Helper* · [analyze.ts:468–491](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L468-L491)
 
 Takes `ts` (same type as `TS`), `decl` (`TS.Declaration`), `self` (text), [`specDir`](/packages/studio/src/page/studio#specdir) (text), and `citations` (`NonNullable<Found["citations"]>`); returns list of text.
 
@@ -829,7 +829,7 @@ flowchart TD
 
 #### variantDefaults
 
-*Internal Helper* · [analyze.ts:493–496](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L493-L496)
+*Internal Helper* · [analyze.ts:493–496](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/analyze.ts#L493-L496)
 
 Takes `ts` (same type as `TS`) and `decl` (optional `TS.Node`); returns `Values`.
 

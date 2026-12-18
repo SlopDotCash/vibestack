@@ -10,13 +10,13 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Provides the test driver that exercises the order app and sign-in behavior so the example can be verified automatically.
 
-<ModuleBanner {...{"sourcePath":"examples/order/test/drivers/index.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts","kind":"TypeScript","revision":"5a9c834c5795","exportedCount":1,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/test/drivers/index.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/test/drivers/index.ts","kind":"TypeScript","revision":"5a9c834c5795","exportedCount":1,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Public API
 
 ### driver
 
-*Exported Function* · [index.ts:16–25](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L16-L25)
+*Exported Function* · [index.ts:16–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/test/drivers/index.ts#L16-L25)
 
 Sets the driver to `{ reset: async () => { await book.dispose(); book = ManagedRuntime.make(OrderBookMe…`.
 
@@ -24,13 +24,13 @@ Sets the driver to `{ reset: async () => { await book.dispose(); book = ManagedR
 
 #### book
 
-*Internal Helper* · [index.ts:9](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L9)
+*Internal Helper* · [index.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/test/drivers/index.ts#L9)
 
 Calls `ManagedRuntime.make(OrderBookMemory)`.
 
 #### refused
 
-*Effect Function* · [index.ts:10](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L10)
+*Effect Function* · [index.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/test/drivers/index.ts#L10)
 
 Returns `"refused"`.
 
@@ -38,7 +38,7 @@ Delegates to `Effect.succeed("refused" as const)`.
 
 #### receive
 
-*Internal Helper* · [index.ts:13–14](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L13-L14)
+*Internal Helper* · [index.ts:13–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/test/drivers/index.ts#L13-L14)
 
 What the book did with `input` from `by`, as the network would send it: any failure but a refusal stays a failure.
 

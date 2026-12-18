@@ -8,13 +8,13 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # skill-links.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/skill-links.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts","kind":"TypeScript","revision":"8e1e05c60c61","exportedCount":30,"internalCount":43,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["resolvePackageAssets"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["GENERATED_AGENT_DIRECTORIES","claudeMdImportsOldBlock","claudeMdReads","holdsMarkedBlock","toolGuardStatus"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["vibestackCommand"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["vibestackCommand"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["PackageAssets","SKILL_ROOT","TOOL_IGNORE_DIRS","linkAgentHooks","linkProjectAgents"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["REGISTRY"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["AGENT_HOSTS","AgentHost","IN_REPO_WORKTREES","REGISTRY","WORKTREE_DIR"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["linkAgentHooks","linkProjectAgents","toolGuardStatus","unlinkWorktreeHook"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/skill-links.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts","kind":"TypeScript","revision":"8e1e05c60c61","exportedCount":30,"internalCount":43,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["resolvePackageAssets"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["GENERATED_AGENT_DIRECTORIES","claudeMdImportsOldBlock","claudeMdReads","holdsMarkedBlock","toolGuardStatus"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["vibestackCommand"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["vibestackCommand"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["PackageAssets","SKILL_ROOT","TOOL_IGNORE_DIRS","linkAgentHooks","linkProjectAgents"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["REGISTRY"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["AGENT_HOSTS","AgentHost","IN_REPO_WORKTREES","REGISTRY","WORKTREE_DIR"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["linkAgentHooks","linkProjectAgents","toolGuardStatus","unlinkWorktreeHook"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### PackageAssets
 
-*Data Shape* · [skill-links.ts:30–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L30-L40)
+*Data Shape* · [skill-links.ts:30–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L30-L40)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -31,13 +31,13 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`AgentHost`** | type | `keyof typeof AGENT_HOOKS` | [skill-links.ts:319](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L319) |
+| **`AgentHost`** | type | `keyof typeof AGENT_HOOKS` | [skill-links.ts:319](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L319) |
 
 ## Public API
 
 ### shellQuote
 
-*Exported Function* · [skill-links.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L10)
+*Exported Function* · [skill-links.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L10)
 
 Single-quote a word for POSIX shells when it contains anything outside safe filename/flag characters.
 
@@ -47,7 +47,7 @@ Returns `/^[\w@%+=:,./-]+$/.test(word) ? word : `'$\{word.replaceAll("'", "'\\''
 
 ### SKILL_ROOT
 
-*Exported Function* · [skill-links.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L12)
+*Exported Function* · [skill-links.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L12)
 
 Returns `".agents/skills"`.
 
@@ -55,7 +55,7 @@ Sets the skill root (`SKILL_ROOT`) to ".agents/skills".
 
 ### vibestackCommand
 
-*Exported Function* · [skill-links.ts:15–17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L15-L17)
+*Exported Function* · [skill-links.ts:15–17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L15-L17)
 
 A Vibestack command as every hint names it: through pnpm, since a project's `vibestack` is a dependency's bin and not on PATH.
 
@@ -65,7 +65,7 @@ Returns ``pnpm exec vibestack ${args}``.
 
 ### WORKTREE_DIR
 
-*Exported Function* · [skill-links.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L20)
+*Exported Function* · [skill-links.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L20)
 
 Where `vibestack worktrees add` puts a worktree, under the main worktree's root.
 
@@ -75,7 +75,7 @@ Sets the worktree directory (`WORKTREE_DIR`) to ".worktrees".
 
 ### REGISTRY
 
-*Exported Function* · [skill-links.ts:22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L22)
+*Exported Function* · [skill-links.ts:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L22)
 
 The worktree registry, at the main worktree's root and ignored by git.
 
@@ -85,7 +85,7 @@ Sets the registry (`REGISTRY`) to ".worktrees.json".
 
 ### TOOL_IGNORE_DIRS
 
-*Exported Function* · [skill-links.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L23)
+*Exported Function* · [skill-links.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L23)
 
 Returns `["gen", ".spec-cache", ".studio", "dist", ".vibe", ".cache", ".turbo", ".alchemy", ".wrangler", ".worktrees"]`.
 
@@ -93,7 +93,7 @@ Sets the tool ignore dirs (`TOOL_IGNORE_DIRS`) to `["gen", ".spec-cache", ".stud
 
 ### GENERATED_AGENT_DIRECTORIES
 
-*Exported Function* · [skill-links.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L24)
+*Exported Function* · [skill-links.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L24)
 
 Returns list of text.
 
@@ -101,7 +101,7 @@ Sets the generated agent directories (`GENERATED_AGENT_DIRECTORIES`) to `[".clau
 
 ### IN_REPO_WORKTREES
 
-*Configuration Table* · [skill-links.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L26)
+*Configuration Table* · [skill-links.ts:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L26)
 
 Where agents keep worktrees inside the repository, under the main worktree's root.
 
@@ -112,7 +112,7 @@ Where agents keep worktrees inside the repository, under the main worktree's roo
 
 ### GENERATED_AGENT_IGNORES
 
-*Exported Function* · [skill-links.ts:28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L28)
+*Exported Function* · [skill-links.ts:28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L28)
 
 What git ignores of the agents' directories: the links [`link`](#link) makes, Claude Code's local settings, and the worktrees an agent keeps in the repository; never the project's own Claude Code settings, commands or instructions.
 
@@ -122,7 +122,7 @@ Sets the generated agent ignores (`GENERATED_AGENT_IGNORES`) to `["/.claude/skil
 
 ### resolvePackageAssets
 
-*Exported Function* · [skill-links.ts:43–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L43-L79)
+*Exported Function* · [skill-links.ts:43–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L43-L79)
 
 Locate bundled Vibestack assets, checking `assets/` in the package first and falling back to the monorepo root in dev.
 
@@ -186,7 +186,7 @@ flowchart TD
 
 ### pointsTo
 
-*Exported Function* · [skill-links.ts:88–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L88-L93)
+*Exported Function* · [skill-links.ts:88–93](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L88-L93)
 
 Takes `destination` (text) and `source` (text); returns yes/no flag.
 
@@ -203,7 +203,7 @@ Validates conditions across 4 steps.
 
 ### withoutMarkers
 
-*Exported Function* · [skill-links.ts:111](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L111)
+*Exported Function* · [skill-links.ts:111](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L111)
 
 A Markdown text without the lines that mark Vibestack's block, its line endings made one and its ends trimmed: a copy that only one of two files marked is the same text.
 
@@ -213,7 +213,7 @@ Trims whitespace from `text.replace(/\r\n/g, "\n").split("\n").filter((line) => 
 
 ### holdsMarkedBlock
 
-*Exported Function* · [skill-links.ts:117](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L117)
+*Exported Function* · [skill-links.ts:117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L117)
 
 Whether a CLAUDE.md holds Vibestack's marked block, as one that copied AGENTS.md before AGENTS.md changed does.
 
@@ -223,7 +223,7 @@ Returns whether the text is set and `MARKED_BLOCK.test(text)`.
 
 ### claudeMdReads
 
-*Exported Function* · [skill-links.ts:123–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L123-L136)
+*Exported Function* · [skill-links.ts:123–136](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L123-L136)
 
 How the project's CLAUDE.md brings Claude Code the AGENTS.md beside it: it is absent, it reads it (a link to it, the file AGENTS.md links to, a copy of it, or a file that imports it), it is the project's own and does not, or it links elsewhere.
 
@@ -276,7 +276,7 @@ flowchart TD
 
 ### claudeMdImportsOldBlock
 
-*Exported Function* · [skill-links.ts:142–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L142-L148)
+*Exported Function* · [skill-links.ts:142–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L142-L148)
 
 Whether the project's CLAUDE.md is a file of its own that imports AGENTS.md but still holds an older copy of Vibestack's marked block, as init wrote one that copied AGENTS.md, so Claude Code reads both; a copy of AGENTS.md is upgrade's.
 
@@ -293,7 +293,7 @@ Takes `project` (text); returns yes/no flag.
 
 ### agentsImportFor
 
-*Exported Function* · [skill-links.ts:151–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L151-L155)
+*Exported Function* · [skill-links.ts:151–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L151-L155)
 
 The import line that brings AGENTS.md into the file the project's CLAUDE.md links to, written from that file's directory.
 
@@ -309,7 +309,7 @@ Takes `project` (text); returns text.
 
 ### linkProjectAgents
 
-*Exported Function* · [skill-links.ts:173–243](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L173-L243)
+*Exported Function* · [skill-links.ts:173–243](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L173-L243)
 
 Fast, postinstall-safe symlink refresher (`vibestack link`). Creates/updates only gitignored local links for AI coding agents and CLAUDE.md. Never mutates package.json, .gitignore, or any tracked project file.
 
@@ -378,7 +378,7 @@ Takes `project` (text) and optional `warn` (function returning nothing); returns
 
 ### projectClaudeSettings
 
-*Exported Function* · [skill-links.ts:246–250](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L246-L250)
+*Exported Function* · [skill-links.ts:246–250](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L246-L250)
 
 The Claude Code settings a project gets: the bundled permissions, less the rules for Vibestack's own directories, and the worktree hook.
 
@@ -394,7 +394,7 @@ Takes `assets` ([`PackageAssets`](#packageassets)); returns text.
 
 ### AGENT_HOSTS
 
-*Exported Function* · [skill-links.ts:320](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L320)
+*Exported Function* · [skill-links.ts:320](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L320)
 
 Returns `("claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid")[]`.
 
@@ -402,7 +402,7 @@ Lists the keys of [`AGENT_HOOKS`](#agent_hooks).
 
 ### claudeSettingsGenerated
 
-*Exported Function* · [skill-links.ts:355–358](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L355-L358)
+*Exported Function* · [skill-links.ts:355–358](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L355-L358)
 
 Whether .claude/settings.json is what [`link`](#link) makes, or nothing yet: not a file of the project's own.
 
@@ -412,7 +412,7 @@ Builds a temporary path alongside the destination, then returns whether `!fs.lst
 
 ### agentDirectoryNotOwn
 
-*Exported Function* · [skill-links.ts:387–392](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L387-L392)
+*Exported Function* · [skill-links.ts:387–392](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L387-L392)
 
 The directory an agent's directory is a link to, or a file at its place: what [`link`](#link) leaves alone and writes nothing through, since other projects may share it.
 
@@ -428,7 +428,7 @@ Takes `project` (text) and `agent` (text); returns optional text.
 
 ### claudeNotDirectory
 
-*Exported Function* · [skill-links.ts:395](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L395)
+*Exported Function* · [skill-links.ts:395](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L395)
 
 The directory .claude is a link to, or a file at its place.
 
@@ -438,7 +438,7 @@ Delegates to `agentDirectoryNotOwn(project, ".claude")` (The directory an agent'
 
 ### linkAgentHooks
 
-*Exported Function* · [skill-links.ts:459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L459)
+*Exported Function* · [skill-links.ts:459](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L459)
 
 Give each agent that reads hooks from the project the SessionStart hook that records its session and asks for a worktree's purpose; nothing in a clone that opted out.
 
@@ -448,7 +448,7 @@ Returns `optedOut(project) ? [] : editAgentHooks(project, warn, false)`.
 
 ### noteCommand
 
-*Exported Function* · [skill-links.ts:471](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L471)
+*Exported Function* · [skill-links.ts:471](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L471)
 
 The command that records a worktree's purpose through the clone's launcher, from its git common directory: it runs with nothing installed in the worktree.
 
@@ -458,7 +458,7 @@ Returns ``${quote(path.join(common, LAUNCHER))} worktrees note ${quote(worktree)
 
 ### worktreeHookStatus
 
-*Exported Function* · [skill-links.ts:617–637](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L617-L637)
+*Exported Function* · [skill-links.ts:617–637](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L617-L637)
 
 Whether git runs the worktree hook in this clone, and if not, what installs it; nothing outside a git repository.
 
@@ -539,7 +539,7 @@ flowchart TD
 
 ### toolGuardStatus
 
-*Exported Function* · [skill-links.ts:649–661](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L649-L661)
+*Exported Function* · [skill-links.ts:649–661](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L649-L661)
 
 Whether Claude Code passes each tool call through the guard in this project, and if not, what puts it there; nothing outside a git repository, before init, or in a clone that opted out.
 
@@ -562,7 +562,7 @@ Takes `project` (text); returns optional `{ ok: boolean; detail: string; }`.
 
 ### unlinkWorktreeHook
 
-*Exported Function* · [skill-links.ts:664–683](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L664-L683)
+*Exported Function* · [skill-links.ts:664–683](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L664-L683)
 
 Remove the worktree hook from this clone and record that [`link`](#link) installs it no more, then take Vibestack's SessionStart entries out of the project's agent hook files.
 
@@ -619,7 +619,7 @@ Returns `[...removed, ...editAgentHooks(project, warn, true)]`.
 
 ### setupProjectAgents
 
-*Exported Function* · [skill-links.ts:685–785](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L685-L785)
+*Exported Function* · [skill-links.ts:685–785](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L685-L785)
 
 Takes `project` (text) and `warn` (function returning nothing); returns list of text.
 
@@ -726,7 +726,7 @@ Validates conditions across 18 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`HookPlace`** | type | `NonNullable<ReturnType<typeof hookPlace>>` | [skill-links.ts:468](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L468) |
+| **`HookPlace`** | type | `NonNullable<ReturnType<typeof hookPlace>>` | [skill-links.ts:468](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L468) |
 
 :::
 
@@ -734,7 +734,7 @@ Validates conditions across 18 steps.
 
 #### isRecord
 
-*Internal Helper* · [skill-links.ts:6–7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L6-L7)
+*Internal Helper* · [skill-links.ts:6–7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L6-L7)
 
 Takes `value`; returns yes/no flag.
 
@@ -742,7 +742,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### availableDirectory
 
-*Internal Helper* · [skill-links.ts:81–86](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L81-L86)
+*Internal Helper* · [skill-links.ts:81–86](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L81-L86)
 
 Takes `directory` (text) and `warn` (function returning nothing); returns yes/no flag.
 
@@ -750,7 +750,7 @@ Calls `fs.lstatSync(directory, { throwIfNoEntry: false })`, returns true if the 
 
 #### copied
 
-*Internal Helper* · [skill-links.ts:95–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L95-L96)
+*Internal Helper* · [skill-links.ts:95–96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L95-L96)
 
 Takes `destination` (text) and `source` (text).
 
@@ -758,7 +758,7 @@ Returns whether `fs.lstatSync(destination, { throwIfNoEntry: false })?.isFile()`
 
 #### link
 
-*Internal Helper* · [skill-links.ts:98–106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L98-L106)
+*Internal Helper* · [skill-links.ts:98–106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L98-L106)
 
 Takes `source` (text), `destination` (text), and `type` ("dir" or "file").
 
@@ -773,7 +773,7 @@ Takes `source` (text), `destination` (text), and `type` ("dir" or "file").
 
 #### realPath
 
-*Internal Helper* · [skill-links.ts:108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L108)
+*Internal Helper* · [skill-links.ts:108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L108)
 
 Takes `file` (text).
 
@@ -781,7 +781,7 @@ Takes `file` (text).
 
 #### importsAgentsMd
 
-*Internal Helper* · [skill-links.ts:161–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L161-L166)
+*Internal Helper* · [skill-links.ts:161–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L161-L166)
 
 Whether a CLAUDE.md imports AGENTS.md as Claude Code reads an import: `@` and a path naming an AGENTS.md that, from one of `bases`, is the project's, after a space or at a line's start, in a sentence or on its own line, outside code.
 
@@ -791,7 +791,7 @@ Calls `text.replace(/^ {0,3}(`\{3,\}|~\{3,\})[^\n]*\n[\s\S]*?(?:^ \{0,3\}\1[^\n]
 
 #### quote
 
-*Internal Helper* · [skill-links.ts:264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L264)
+*Internal Helper* · [skill-links.ts:264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L264)
 
 Takes `text` (text); returns text.
 
@@ -799,7 +799,7 @@ Returns ``'${text.replaceAll("'", "'\\''")}'``.
 
 #### throughLauncher
 
-*Internal Helper* · [skill-links.ts:267–268](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L267-L268)
+*Internal Helper* · [skill-links.ts:267–268](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L267-L268)
 
 A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.
 
@@ -809,7 +809,7 @@ Returns whether \`\`f="$(git rev-parse --path-format=absolute --git-common-dir 2
 
 #### POST_CHECKOUT_LINE
 
-*Internal Helper* · [skill-links.ts:271](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L271)
+*Internal Helper* · [skill-links.ts:271](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L271)
 
 What git runs after a checkout: the hook script's one line, the config hook's command, to which git appends `"$@"`, and the line for another tool's hook.
 
@@ -819,7 +819,7 @@ Calls `throughLauncher(`worktrees hook post-checkout "$@"`)` (A shell line that 
 
 #### sessionStartCommand
 
-*Internal Helper* · [skill-links.ts:276](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L276)
+*Internal Helper* · [skill-links.ts:276](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L276)
 
 Takes `host` (`AgentHost`); returns text.
 
@@ -827,7 +827,7 @@ Delegates to `throughLauncher(`worktrees hook session-start --host $\{host\}`)` 
 
 #### PRE_TOOL_COMMAND
 
-*Internal Helper* · [skill-links.ts:278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L278)
+*Internal Helper* · [skill-links.ts:278](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L278)
 
 The guard every tool call passes first (guard.ts): it refuses edits to what the tools own and new Markdown documents, and asks before `accept unproved`.
 
@@ -837,7 +837,7 @@ Calls `throughLauncher("worktrees hook pre-tool")` (A shell line that runs the c
 
 #### launcherText
 
-*Internal Helper* · [skill-links.ts:287–302](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L287-L302)
+*Internal Helper* · [skill-links.ts:287–302](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L287-L302)
 
 The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that Vibestack or any Node is gone. A `post-checkout` that made no worktree ends in the shell, and one that did runs silently and never fails git.
 
@@ -847,7 +847,7 @@ Returns whether \`\`#!/bin/sh node=$\{quote(process.execPath)\} [ -x "$node" ] |
 
 #### commandHook
 
-*Internal Helper* · [skill-links.ts:304](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L304)
+*Internal Helper* · [skill-links.ts:304](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L304)
 
 Takes `command` (text); returns `{ hooks: { type: string; command: string; timeout: number; }[]; }`.
 
@@ -855,7 +855,7 @@ Returns an object containing `hooks` and `command`.
 
 #### AGENT_HOOKS
 
-*Configuration Table* · [skill-links.ts:310–317](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L310-L317)
+*Configuration Table* · [skill-links.ts:310–317](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L310-L317)
 
 Each agent host that runs a SessionStart hook from the project: the file it reads, the object that holds the events (none for the file's top level), the event that holds the hook list, and one entry.
 
@@ -870,7 +870,7 @@ Each agent host that runs a SessionStart hook from the project: the file it read
 
 #### preToolHook
 
-*Internal Helper* · [skill-links.ts:318](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L318)
+*Internal Helper* · [skill-links.ts:318](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L318)
 
 Returns `{ matcher: string; hooks: { type: string; command: string; timeout: number; }[]; }`.
 
@@ -878,7 +878,7 @@ Returns an object containing `matcher`, `hooks`, `command`, and `timeout`.
 
 #### readText
 
-*Internal Helper* · [skill-links.ts:324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L324)
+*Internal Helper* · [skill-links.ts:324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L324)
 
 Takes `file` (text).
 
@@ -886,7 +886,7 @@ Takes `file` (text).
 
 #### git
 
-*Internal Helper* · [skill-links.ts:326–328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L326-L328)
+*Internal Helper* · [skill-links.ts:326–328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L326-L328)
 
 Takes `cwd` (text) and `args` (list of text); returns optional text.
 
@@ -894,7 +894,7 @@ Takes `cwd` (text) and `args` (list of text); returns optional text.
 
 #### optedOut
 
-*Internal Helper* · [skill-links.ts:330](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L330)
+*Internal Helper* · [skill-links.ts:330](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L330)
 
 Takes `project` (text); returns yes/no flag.
 
@@ -902,7 +902,7 @@ Returns git(project, ["config", "--local", "--type=bool", "--get", OPT_OUT]) ===
 
 #### isOurHook
 
-*Internal Helper* · [skill-links.ts:332](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L332)
+*Internal Helper* · [skill-links.ts:332](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L332)
 
 Takes `hook`; returns yes/no flag.
 
@@ -910,7 +910,7 @@ Returns whether the hook is an object and its command is a string and `hook.comm
 
 #### placeOurHook
 
-*Internal Helper* · [skill-links.ts:338–349](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L338-L349)
+*Internal Helper* · [skill-links.ts:338–349](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L338-L349)
 
 Vibestack's command in a host's hook list made current in place, or with `fresh` undefined taken out, touching no other command: a group that held only Vibestack's goes with it, and the command is appended when the list lacks it.
 
@@ -924,7 +924,7 @@ Takes `items` (list of any value) and `fresh` (optional map from text to any val
 
 #### ownClaudeSettingsHold
 
-*Internal Helper* · [skill-links.ts:364–373](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L364-L373)
+*Internal Helper* · [skill-links.ts:364–373](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L364-L373)
 
 What the project's own .claude/settings.json holds of what .agents/claude-settings.json gives Claude Code: Vibestack's SessionStart entry and the guard for every guarded tool, and every deny and ask rule.
 
@@ -941,7 +941,7 @@ Takes `project` (text); returns `{ hooks: boolean; permissions: boolean; }`.
 
 #### claudeHookFile
 
-*Internal Helper* · [skill-links.ts:379–384](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L379-L384)
+*Internal Helper* · [skill-links.ts:379–384](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L379-L384)
 
 The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link [`link`](#link) makes, or where the project's own .claude/settings.json already holds them, else the local settings beside it.
 
@@ -951,7 +951,7 @@ Builds a temporary path alongside the destination, sets the own to `fs.lstatSync
 
 #### hookFiles
 
-*Internal Helper* · [skill-links.ts:401–410](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L401-L410)
+*Internal Helper* · [skill-links.ts:401–410](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L401-L410)
 
 Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`; none in an agent's directory that is not the project's own.
 
@@ -961,7 +961,7 @@ Filters `hosts.flatMap((host): [AgentHost, string, boolean][] => { if (host !== 
 
 #### editAgentHooks
 
-*Internal Helper* · [skill-links.ts:416–453](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L416-L453)
+*Internal Helper* · [skill-links.ts:416–453](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L416-L453)
 
 Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out, in `only` that file when it is given; the files changed.
 
@@ -1017,7 +1017,7 @@ flowchart TD
 
 #### hookPlace
 
-*Internal Helper* · [skill-links.ts:462–467](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L462-L467)
+*Internal Helper* · [skill-links.ts:462–467](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L462-L467)
 
 Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.
 
@@ -1027,7 +1027,7 @@ Sets `[gitDir, common, hooks]` to `git(project, ["rev-parse", "--path-format=abs
 
 #### configHook
 
-*Internal Helper* · [skill-links.ts:473](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L473)
+*Internal Helper* · [skill-links.ts:473](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L473)
 
 Takes `project` (text); returns optional text.
 
@@ -1035,7 +1035,7 @@ Delegates to `git(project, ["config", "--local", "--get", `$\{CONFIG_HOOK\}.comm
 
 #### configHooks
 
-*Internal Helper* · [skill-links.ts:476–479](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L476-L479)
+*Internal Helper* · [skill-links.ts:476–479](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L476-L479)
 
 Whether this git runs hooks defined in config, which came in git 2.54.
 
@@ -1045,7 +1045,7 @@ Transforms each item of `(/(\d+)\.(\d+)/.exec(git(project, ["version"]) ?? "") ?
 
 #### writeExecutable
 
-*Internal Helper* · [skill-links.ts:481–497](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L481-L497)
+*Internal Helper* · [skill-links.ts:481–497](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L481-L497)
 
 Takes `file` (text) and `text` (text); returns yes/no flag.
 
@@ -1066,7 +1066,7 @@ Takes `file` (text) and `text` (text); returns yes/no flag.
 
 #### launcherEntry
 
-*Internal Helper* · [skill-links.ts:500–504](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L500-L504)
+*Internal Helper* · [skill-links.ts:500–504](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L500-L504)
 
 The Vibestack entry the clone's launcher runs, when that file is there.
 
@@ -1076,7 +1076,7 @@ Sets the quoted to `/^entry=('(?:[^']|'\\'')*')$/m.exec(readText(launcher) ?? ""
 
 #### ownEntry
 
-*Internal Helper* · [skill-links.ts:507–511](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L507-L511)
+*Internal Helper* · [skill-links.ts:507–511](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L507-L511)
 
 The command-line entry of the Vibestack package this module is part of, or nothing when another program bundled the module.
 
@@ -1086,7 +1086,7 @@ Builds a temporary path alongside the destination, calls `readText(path.join(imp
 
 #### runsHook
 
-*Internal Helper* · [skill-links.ts:520–528](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L520-L528)
+*Internal Helper* · [skill-links.ts:520–528](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L520-L528)
 
 Whether the Vibestack at `entry` has the worktree hook and the tool guard: a `post-checkout` told of no checkout and a `pre-tool` given no call do nothing there, and fail in a Vibestack from before them, or one built before them.
 
@@ -1101,7 +1101,7 @@ Takes `entry` (text); returns yes/no flag.
 
 #### wantedLauncher
 
-*Internal Helper* · [skill-links.ts:536–542](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L536-L542)
+*Internal Helper* · [skill-links.ts:536–542](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L536-L542)
 
 The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, also when the launcher names it already, as an older link wrote it.
 
@@ -1115,7 +1115,7 @@ Takes `place` ([`HookPlace`](#hookplace)); returns optional text.
 
 #### marked
 
-*Internal Helper* · [skill-links.ts:544](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L544)
+*Internal Helper* · [skill-links.ts:544](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L544)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -1123,7 +1123,7 @@ Returns whether `readText(file)?.includes(HOOK_MARKER)` is true.
 
 #### withOurLines
 
-*Internal Helper* · [skill-links.ts:550–553](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L550-L553)
+*Internal Helper* · [skill-links.ts:550–553](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L550-L553)
 
 A marked hook script with Vibestack's lines, the marker and each one that runs the launcher, replaced by `ours`. Every other line is the user's and stays; nothing when all that is left is a shebang.
 
@@ -1133,7 +1133,7 @@ Calls `text.split("\n").flatMap((line) => line.includes(LAUNCHER) ? [] : line.in
 
 #### scriptText
 
-*Internal Helper* · [skill-links.ts:556](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L556)
+*Internal Helper* · [skill-links.ts:556](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L556)
 
 What the hook script at `file` should hold: Vibestack's lines made current, beside any lines the user added.
 
@@ -1143,7 +1143,7 @@ Returns `withOurLines(readText(file) ?? POST_CHECKOUT, OUR_LINES)` (falling back
 
 #### scripts
 
-*Internal Helper* · [skill-links.ts:559](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L559)
+*Internal Helper* · [skill-links.ts:559](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L559)
 
 The `post-checkout` git runs from a hooks directory inside the git directory, then the copy of one that pre-commit's hook runs.
 
@@ -1153,7 +1153,7 @@ Returns `place.inside ? ["post-checkout", PRE_COMMIT_COPY].map((name) => path.jo
 
 #### ownScript
 
-*Internal Helper* · [skill-links.ts:566–571](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L566-L571)
+*Internal Helper* · [skill-links.ts:566–571](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L566-L571)
 
 The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is.
 
@@ -1163,7 +1163,7 @@ Calls `scripts(place)` (The `post-checkout` git runs from a hooks directory insi
 
 #### theirScript
 
-*Internal Helper* · [skill-links.ts:574](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L574)
+*Internal Helper* · [skill-links.ts:574](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L574)
 
 The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs.
 
@@ -1173,7 +1173,7 @@ Builds a temporary path alongside the destination.
 
 #### removeScripts
 
-*Internal Helper* · [skill-links.ts:577–585](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L577-L585)
+*Internal Helper* · [skill-links.ts:577–585](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L577-L585)
 
 Take Vibestack's lines out of each marked script, and the script away when they were all it held; the names changed.
 
@@ -1190,7 +1190,7 @@ Takes `place` ([`HookPlace`](#hookplace)); returns list of text.
 
 #### linkWorktreeHook
 
-*Internal Helper* · [skill-links.ts:594–614](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L594-L614)
+*Internal Helper* · [skill-links.ts:594–614](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L594-L614)
 
 Install the git `post-checkout` hook that records each `git worktree add` in the registry, whichever agent or person runs it: the launcher, then on git 2.54 or later a config hook, which runs beside any hook script, and on older git the hook script, only where none is or in place of the lines of an older copy of Vibestack's own. Another tool's hook is never moved or changed, nor a line the user added to Vibestack's. Idempotent; nothing outside a git repository or in a clone that opted out.
 
@@ -1246,7 +1246,7 @@ flowchart TD
 
 #### guards
 
-*Internal Helper* · [skill-links.ts:640–646](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L640-L646)
+*Internal Helper* · [skill-links.ts:640–646](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L640-L646)
 
 Whether Vibestack's PreToolUse entry for every guarded tool is in the Claude Code settings file `file`, read through any link.
 
@@ -1260,7 +1260,7 @@ Takes `project` (text) and `file` (text); returns "some" or "all".
 
 #### Module Initialization
 
-*Module Entrypoint* · [skill-links.ts:787–791](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L787-L791)
+*Module Entrypoint* · [skill-links.ts:787–791](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/skill-links.ts#L787-L791)
 
 - When `import.meta.main`:
   - Calls `process.cwd()`.

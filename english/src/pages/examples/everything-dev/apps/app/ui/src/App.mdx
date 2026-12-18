@@ -11,7 +11,7 @@ import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBann
 
 Renders the example's front-end counter interface, showing users how a VibeStack app UI talks to its API.
 
-<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/ui/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx","kind":"React UI","revision":"5fab43010a7b","exportedCount":1,"internalCount":10,"uiCount":1,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/ui/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx","kind":"React UI","revision":"5fab43010a7b","exportedCount":1,"internalCount":10,"uiCount":1,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -41,7 +41,7 @@ flowchart LR
 
 ### App
 
-*UI Component* · [App.tsx:98–199](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L98-L199)
+*UI Component* · [App.tsx:98–199](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L98-L199)
 
 <ComponentPreview spec={{"name":"App","props":[],"variants":[],"tree":{"role":"section","tag":"main","label":"Everything.dev Verified Counter","children":[{"role":"header","tag":"header","children":[{"role":"text","tag":"p","text":"everything.dev verified plugin"},{"role":"heading","tag":"h1","text":"Verified Counter"}]},{"role":"section","tag":"section","label":"Counter State","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Value"},{"role":"box","tag":"output","text":"{state.value}","label":"Counter Value"}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Total Updates"},{"role":"box","tag":"output","text":"{state.totalUpdates}","label":"Total Updates"}]}]},{"role":"section","tag":"section","label":"Session Role","children":[{"role":"heading","tag":"h2","text":"Active Role"},{"role":"box","tag":"div","label":"Role Switcher","children":[{"role":"repeat","collection":"ROLES","sample":{"role":"button","tag":"button","text":"{entry.label}","inputType":"button"}}]}]},{"role":"section","tag":"section","label":"Counter Actions","children":[{"role":"heading","tag":"h2","text":"Procedures"},{"role":"box","tag":"div","children":[{"role":"button","tag":"button","text":"+1","label":"Increment by 1","inputType":"button"},{"role":"button","tag":"button","text":"+2","label":"Increment by 2","inputType":"button"},{"role":"button","tag":"button","text":"-1","label":"Decrement by 1","inputType":"button"},{"role":"button","tag":"button","text":"Reset","label":"Reset Counter","inputType":"button"}]}]}]}}} />
 
@@ -51,7 +51,7 @@ Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders 
 
 #### StoreSnapshot
 
-*Data Shape* · [App.tsx:13–18](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L13-L18)
+*Data Shape* · [App.tsx:13–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L13-L18)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -64,7 +64,7 @@ Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders 
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DemoRole`** | type | `Lowercase<counter.Role>` | [App.tsx:5](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L5) |
+| **`DemoRole`** | type | `Lowercase<counter.Role>` | [App.tsx:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L5) |
 
 :::
 
@@ -72,7 +72,7 @@ Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders 
 
 #### endpoints
 
-*Configuration Table* · [App.tsx:7–11](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L7-L11)
+*Configuration Table* · [App.tsx:7–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L7-L11)
 
 | Key | Value |
 | :--- | :--- |
@@ -82,7 +82,7 @@ Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders 
 
 #### snapshot
 
-*Configuration Table* · [App.tsx:22–27](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L22-L27)
+*Configuration Table* · [App.tsx:22–27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L22-L27)
 
 | Key | Value |
 | :--- | :--- |
@@ -93,7 +93,7 @@ Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders 
 
 #### publish
 
-*Internal Helper* · [App.tsx:29–34](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L29-L34)
+*Internal Helper* · [App.tsx:29–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L29-L34)
 
 Takes `next` ([`StoreSnapshot`](#storesnapshot)).
 
@@ -103,7 +103,7 @@ Takes `next` ([`StoreSnapshot`](#storesnapshot)).
 
 #### callRpc
 
-*Internal Helper* · [App.tsx:36–70](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L36-L70)
+*Internal Helper* · [App.tsx:36–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L36-L70)
 
 Takes `role` (`DemoRole`) and optional `event` (`counter.Event`).
 
@@ -134,7 +134,7 @@ flowchart TD
 
 #### subscribe
 
-*Internal Helper* · [App.tsx:72–81](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L72-L81)
+*Internal Helper* · [App.tsx:72–81](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L72-L81)
 
 Takes `listener` (function returning nothing); returns function returning nothing.
 
@@ -146,7 +146,7 @@ Takes `listener` (function returning nothing); returns function returning nothin
 
 #### getSnapshot
 
-*Internal Helper* · [App.tsx:83–85](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L83-L85)
+*Internal Helper* · [App.tsx:83–85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L83-L85)
 
 Returns [`StoreSnapshot`](#storesnapshot).
 
@@ -154,7 +154,7 @@ Returns the snapshot.
 
 #### selectRole
 
-*Internal Helper* · [App.tsx:87–89](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L87-L89)
+*Internal Helper* · [App.tsx:87–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L87-L89)
 
 Takes `role` (`DemoRole`).
 
@@ -162,7 +162,7 @@ Calls `publish({ ...snapshot, role, error: null })`.
 
 #### ROLES
 
-*Configuration Table* · [App.tsx:91–95](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L91-L95)
+*Configuration Table* · [App.tsx:91–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/ui/src/App.tsx#L91-L95)
 
 | ID | label |
 | :--- | :--- |

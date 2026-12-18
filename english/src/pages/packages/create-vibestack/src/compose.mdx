@@ -11,11 +11,11 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Orchestrates project composition, combining skeletons, modules, and external kits into a finished VibeStack project directory.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/compose.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts","kind":"TypeScript","revision":"ca0c69f87b89","exportedCount":11,"internalCount":21,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["composeProject"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["parseJsonText"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/compose.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts","kind":"TypeScript","revision":"ca0c69f87b89","exportedCount":11,"internalCount":21,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["composeProject"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["parseJsonText"]}]}} />
 
 ### ComposeProjectOptions
 
-*Data Shape* · [compose.ts:605–609](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L605-L609)
+*Data Shape* · [compose.ts:605–609](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L605-L609)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -24,7 +24,7 @@ Orchestrates project composition, combining skeletons, modules, and external kit
 
 ### ComposeResult
 
-*Data Shape* · [compose.ts:611–614](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L611-L614)
+*Data Shape* · [compose.ts:611–614](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L611-L614)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -33,7 +33,7 @@ Orchestrates project composition, combining skeletons, modules, and external kit
 
 ### parseJsonText
 
-*Exported Function* · [compose.ts:45–52](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L45-L52)
+*Exported Function* · [compose.ts:45–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L45-L52)
 
 Takes `label` (text) and `text` (text).
 
@@ -45,7 +45,7 @@ Takes `label` (text) and `text` (text).
 
 ### parseJsonFile
 
-*Exported Function* · [compose.ts:54–56](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L54-L56)
+*Exported Function* · [compose.ts:54–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L54-L56)
 
 Takes `filePath` (text).
 
@@ -53,7 +53,7 @@ Delegates to `parseJsonText(filePath, fs.readFileSync(filePath, "utf8"))`.
 
 ### isAuthoringRepoPin
 
-*Exported Function* · [compose.ts:74–77](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L74-L77)
+*Exported Function* · [compose.ts:74–77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L74-L77)
 
 Takes `spec` (text); returns yes/no flag.
 
@@ -61,7 +61,7 @@ Trims whitespace from `spec`, then returns whether `/^(?:file|link|workspace):/i
 
 ### readCatalogVibestackVersion
 
-*Exported Function* · [compose.ts:108–126](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L108-L126)
+*Exported Function* · [compose.ts:108–126](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L108-L126)
 
 Takes `yamlText` (text); returns optional text.
 
@@ -108,7 +108,7 @@ Returns nothing (`undefined`).
 
 ### resolveTargetVibestackVersion
 
-*Exported Function* · [compose.ts:212–224](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L212-L224)
+*Exported Function* · [compose.ts:212–224](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L212-L224)
 
 Takes `targetLabel` (text), `explicitVibestackVersion` (optional text), `defaultVersion` (text), `pkgJson` (optional map from text to any value), and `workspaceYaml` (optional text); returns text.
 
@@ -124,7 +124,7 @@ Validates conditions across 3 steps.
 
 ### copyDirectory
 
-*Exported Function* · [compose.ts:226–272](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L226-L272)
+*Exported Function* · [compose.ts:226–272](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L226-L272)
 
 Takes [`srcDir`](/packages/vibestack/scripts/build#srcdir) (text), `destDir` (text), and `options` (`{ readonly skipLockfile: boolean }`).
 
@@ -192,7 +192,7 @@ Iterates over entries and runs work concurrently across 10 steps.
 
 ### discoverWorkspacePackageDirs
 
-*Exported Function* · [compose.ts:459–491](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L459-L491)
+*Exported Function* · [compose.ts:459–491](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L459-L491)
 
 Takes `targetDir` (text); returns list of text.
 
@@ -252,7 +252,7 @@ Validates conditions across 8 steps.
 
 ### applyProjectCustomizations
 
-*Exported Function* · [compose.ts:560–603](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L560-L603)
+*Exported Function* · [compose.ts:560–603](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L560-L603)
 
 Takes `targetDir` (text), [`projectName`](/packages/studio/src/project#projectname) (text), `vibestackVersion` (text), and `mode` (optional [`ProjectMode`](/packages/create-vibestack/src/plan)).
 
@@ -318,7 +318,7 @@ Validates conditions and iterates over entries across 9 steps.
 
 ### composeProject
 
-*Exported Function* · [compose.ts:631–753](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L631-L753)
+*Exported Function* · [compose.ts:631–753](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L631-L753)
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)), `packageRoot` (text), `pkgVersion` (text), and optional `options` ([`ComposeProjectOptions`](#composeprojectoptions)); asynchronously returns [`ComposeResult`](#composeresult).
 
@@ -375,13 +375,13 @@ Validates conditions across 14 steps.
 
 #### execFileAsync
 
-*Internal Helper* · [compose.ts:37](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L37)
+*Internal Helper* · [compose.ts:37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L37)
 
 Calls `promisify(execFile)`.
 
 #### isRecord
 
-*Internal Helper* · [compose.ts:41–43](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L41-L43)
+*Internal Helper* · [compose.ts:41–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L41-L43)
 
 Takes `value`; returns yes/no flag.
 
@@ -389,7 +389,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### parseJsonObjectFile
 
-*Internal Helper* · [compose.ts:58–64](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L58-L64)
+*Internal Helper* · [compose.ts:58–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L58-L64)
 
 Takes `filePath` (text); returns map from text to any value.
 
@@ -397,7 +397,7 @@ Calls `parseJsonFile(filePath)`, throws an error (`Invalid JSON in ${filePath}: 
 
 #### parseJsonObjectText
 
-*Internal Helper* · [compose.ts:66–72](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L66-L72)
+*Internal Helper* · [compose.ts:66–72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L66-L72)
 
 Takes `label` (text) and `text` (text); returns map from text to any value.
 
@@ -405,7 +405,7 @@ Calls `parseJsonText(label, text)`, throws an error (`Invalid JSON in ${label}: 
 
 #### formatYamlScalar
 
-*Internal Helper* · [compose.ts:79–84](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L79-L84)
+*Internal Helper* · [compose.ts:79–84](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L79-L84)
 
 Takes `value` (text); returns text.
 
@@ -413,7 +413,7 @@ If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, serializes `value\` to JSON, then re
 
 #### unquoteYamlScalar
 
-*Internal Helper* · [compose.ts:86–106](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L86-L106)
+*Internal Helper* · [compose.ts:86–106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L86-L106)
 
 Takes `raw` (text); returns optional text.
 
@@ -459,7 +459,7 @@ flowchart TD
 
 #### updateWorkspaceCatalogVibestack
 
-*Internal Helper* · [compose.ts:128–174](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L128-L174)
+*Internal Helper* · [compose.ts:128–174](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L128-L174)
 
 Takes `yamlText` (text), `vibestackVersion` (text), and `useCatalog` (yes/no flag); returns text.
 
@@ -518,7 +518,7 @@ flowchart TD
 
 #### extractTargetVibestackPin
 
-*Internal Helper* · [compose.ts:176–210](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L176-L210)
+*Internal Helper* · [compose.ts:176–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L176-L210)
 
 Takes `targetLabel` (text), `pkgJson` (optional map from text to any value), and `workspaceYaml` (optional text); returns optional text.
 
@@ -564,7 +564,7 @@ flowchart TD
 
 #### resolveTemplateDir
 
-*Internal Helper* · [compose.ts:274–285](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L274-L285)
+*Internal Helper* · [compose.ts:274–285](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L274-L285)
 
 Takes `packageRoot` (text); returns text.
 
@@ -575,7 +575,7 @@ Takes `packageRoot` (text); returns text.
 
 #### populateFromTemplateOrExample
 
-*Internal Helper* · [compose.ts:383–407](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L383-L407)
+*Internal Helper* · [compose.ts:383–407](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L383-L407)
 
 Takes `source` ([`ProjectSource`](/packages/create-vibestack/src/plan)), `packageRoot` (text), `pkgVersion` (text), and `targetDir` (text).
 
@@ -619,7 +619,7 @@ flowchart TD
 
 #### isCatalogAllowedVersion
 
-*Internal Helper* · [compose.ts:409–411](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L409-L411)
+*Internal Helper* · [compose.ts:409–411](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L409-L411)
 
 Takes `spec` (text); returns yes/no flag.
 
@@ -627,7 +627,7 @@ Returns `!/^(?:file:|link:|workspace:|https?:|git\+|git:|github:)/i.test(spec)`.
 
 #### requireProjectPackagePath
 
-*Internal Helper* · [compose.ts:413–419](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L413-L419)
+*Internal Helper* · [compose.ts:413–419](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L413-L419)
 
 Takes `relative` (text) and `field` (text); returns text.
 
@@ -635,7 +635,7 @@ Calls `relative.replaceAll("\\", "/")`, throws an error if `normalized.includes(
 
 #### configuredOwnerPackageDirs
 
-*Internal Helper* · [compose.ts:421–427](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L421-L427)
+*Internal Helper* · [compose.ts:421–427](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L421-L427)
 
 Takes `config` (map from text to any value); returns list of text.
 
@@ -643,7 +643,7 @@ Returns an empty list if its spec is not a record or its spec owners is not a re
 
 #### parseWorkspacePatterns
 
-*Internal Helper* · [compose.ts:429–457](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L429-L457)
+*Internal Helper* · [compose.ts:429–457](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L429-L457)
 
 Takes `yamlText` (text); returns list of text.
 
@@ -685,7 +685,7 @@ flowchart TD
 
 #### preflightDirectoryTarget
 
-*Internal Helper* · [compose.ts:493–510](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L493-L510)
+*Internal Helper* · [compose.ts:493–510](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L493-L510)
 
 Takes `sourceDir` (text), `targetName` (text), `explicitVibestackVersion` (optional text), and `pkgVersion` (text); returns text.
 
@@ -700,7 +700,7 @@ Takes `sourceDir` (text), `targetName` (text), `explicitVibestackVersion` (optio
 
 #### preflightExternalKit
 
-*Internal Helper* · [compose.ts:512–528](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L512-L528)
+*Internal Helper* · [compose.ts:512–528](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L512-L528)
 
 Takes `staged` (`ReadonlyMap<string, Buffer>`), `specifier` (text), `explicitVibestackVersion` (optional text), and `pkgVersion` (text); returns text.
 
@@ -715,7 +715,7 @@ Takes `staged` (`ReadonlyMap<string, Buffer>`), `specifier` (text), `explicitVib
 
 #### rewriteManifest
 
-*Internal Helper* · [compose.ts:530–558](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L530-L558)
+*Internal Helper* · [compose.ts:530–558](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L530-L558)
 
 Takes `pkgPath` (text), `vibestackVersion` (text), `replaceCatalog` (yes/no flag), and optional [`projectName`](/packages/studio/src/project#projectname) (text).
 
@@ -757,7 +757,7 @@ flowchart TD
 
 #### renderWorkspaceScope
 
-*Internal Helper* · [compose.ts:616–629](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L616-L629)
+*Internal Helper* · [compose.ts:616–629](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/compose.ts#L616-L629)
 
 Takes `dir` (text) and `packagePrefix` (text).
 

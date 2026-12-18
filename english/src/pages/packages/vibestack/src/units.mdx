@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # units.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/units.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts","kind":"TypeScript","revision":"eb7865b16b40","exportedCount":13,"internalCount":22,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["typecheckAll"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["emitTargetOwners","keepLast","mirrorGen","proofFiles","proofUnits"]},{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["mirrorGen"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["checkVerifiedSource","mirrorGen","typecheckAll"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/units.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts","kind":"TypeScript","revision":"eb7865b16b40","exportedCount":13,"internalCount":22,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["typecheckAll"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["emitTargetOwners","keepLast","mirrorGen","proofFiles","proofUnits"]},{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["mirrorGen"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["checkVerifiedSource","mirrorGen","typecheckAll"]}]}} />
 
 ## Architecture
 
@@ -70,7 +70,7 @@ flowchart LR
 
 ### publishGen
 
-*Exported Function* · [units.ts:127–177](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L127-L177)
+*Exported Function* · [units.ts:127–177](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L127-L177)
 
 Takes `root` (text), `staged` (`ReadonlyMap<string, string>`), optional `clearTraces` (yes/no flag), and optional `oracleRoot` (text); returns list of text.
 
@@ -128,7 +128,7 @@ Handles failures and validates conditions across 12 steps.
 
 ### generated
 
-*Exported Function* · [units.ts:191–225](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L191-L225)
+*Exported Function* · [units.ts:191–225](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L191-L225)
 
 The model of a spec, from Quint's typed IR: gen/&lt;name&gt;.ts and its simulation harness. `models` receives it.
 
@@ -224,7 +224,7 @@ flowchart TD
 
 ### instantiated
 
-*Exported Function* · [units.ts:231–257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L231-L257)
+*Exported Function* · [units.ts:231–257](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L231-L257)
 
 The module of a spec whose instances were checked (kinds.ts): gen/&lt;name&gt;.ts with each instance as a constant after the spec's own definitions, its faces, and gen/&lt;name&gt;.reflect.qnt, the Quint that was checked.
 
@@ -251,7 +251,7 @@ Takes `root` (text), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `mod
 
 ### unstaged
 
-*Exported Function* · [units.ts:260–263](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L260-L263)
+*Exported Function* · [units.ts:260–263](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L260-L263)
 
 Takes back what a generation staged for a spec that turned out not to be valid, so that its last modules stay.
 
@@ -261,7 +261,7 @@ Builds a temporary path alongside the destination, then evicts any entries from 
 
 ### mirrorGen
 
-*Exported Function* · [units.ts:383–463](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L383-L463)
+*Exported Function* · [units.ts:383–463](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L383-L463)
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), optional `scope` (`{ scratch: string; ownerDir: string }`), optional `inMemory` (`ReadonlyMap<string, string>`), and optional `_models` (`ReadonlyMap<string, Model>`); returns list of text.
 
@@ -344,7 +344,7 @@ Validates conditions and iterates over entries across 23 steps.
 
 ### targetModules
 
-*Exported Function* · [units.ts:465–482](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L465-L482)
+*Exported Function* · [units.ts:465–482](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L465-L482)
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `owners` (`ReadonlyMap<string, ResolvedOwnerConfig>`); returns map from text to set of text.
 
@@ -396,7 +396,7 @@ Iterates over entries and validates conditions across 8 steps.
 
 ### emitTargetOwners
 
-*Exported Function* · [units.ts:485–566](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L485-L566)
+*Exported Function* · [units.ts:485–566](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L485-L566)
 
 Emit any non-TS or multi-target owner (including root when `defaults.lang` is non-TS, or async TargetBackend.emitOwner implementations).
 
@@ -406,7 +406,7 @@ Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spe
 
 ### keepLast
 
-*Exported Function* · [units.ts:573–577](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L573-L577)
+*Exported Function* · [units.ts:573–577](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L573-L577)
 
 The modules a spec's last generation wrote to gen/, kept by the generation running now, which could not generate them again: the spec is not valid. An application running from gen/ keeps its last good module while the spec is edited, and no stage reads it, since a check stops at the model.
 
@@ -449,7 +449,7 @@ When the written exists and `fs.existsSync(dir)`:
 
 ### typecheckAll
 
-*Exported Function* · [units.ts:683–729](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L683-L729)
+*Exported Function* · [units.ts:683–729](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L683-L729)
 
 Quint's typed IR of every spec, typechecked without blocking, or remembered: it depends only on the Quint of the spec and on the signature of each module it imports ([`signatureOf`](#signatureof)), or that module's Quint when it has none (action.ts). A spec is typechecked once the modules it imports are, when `specs` has each after them as [`readSpecs`](/packages/vibestack/src/parse#readspecs) does, so an edit inside a body that leaves a module's signature alone typechecks that module only; what is simulated and proved is still keyed by the Quint itself ([`projectionOf`](#projectionof) keeps what is remembered to what that key decides). Each promise rejects with the errors of its spec. This begins a generation of gen/ ([`mirrorGen`](#mirrorgen) ends it); gen/&lt;name&gt;.qnt is written for every spec, since the simulation harness imports it.
 
@@ -519,7 +519,7 @@ Returns `new Map([...checked].map(([name, typed]) => { const ir = typed.then((t)
 
 ### proofUnits
 
-*Exported Function* · [units.ts:750–951](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L750-L951)
+*Exported Function* · [units.ts:750–951](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L750-L951)
 
 LemmaScript verifies one file at a time and does not carry definitions across imports, so every unit is proved as a bundle: what it imports, then itself. An imported module comes with its names prefixed by the module's name and without its own obligations, which are proved once, in its own unit; that keeps the cost of a proof proportional to the module, not to everything beneath it. What an imported module's own unit proved (each clause of its `_ensures` lemmas) is offered to the unit's proof file as a lemma; nothing else of it is. A unit may have a proof file: spec/&lt;name&gt;.proof.dfy for a spec, src/&lt;path&gt;.proof.dfy for src/&lt;path&gt;.ts. A spec that defines no type or value of its own, prose only or imports only, has no unit: it gives LemmaScript and Dafny nothing to check.
 
@@ -527,7 +527,7 @@ Takes `root` (text), `models` (list of [`Model`](/packages/vibestack/src/gen#mod
 
 ### checkVerifiedSource
 
-*Exported Function* · [units.ts:960–1028](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L960-L1028)
+*Exported Function* · [units.ts:960–1028](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L960-L1028)
 
 Refuse in hand-written verified code what the proof would read one way and Node another: a renamed, default or namespace import, an export other than of a function, constant, type or interface declared in the file, any other top-level statement (LemmaScript does not model one, though Node runs it), and a `//@` that is not in a `//` comment (one in a block comment or a string is not an annotation, though it looks like one), and the names `Std` and `ProofLib`, which the proof gives to Dafny's libraries. And NUL, which no source needs.
 
@@ -595,7 +595,7 @@ Takes `file` (text) and `code` (text); returns `TS.SourceFile`.
 
 ### proofFiles
 
-*Exported Function* · [units.ts:1031–1036](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L1031-L1036)
+*Exported Function* · [units.ts:1031–1036](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L1031-L1036)
 
 Every proof file of the project.
 
@@ -605,7 +605,7 @@ Calls `loadConfig(root)`, then filters `[specConfig.dir, ...codeDirs(root).map((
 
 ### strayProofFiles
 
-*Exported Function* · [units.ts:1042–1052](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L1042-L1052)
+*Exported Function* · [units.ts:1042–1052](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L1042-L1052)
 
 Proof files that belong to no unit: a typo, a source file that is no longer proved, or the proof file of a spec that defines nothing, which is `emptySpec`.
 
@@ -645,7 +645,7 @@ Transforms each item of `proofFiles(root) .filter((f) => !unitProofFiles.has(f) 
 
 #### PackageFaceInfo
 
-*Data Shape* · [units.ts:265](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L265)
+*Data Shape* · [units.ts:265](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L265)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -655,7 +655,7 @@ Transforms each item of `proofFiles(root) .filter((f) => !unitProofFiles.has(f) 
 
 #### Typed
 
-*Data Shape* · [units.ts:614](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L614)
+*Data Shape* · [units.ts:614](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L614)
 
 A spec as Quint typechecked it: its own module and the types of its expressions, and its [`signatureOf`](#signatureof) when known.
 
@@ -670,7 +670,7 @@ A spec as Quint typechecked it: its own module and the types of its expressions,
 
 #### put
 
-*Internal Helper* · [units.ts:36–47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L36-L47)
+*Internal Helper* · [units.ts:36–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L36-L47)
 
 Takes `root` (text), `file` (text), `text` (text), and optional `staged` (map from text to text); returns yes/no flag.
 
@@ -709,13 +709,13 @@ flowchart TD
 
 #### machineText
 
-*Internal Helper* · [units.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L51)
+*Internal Helper* · [units.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L51)
 
 Reads file `path.join(import.meta.dirname, "machine.ts")`.
 
 #### genDir
 
-*Internal Helper* · [units.ts:59–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L59-L65)
+*Internal Helper* · [units.ts:59–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L59-L65)
 
 gen/ holds TypeScript that Node loads as ES modules, whatever the project's package.json says: a project whose package.json says `"type": "commonjs"` would otherwise fail to load every generated module. Beside its modules is its own copy of machine.ts (`MACHINE`), which its adapters import, and its code too, from its own gen/ alone: what a package publishes then carries the runtime its proofs and senders belong to, and imports no package for it.
 
@@ -729,7 +729,7 @@ Takes `root` (text) and optional `staged` (map from text to text); returns text.
 
 #### isTsFamilyOwner
 
-*Internal Helper* · [units.ts:67–69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L67-L69)
+*Internal Helper* · [units.ts:67–69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L67-L69)
 
 Takes `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns yes/no flag.
 
@@ -737,7 +737,7 @@ Checks whether any item in its targets satisfies the language is "vibelang" or t
 
 #### isPureTsFamilyOwner
 
-*Internal Helper* · [units.ts:71–73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L71-L73)
+*Internal Helper* · [units.ts:71–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L71-L73)
 
 Takes `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns yes/no flag.
 
@@ -745,7 +745,7 @@ Checks whether every item in its targets satisfies the language is "vibelang" or
 
 #### isRootTsArtifact
 
-*Internal Helper* · [units.ts:75–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L75-L79)
+*Internal Helper* · [units.ts:75–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L75-L79)
 
 Takes `genRoot` (text) and `file` (text); returns yes/no flag.
 
@@ -753,7 +753,7 @@ Returns false if `path.dirname(file)` is not the gen root, gets the file name of
 
 #### writeOracleBundle
 
-*Internal Helper* · [units.ts:81–115](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L81-L115)
+*Internal Helper* · [units.ts:81–115](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L81-L115)
 
 Takes `root` (text), `staged` (`ReadonlyMap<string, string>`), and optional `oracleRoot` (text); returns yes/no flag.
 
@@ -812,7 +812,7 @@ flowchart TD
 
 #### projectNeedsOracle
 
-*Internal Helper* · [units.ts:121–125](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L121-L125)
+*Internal Helper* · [units.ts:121–125](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L121-L125)
 
 Write what a generation staged, only the files whose text changed, and return them. gen/traces, the simulations' scratch (simulate.ts), is cleared only when a file changed: then a model may have, and what was simulated of it is stale.
 
@@ -822,7 +822,7 @@ Calls `loadConfig(oracleRoot)`, returns true if the config's root owner is not a
 
 #### typeErrors
 
-*Internal Helper* · [units.ts:180–188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L180-L188)
+*Internal Helper* · [units.ts:180–188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L180-L188)
 
 Quint's errors, at their places in the Markdown: tangling keeps line numbers.
 
@@ -832,7 +832,7 @@ Transforms each item of `(ir?.errors ?? [])`, then returns whether `new Error(er
 
 #### packageFaceInfo
 
-*Internal Helper* · [units.ts:267–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L267-L279)
+*Internal Helper* · [units.ts:267–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L267-L279)
 
 Takes `dir` (text); returns [`PackageFaceInfo`](#packagefaceinfo).
 
@@ -850,7 +850,7 @@ Takes `dir` (text); returns [`PackageFaceInfo`](#packagefaceinfo).
 
 #### writeFaces
 
-*Internal Helper* · [units.ts:286–316](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L286-L316)
+*Internal Helper* · [units.ts:286–316](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L286-L316)
 
 Into `to`, the gen/ of the package in `dir`, what gen/&lt;name&gt;.ts (`text`) is for its shell: honors `ownerCfg` (Option B: `specs-only` -&gt; no faces; `vibelang` -&gt; `.effect.vibe` + optional `.react.ts`; `ts`+`effect` -&gt; `.effect.ts` + optional `.react.ts`; `ts`+`plain` -&gt; `.store.ts` + optional `.react.ts`).
 
@@ -894,7 +894,7 @@ flowchart TD
 
 #### namespace
 
-*Internal Helper* · [units.ts:323–330](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L323-L330)
+*Internal Helper* · [units.ts:323–330](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L323-L330)
 
 What tells the [`Machine`](/packages/vibestack/src/conform#machine) services of one package from another's (gen/vibe.ts): the package's name, or else its path from the workspace or repository root, "." for that root, or its directory's name where there is neither. Never where a checkout happens to be, which would differ from one machine to the next in generated and built code.
 
@@ -921,7 +921,7 @@ flowchart TD
 
 #### safeEmittedPath
 
-*Internal Helper* · [units.ts:342–354](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L342-L354)
+*Internal Helper* · [units.ts:342–354](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L342-L354)
 
 Each owner's gen/, from the root's: the modules of its specs and of every spec they import, under the root's module names, with the types their drivers are written to, so that a package imports only from its own gen/. The Effect adapter and the React hook are written for the owner ([`writeFaces`](#writefaces)): that is the package the service runs in. A spec that is not valid keeps the modules its last generation wrote ([`keepLast`](#keeplast)). This ends a generation and returns the files it changed: what it did not write or keep, in the root's gen/ or an owner's, is removed, so that nothing stale survives a rename; but for gen/traces, where this check's simulations write what they run (simulate.ts), still running as this does, and which the next check begins by removing, and for gen/proof, which the proof stage keeps to the units it proves (pipeline.ts, [`proofStage`](/packages/vibestack/src/pipeline#proofstage)), so that a check that proves nothing again writes nothing there.
 
@@ -937,7 +937,7 @@ Takes `baseDir` (text), `relPosix` (text), and optional `label` (text); returns 
 
 #### sweepTree
 
-*Internal Helper* · [units.ts:356–381](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L356-L381)
+*Internal Helper* · [units.ts:356–381](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L356-L381)
 
 Takes `dir` (text), `written` (set of text), `wrote` (list of text), and optional `preserveDirs` (yes/no flag).
 
@@ -984,7 +984,7 @@ flowchart TD
 
 #### signatureOf
 
-*Internal Helper* · [units.ts:585–611](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L585-L611)
+*Internal Helper* · [units.ts:585–611](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L585-L611)
 
 What a module that imports this one reads of it when Quint typechecks the two: each top-level declaration without the body of a definition or an assumption, with the type and the effect Quint inferred for it, the variables each scheme quantifies renamed in the order they appear, and no ids, which shift with any edit above them. Undefined when Quint's output lacks the effects, or when the module declares a `const`, which an instance overrides with its own value.
 
@@ -1022,7 +1022,7 @@ flowchart TD
 
 #### projectionOf
 
-*Internal Helper* · [units.ts:623–647](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L623-L647)
+*Internal Helper* · [units.ts:623–647](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L623-L647)
 
 What is remembered of Quint's typecheck of the module `name` ([`typecheckAll`](#typecheckall)): the module, the type of each of its nodes, and its [`signatureOf`](#signatureof). A type keeps no ids, and Quint's fresh type variables (`_t<n>`) are numbered again in the order they appear: both count what Quint read before, the bodies of the modules imported too, while a typecheck is remembered under only their signatures, so it must be what any typecheck under them gives. Undefined when the output has errors or no such module.
 
@@ -1082,7 +1082,7 @@ flowchart TD
 
 #### encodeIrBigInts
 
-*Internal Helper* · [units.ts:649–656](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L649-L656)
+*Internal Helper* · [units.ts:649–656](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L649-L656)
 
 Takes `value`.
 
@@ -1119,7 +1119,7 @@ flowchart TD
 
 #### decodeIrBigInts
 
-*Internal Helper* · [units.ts:658–669](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L658-L669)
+*Internal Helper* · [units.ts:658–669](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L658-L669)
 
 Takes `value`.
 
@@ -1162,7 +1162,7 @@ flowchart TD
 
 #### proofFileOf
 
-*Internal Helper* · [units.ts:731](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L731)
+*Internal Helper* · [units.ts:731](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L731)
 
 Takes `m` ([`Model`](/packages/vibestack/src/gen#model)); returns text.
 
@@ -1170,7 +1170,7 @@ Delegates to `m.source.replace(/\.md$/, ".proof.dfy")`.
 
 #### definesAnything
 
-*Internal Helper* · [units.ts:732](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L732)
+*Internal Helper* · [units.ts:732](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/units.ts#L732)
 
 Takes `m` ([`Model`](/packages/vibestack/src/gen#model)); returns yes/no flag.
 

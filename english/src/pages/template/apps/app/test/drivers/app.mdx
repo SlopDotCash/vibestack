@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
 
 # app.ts
 
-<ModuleBanner {...{"sourcePath":"template/apps/app/test/drivers/app.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts","kind":"TypeScript","revision":"6dfe8a210b31","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":1,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"template/apps/app/test/drivers/app.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts","kind":"TypeScript","revision":"6dfe8a210b31","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":1,"usedBy":[]}} />
 
 ## Architecture
 
@@ -31,13 +31,13 @@ flowchart LR
 
 ### driver
 
-*Exported Function* · [app.ts:25–28](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L25-L28)
+*Exported Function* · [app.ts:25–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L25-L28)
 
 Calls `effectDriver<Event, Greeter | null, Machine | KeyValueStore.KeyValueStore | Said, unkno…`.
 
 ### options
 
-*Configuration Table* · [app.ts:31](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L31)
+*Configuration Table* · [app.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L31)
 
 One greeter, so one key; the initial greeter is the empty store.
 
@@ -56,7 +56,7 @@ One greeter, so one key; the initial greeter is the empty store.
 
 | Service | Purpose / Operations | Source |
 | :--- | :--- | :--- |
-| **`Said`** | extends Context.Service&lt;Said, Ref.Ref&lt;Greeted["out"]&gt;&gt;()("Said") | [app.ts:11](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L11) |
+| **`Said`** | extends Context.Service&lt;Said, Ref.Ref&lt;Greeted["out"]&gt;&gt;()("Said") | [app.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L11) |
 
 :::
 
@@ -64,7 +64,7 @@ One greeter, so one key; the initial greeter is the empty store.
 
 #### saidLayer
 
-*Effect Layer* · [app.ts:12](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L12)
+*Effect Layer* · [app.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L12)
 
 Provides `Said`.
 
@@ -72,7 +72,7 @@ Calls `Layer.effect(Said, Ref.make<Greeted["out"]>([]))`.
 
 #### refused
 
-*Effect Function* · [app.ts:14](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L14)
+*Effect Function* · [app.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L14)
 
 Returns `"refused"`; requires `Said`.
 
@@ -80,7 +80,7 @@ Runs `Said.use((said) => Ref.set(said, []))` through `Effect.as("refused" as con
 
 #### receive
 
-*Internal Helper* · [app.ts:16–20](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L16-L20)
+*Internal Helper* · [app.ts:16–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L16-L20)
 
 What the shell did with `input` from `by`: a refusal by the rules or the decoder is "refused", any other failure stays one.
 
@@ -90,7 +90,7 @@ Runs `(by === "Linked" ? linked : typed)(input)` through `Effect.flatMap(({ out 
 
 #### observe
 
-*Effect Function* · [app.ts:23](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L23)
+*Effect Function* · [app.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/drivers/app.ts#L23)
 
 The greeter as stored; nothing is stored until someone is greeted.
 

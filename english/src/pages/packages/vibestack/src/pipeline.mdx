@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # pipeline.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/pipeline.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts","kind":"TypeScript","revision":"40f77c355a70","exportedCount":20,"internalCount":69,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["prepareProofReceipts","prepareSimulationReceipts"]},{"relFile":"packages/vibestack/src/testing/properties.ts","route":"/packages/vibestack/src/testing/properties","symbols":["CheckOptions"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["precomputeSimulations","prepareProofReceipts","prepareSimulationReceipts"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/pipeline.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts","kind":"TypeScript","revision":"40f77c355a70","exportedCount":20,"internalCount":69,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["prepareProofReceipts","prepareSimulationReceipts"]},{"relFile":"packages/vibestack/src/testing/properties.ts","route":"/packages/vibestack/src/testing/properties","symbols":["CheckOptions"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["precomputeSimulations","prepareProofReceipts","prepareSimulationReceipts"]}]}} />
 
 ### Data Shape Relationships
 
@@ -75,7 +75,7 @@ classDiagram
 
 ### CheckOptions
 
-*Data Shape* · [pipeline.ts:54–57](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L54-L57)
+*Data Shape* · [pipeline.ts:54–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L54-L57)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -84,7 +84,7 @@ classDiagram
 
 ### ParsedCheckArgs
 
-*Data Shape* · [pipeline.ts:2554–2562](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2554-L2562)
+*Data Shape* · [pipeline.ts:2554–2562](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2554-L2562)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -100,11 +100,11 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CheckStage`** | type | `(typeof CHECK_STAGES)[number]` | [pipeline.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L51) |
+| **`CheckStage`** | type | `(typeof CHECK_STAGES)[number]` | [pipeline.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L51) |
 
 ### CHECK_STAGES
 
-*Exported Function* · [pipeline.ts:47–50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L47-L50)
+*Exported Function* · [pipeline.ts:47–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L47-L50)
 
 Returns `["model", "always", "sometimes", "replay", "types", "proof", "tests", "traces", "verify", "explore", "prototype", "review"]`.
 
@@ -112,7 +112,7 @@ Sets the check stages (`CHECK_STAGES`) to `[ "model", "always", "sometimes", "re
 
 ### NODE
 
-*Exported Function* · [pipeline.ts:64](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L64)
+*Exported Function* · [pipeline.ts:64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L64)
 
 The Node these tools run on: the major release .nvmrc pins, and the root's `engines` floor.
 
@@ -124,7 +124,7 @@ Sets the node (`NODE`) to 26.
 
 ### show
 
-*Exported Function* · [pipeline.ts:75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L75)
+*Exported Function* · [pipeline.ts:75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L75)
 
 Returns function returning text.
 
@@ -132,7 +132,7 @@ Sets the show to the show fast.
 
 ### acceptable
 
-*Exported Function* · [pipeline.ts:89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L89)
+*Exported Function* · [pipeline.ts:89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L89)
 
 Whether a check's review can be recorded: every stage but review passed, every story has rules and every rule has Quint.
 
@@ -142,7 +142,7 @@ Returns `results.every((r) => r.ok || r.stage === "review") && !results.some((r)
 
 ### nextStep
 
-*Exported Function* · [pipeline.ts:92–159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L92-L159)
+*Exported Function* · [pipeline.ts:92–159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L92-L159)
 
 The one most useful thing to do after a check, given what it found, whether the project signs off with `accept`, and whether the check was `--frozen`.
 
@@ -152,7 +152,7 @@ Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)), `
 
 ### precomputeSimulations
 
-*Exported Function* · [pipeline.ts:256–258](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L256-L258)
+*Exported Function* · [pipeline.ts:256–258](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L256-L258)
 
 Warm the normal simulation actions for these module names in a disposable project, using a snapshot from readSpecs.
 
@@ -164,7 +164,7 @@ Returns `(await precomputedSimulations(root, specs, targets)).results`.
 
 ### prepareSimulationReceipts
 
-*Exported Function* · [pipeline.ts:264–269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L264-L269)
+*Exported Function* · [pipeline.ts:264–269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L264-L269)
 
 Prepare the selected simulations and capture certified receipts for a trusted runner.
 
@@ -183,7 +183,7 @@ Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spe
 
 ### prepareProofReceipts
 
-*Exported Function* · [pipeline.ts:389–414](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L389-L414)
+*Exported Function* · [pipeline.ts:389–414](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L389-L414)
 
 Prepare the selected proofs and capture certified receipts for a trusted runner.
 
@@ -195,7 +195,7 @@ Delegates to `withSelectedSpecs(root, specs, targets, { results: [] }, async (_r
 
 ### check
 
-*Exported Function* · [pipeline.ts:416–504](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L416-L504)
+*Exported Function* · [pipeline.ts:416–504](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L416-L504)
 
 Takes `root` (text), optional `accept` (`false | "frozen" | "reviews" | "unproved"`), optional `log` (function returning nothing), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional `options` ([`CheckOptions`](#checkoptions)); asynchronously returns `{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string>; }`.
 
@@ -321,7 +321,7 @@ Validates conditions and handles failures across 18 steps.
 
 ### buildReplaySteps
 
-*Exported Function* · [pipeline.ts:1053–1077](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1053-L1077)
+*Exported Function* · [pipeline.ts:1053–1077](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1053-L1077)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `tested` (`NonNullable<Simulation["tested"]>`), `loadDomain` (function returning async any value), and optional `opaqueTraces` (`Simulation["opaqueTraces"]`); asynchronously returns list of list of [`Step`](/apps/site/src/docs/Steps#step).
 
@@ -378,7 +378,7 @@ Transforms each item of the tested's traces.
 
 ### runOwnerVerifyStages
 
-*Exported Function* · [pipeline.ts:1202–1313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1202-L1313)
+*Exported Function* · [pipeline.ts:1202–1313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1202-L1313)
 
 Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `modelsMap` (`ReadonlyMap<string, Model>`), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), `manifestExtraFiles` (set of text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), optional `frozen` (yes/no flag), and optional `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); asynchronously returns yes/no flag.
 
@@ -430,7 +430,7 @@ Returns the cache safe.
 
 ### runOwnerTestsStages
 
-*Exported Function* · [pipeline.ts:1315–1419](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1315-L1419)
+*Exported Function* · [pipeline.ts:1315–1419](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1315-L1419)
 
 Takes `ctx` (`{ root: string; config: ResolvedVibestackConfig; dirs: read…`); asynchronously returns yes/no flag.
 
@@ -485,7 +485,7 @@ Validates conditions across 9 steps.
 
 ### init
 
-*Exported Function* · [pipeline.ts:2207–2210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2207-L2210)
+*Exported Function* · [pipeline.ts:2207–2210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2207-L2210)
 
 Set up a project, preserving its content outside the marked Vibestack instructions.
 
@@ -495,7 +495,7 @@ Sets the options to `{ warn: optionsOrWarn }` when the options or warn is a func
 
 ### newSpec
 
-*Exported Function* · [pipeline.ts:2216–2218](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2216-L2218)
+*Exported Function* · [pipeline.ts:2216–2218](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2216-L2218)
 
 Write a directory's index without replacing an existing specification.
 
@@ -505,7 +505,7 @@ Delegates to `createNewSpec(root, name, { badSpecName, specFiles, specName })`.
 
 ### regenerate
 
-*Exported Function* · [pipeline.ts:2507–2533](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2507-L2533)
+*Exported Function* · [pipeline.ts:2507–2533](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2507-L2533)
 
 gen/ written from the spec under the project's lock, the root's and each owner's: the files it changed or removed.
 
@@ -535,7 +535,7 @@ Takes `root` (text); asynchronously returns list of text.
 
 ### parseCheckArgs
 
-*Exported Function* · [pipeline.ts:2564–2596](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2564-L2596)
+*Exported Function* · [pipeline.ts:2564–2596](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2564-L2596)
 
 Takes `args` (list of text); returns [`ParsedCheckArgs`](#parsedcheckargs).
 
@@ -607,7 +607,7 @@ Iterates over entries across 9 steps.
 
 ### main
 
-*Exported Function* · [pipeline.ts:2599–2789](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2599-L2789)
+*Exported Function* · [pipeline.ts:2599–2789](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2599-L2789)
 
 The `spec` command, on `process.argv`.
 
@@ -802,7 +802,7 @@ Takes optional `argv`.
 
 #### SimulationPreparation
 
-*Data Shape* · [pipeline.ts:260](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L260)
+*Data Shape* · [pipeline.ts:260](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L260)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -812,7 +812,7 @@ Takes optional `argv`.
 
 #### CapturedSimulation
 
-*Data Shape* · [pipeline.ts:261](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L261)
+*Data Shape* · [pipeline.ts:261](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L261)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -821,7 +821,7 @@ Takes optional `argv`.
 
 #### GuardSnapshot
 
-*Data Shape* · [pipeline.ts:828–833](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L828-L833)
+*Data Shape* · [pipeline.ts:828–833](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L828-L833)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -832,7 +832,7 @@ Takes optional `argv`.
 
 #### CheckManifestMeta
 
-*Data Shape* · [pipeline.ts:867–873](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L867-L873)
+*Data Shape* · [pipeline.ts:867–873](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L867-L873)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -844,7 +844,7 @@ Takes optional `argv`.
 
 #### TargetTypecheckEntry
 
-*Data Shape* · [pipeline.ts:928–933](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L928-L933)
+*Data Shape* · [pipeline.ts:928–933](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L928-L933)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -855,7 +855,7 @@ Takes optional `argv`.
 
 #### OwnerTypecheckResult
 
-*Data Shape* · [pipeline.ts:935–938](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L935-L938)
+*Data Shape* · [pipeline.ts:935–938](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L935-L938)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -864,7 +864,7 @@ Takes optional `argv`.
 
 #### TargetReplay
 
-*Data Shape* · [pipeline.ts:1101–1107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1101-L1107)
+*Data Shape* · [pipeline.ts:1101–1107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1101-L1107)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -876,7 +876,7 @@ Takes optional `argv`.
 
 #### ResolvedCheckFilter
 
-*Data Shape* · [pipeline.ts:1501–1504](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1501-L1504)
+*Data Shape* · [pipeline.ts:1501–1504](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1501-L1504)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -887,11 +887,11 @@ Takes optional `argv`.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CliUsageError`** | class | `extends Error` | [pipeline.ts:61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L61) |
-| **`CheckPhase`** | type | `"generation" \| "simulation" \| "types" \| "proof" \| "tests" \| "traces" \| "explore" \| "review"` | [pipeline.ts:748](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L748) |
-| **`EndPhase`** | type | function returning nothing | [pipeline.ts:749](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L749) |
-| **`StartPhase`** | type | function returning `EndPhase` | [pipeline.ts:750](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L750) |
-| **`CheckRound`** | type | How a check in a process of its own ended: stopped by a newer change, with its answer, or without one, as its errors say. (`{ kind: "stopped" } \| { kind: "answered"; next: string; wrote: Map<string, string> } \| { kind: "unanswered" }`) | [pipeline.ts:2223](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2223) |
+| **`CliUsageError`** | class | `extends Error` | [pipeline.ts:61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L61) |
+| **`CheckPhase`** | type | `"generation" \| "simulation" \| "types" \| "proof" \| "tests" \| "traces" \| "explore" \| "review"` | [pipeline.ts:748](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L748) |
+| **`EndPhase`** | type | function returning nothing | [pipeline.ts:749](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L749) |
+| **`StartPhase`** | type | function returning `EndPhase` | [pipeline.ts:750](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L750) |
+| **`CheckRound`** | type | How a check in a process of its own ended: stopped by a newer change, with its answer, or without one, as its errors say. (`{ kind: "stopped" } \| { kind: "answered"; next: string; wrote: Map<string, string> } \| { kind: "unanswered" }`) | [pipeline.ts:2223](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2223) |
 
 :::
 
@@ -899,7 +899,7 @@ Takes optional `argv`.
 
 #### heldExploration
 
-*Internal Helper* · [pipeline.ts:66–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L66-L67)
+*Internal Helper* · [pipeline.ts:66–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L66-L67)
 
 A held exploration's summary with its count of actions, which a time-bounded run does not repeat, left out.
 
@@ -909,7 +909,7 @@ Returns whether its stage is "explore" and `row.ok` and `/^.+?: \d+ actions in /
 
 #### agrees
 
-*Internal Helper* · [pipeline.ts:72–74](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L72-L74)
+*Internal Helper* · [pipeline.ts:72–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L72-L74)
 
 Whether a retried check's row says what the row already shown said. An exploration is bounded by time, not by its actions, so one that holds again agrees with one that held on the same page however many actions each took.
 
@@ -919,7 +919,7 @@ Returns whether `isDeepStrictEqual(row, shown)` or `(heldExploration(row)` is no
 
 #### notesRow
 
-*Internal Helper* · [pipeline.ts:78–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L78-L83)
+*Internal Helper* · [pipeline.ts:78–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L78-L83)
 
 A ✗ for the notes a person left on a prototype in Studio that no one has applied, one line each, or for a notes file Studio cannot read.
 
@@ -929,7 +929,7 @@ Calls `pendingNotes(root)`, calls `notesLine(root)`, and returns nothing (`undef
 
 #### nextStepLabelsFor
 
-*Internal Helper* · [pipeline.ts:161–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L161-L172)
+*Internal Helper* · [pipeline.ts:161–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L161-L172)
 
 Takes `root` (text) and optional `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)); returns `{ checkCmd: string; acceptCmd: string; traceCmd: string; targetLabel: string; }`.
 
@@ -942,7 +942,7 @@ Takes `root` (text) and optional `config` ([`ResolvedVibestackConfig`](/packages
 
 #### targetLabelOf
 
-*Internal Helper* · [pipeline.ts:174–176](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L174-L176)
+*Internal Helper* · [pipeline.ts:174–176](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L174-L176)
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)) and `fallback` (text); returns text.
 
@@ -950,7 +950,7 @@ Returns `getTarget(lang)?.label` (falling back to `(Object.hasOwn(TARGET_LABELS,
 
 #### activeTargetLangs
 
-*Internal Helper* · [pipeline.ts:178–188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L178-L188)
+*Internal Helper* · [pipeline.ts:178–188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L178-L188)
 
 Takes `ownerConfigs` (`Iterable<ResolvedOwnerConfig>`); returns list of [`TargetLang`](/packages/vibestack/src/config).
 
@@ -977,7 +977,7 @@ flowchart TD
 
 #### lockProject
 
-*Internal Helper* · [pipeline.ts:191–196](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L191-L196)
+*Internal Helper* · [pipeline.ts:191–196](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L191-L196)
 
 Take the project's lock for one check, accept or gen at a time; returns what releases it. A lock left by a process that has ended is taken over.
 
@@ -987,7 +987,7 @@ Builds a temporary path alongside the destination, calls `tryLock(file)`, throws
 
 #### generating
 
-*Internal Helper* · [pipeline.ts:202–244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L202-L244)
+*Internal Helper* · [pipeline.ts:202–244](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L202-L244)
 
 Each spec's module written to gen/: its model as it is generated, or why it has none, and then its last module stays (units.ts, [`keepLast`](/packages/vibestack/src/units#keeplast)). The owners' gen/ follows once every module is written (units.ts, [`mirrorGen`](/packages/vibestack/src/units#mirrorgen)).
 
@@ -1043,7 +1043,7 @@ flowchart TD
 
 #### canSimulate
 
-*Internal Helper* · [pipeline.ts:246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L246)
+*Internal Helper* · [pipeline.ts:246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L246)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)); returns yes/no flag.
 
@@ -1051,7 +1051,7 @@ Returns whether `!!model.stateType` or `!!model.laws.length` or `!!model.evals.l
 
 #### modelled
 
-*Internal Helper* · [pipeline.ts:249–253](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L249-L253)
+*Internal Helper* · [pipeline.ts:249–253](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L249-L253)
 
 What a valid model holds, for its line of the report: a kind's types and rules, or how many of each role a spec defines.
 
@@ -1061,7 +1061,7 @@ Returns whether \`\`a kind: $\{model.kind.types.join(", ") || "no type"\}, $\{mo
 
 #### writeSimulationSeed
 
-*Internal Helper* · [pipeline.ts:271–284](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L271-L284)
+*Internal Helper* · [pipeline.ts:271–284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L271-L284)
 
 Takes `parent` (text) and `receipts` (`ReadonlyMap<string, Uint8Array>`); returns text.
 
@@ -1080,7 +1080,7 @@ Takes `parent` (text) and `receipts` (`ReadonlyMap<string, Uint8Array>`); return
 
 #### selectSpecsWithImports
 
-*Internal Helper* · [pipeline.ts:286–299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L286-L299)
+*Internal Helper* · [pipeline.ts:286–299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L286-L299)
 
 Takes `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)) and `targets` (list of text); returns `{ requested: Set<string>; selected: Map<string, Spec>; }`.
 
@@ -1117,7 +1117,7 @@ flowchart TD
 
 #### withSelectedSpecs
 
-*Internal Helper* · [pipeline.ts:301–316](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L301-L316)
+*Internal Helper* · [pipeline.ts:301–316](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L301-L316)
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `targets` (list of text), `empty` (`T`), and `work` (function returning `Pr…`); asynchronously returns `T`.
 
@@ -1130,7 +1130,7 @@ Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spe
 
 #### nativeReplayOwners
 
-*Internal Helper* · [pipeline.ts:318–329](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L318-L329)
+*Internal Helper* · [pipeline.ts:318–329](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L318-L329)
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `configs` (`ReadonlyMap<string, ResolvedOwnerConfig>`); returns map from text to list of text.
 
@@ -1144,7 +1144,7 @@ Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spe
 
 #### precomputedSimulations
 
-*Internal Helper* · [pipeline.ts:331–368](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L331-L368)
+*Internal Helper* · [pipeline.ts:331–368](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L331-L368)
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `targets` (list of text), and optional `capture` (yes/no flag); asynchronously returns `{ results: Result[]; captured?: CapturedSimulation; }`.
 
@@ -1152,7 +1152,7 @@ Delegates to `withSelectedSpecs(root, specs, targets, { results: [] }, async (re
 
 #### CHECK_RUN
 
-*Internal Helper* · [pipeline.ts:371](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L371)
+*Internal Helper* · [pipeline.ts:371](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L371)
 
 One sequence even when an application loads more than one copy of the tools.
 
@@ -1162,7 +1162,7 @@ Calls `Symbol.for("vibestack.checkRun")`.
 
 #### proofStage
 
-*Internal Helper* · [pipeline.ts:511–744](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L511-L744)
+*Internal Helper* · [pipeline.ts:511–744](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L511-L744)
 
 The proof stage, run while the simulations and the typechecks do: what it reports, in order, and the proposed ledger if it passes. gen/proof is its own (units.ts, [`mirrorGen`](/packages/vibestack/src/units#mirrorgen)): a unit's directory begins the stage without the directories an earlier check's tools ran in, and ends it with its final Dafny and the lemmas left to prove, written only where they changed.
 
@@ -1278,13 +1278,13 @@ Takes `root` (text), `memory` ([`Memory`](/packages/vibestack/src/cache#memory))
 
 #### checkPhases
 
-*Internal Helper* · [pipeline.ts:751](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L751)
+*Internal Helper* · [pipeline.ts:751](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L751)
 
 Calls `channel("vibestack:check:phase")`.
 
 #### observePhases
 
-*Internal Helper* · [pipeline.ts:753–770](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L753-L770)
+*Internal Helper* · [pipeline.ts:753–770](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L753-L770)
 
 Takes `root` (text); returns optional `{ start: StartPhase; finish: () => void; }`.
 
@@ -1304,7 +1304,7 @@ Takes `root` (text); returns optional `{ start: StartPhase; finish: () => void; 
 
 #### srcStampEntries
 
-*Internal Helper* · [pipeline.ts:775–783](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L775-L783)
+*Internal Helper* · [pipeline.ts:775–783](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L775-L783)
 
 Takes `root` (text) and `scanDirs` (list of text); returns list of `[string, string]`.
 
@@ -1312,7 +1312,7 @@ Maps each item of `scanDirs .flatMap((dir) => filesUnder(root, `$\{dir\}src`)) .
 
 #### readGeneratedModuleText
 
-*Internal Helper* · [pipeline.ts:785–793](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L785-L793)
+*Internal Helper* · [pipeline.ts:785–793](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L785-L793)
 
 Takes `root` (text), `name` (text), and `staged` (`ReadonlyMap<string, string>`); returns optional text.
 
@@ -1351,7 +1351,7 @@ flowchart TD
 
 #### createDomainLoader
 
-*Internal Helper* · [pipeline.ts:795–826](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L795-L826)
+*Internal Helper* · [pipeline.ts:795–826](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L795-L826)
 
 Takes `root` (text), `loaded` (text), [`specsByName`](/packages/vibestack/src/review#specsbyname) (`ReadonlyMap<string, Spec>`), and `staged` (`ReadonlyMap<string, string>`); returns function returning async any value.
 
@@ -1405,7 +1405,7 @@ flowchart TD
 
 #### takeGuardSnapshot
 
-*Internal Helper* · [pipeline.ts:835–842](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L835-L842)
+*Internal Helper* · [pipeline.ts:835–842](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L835-L842)
 
 Takes `root` (text), `config` (`ReturnType<typeof loadConfig>`), `dirs` (list of text), `proofTextsRead` (`ReadonlyMap<string, string>`), and `projectSpecFiles` (list of text); returns [`GuardSnapshot`](#guardsnapshot).
 
@@ -1413,7 +1413,7 @@ Returns an object containing `specConfigKey` and `specDigests`.
 
 #### sourcesChanged
 
-*Internal Helper* · [pipeline.ts:844–856](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L844-L856)
+*Internal Helper* · [pipeline.ts:844–856](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L844-L856)
 
 Takes `root` (text), `snap` ([`GuardSnapshot`](#guardsnapshot)), and `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); returns yes/no flag.
 
@@ -1427,7 +1427,7 @@ Takes `root` (text), `snap` ([`GuardSnapshot`](#guardsnapshot)), and `srcFiles` 
 
 #### ledgerDrift
 
-*Internal Helper* · [pipeline.ts:859–865](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L859-L865)
+*Internal Helper* · [pipeline.ts:859–865](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L859-L865)
 
 What a recording check would change in the ledger on disk, which `check --frozen` refuses: the entries that differ, or undefined when it would write nothing.
 
@@ -1440,7 +1440,7 @@ Takes `root` (text), `next` ([`ReviewLock`](/packages/vibestack/src/review#revie
 
 #### verifyDefinitionsLoad
 
-*Internal Helper* · [pipeline.ts:875–891](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L875-L891)
+*Internal Helper* · [pipeline.ts:875–891](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L875-L891)
 
 Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `root` (text), `name` (text), [`specsByName`](/packages/vibestack/src/review#specsbyname) (`ReadonlyMap<string, Spec>`), `staged` (`ReadonlyMap<string, string>`), and `loadDomain` (function returning async any value).
 
@@ -1475,7 +1475,7 @@ flowchart TD
 
 #### cleanPriorProofToolDirs
 
-*Internal Helper* · [pipeline.ts:893–903](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L893-L903)
+*Internal Helper* · [pipeline.ts:893–903](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L893-L903)
 
 Takes `root` (text).
 
@@ -1502,7 +1502,7 @@ flowchart TD
 
 #### tsconfigMayIncludeGenProof
 
-*Internal Helper* · [pipeline.ts:905–926](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L905-L926)
+*Internal Helper* · [pipeline.ts:905–926](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L905-L926)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -1533,7 +1533,7 @@ flowchart TD
 
 #### ownerForTargetLang
 
-*Internal Helper* · [pipeline.ts:940–954](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L940-L954)
+*Internal Helper* · [pipeline.ts:940–954](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L940-L954)
 
 Takes `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)) and `targetLang` ([`TargetLang`](/packages/vibestack/src/config)); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
 
@@ -1541,7 +1541,7 @@ Returns the owner config if the target language is the owner config's language, 
 
 #### missingManifestFallback
 
-*Internal Helper* · [pipeline.ts:956–981](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L956-L981)
+*Internal Helper* · [pipeline.ts:956–981](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L956-L981)
 
 Takes `root` (text), `dir` (text), and `lang` ([`TargetLang`](/packages/vibestack/src/config)); returns `{ ok: boolean; summary: string; where: string; }`.
 
@@ -1553,7 +1553,7 @@ Takes `root` (text), `dir` (text), and `lang` ([`TargetLang`](/packages/vibestac
 
 #### startTypesAndProof
 
-*Internal Helper* · [pipeline.ts:983–1051](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L983-L1051)
+*Internal Helper* · [pipeline.ts:983–1051](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L983-L1051)
 
 Takes `root` (text), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (list of [`Model`](/packages/vibestack/src/gen#model)), `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)), `unproved` (map from text to optional [`Accepted`](/packages/vibestack/src/review#accepted)), `accept` (`false | "frozen" | "reviews" | "unproved"`), `proofSignal` (`AbortSignal`), `proofTextsRead` (`ReadonlyMap<string, string>`), optional `observe` (`StartPhase`), and optional `filter` (`{ readonly runTypes: boolean; readonly runProof: boolean; r…`); returns `{ anyTypes: boolean; typechecks: Promise<OwnerTypecheckResult>[]; proving: Promise<{ results: Result[]; ledger?: Record<string, Accepted>; }>; }`.
 
@@ -1613,7 +1613,7 @@ flowchart TD
 
 #### replayTargetGroup
 
-*Internal Helper* · [pipeline.ts:1109–1160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1109-L1160)
+*Internal Helper* · [pipeline.ts:1109–1160](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1109-L1160)
 
 Takes `root` (text), `ownerDirPrefix` (text), `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)), `entries` (list of [`TargetReplay`](#targetreplay)), `loadDomain` (function returning async any value), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), and `frozen` (yes/no flag); asynchronously returns list of [`Result`](/packages/vibestack/src/gen-fast#result).
 
@@ -1650,7 +1650,7 @@ flowchart TD
 
 #### runCustomShellCommand
 
-*Internal Helper* · [pipeline.ts:1166–1183](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1166-L1183)
+*Internal Helper* · [pipeline.ts:1166–1183](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1166-L1183)
 
 Takes `command` (text), `cwd` (text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); asynchronously returns `{ ok: boolean; output: string; }`.
 
@@ -1663,7 +1663,7 @@ Takes `command` (text), `cwd` (text), and `mode` ([`TestProfile`](/packages/vibe
 
 #### resolveCustomTestCommand
 
-*Internal Helper* · [pipeline.ts:1185–1188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1185-L1188)
+*Internal Helper* · [pipeline.ts:1185–1188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1185-L1188)
 
 Takes `_ownerDir` (text) and `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns optional text.
 
@@ -1671,7 +1671,7 @@ Returns the owner config's test command when `ownerCfg.testCommand`, otherwise r
 
 #### withNightlyEnv
 
-*Internal Helper* · [pipeline.ts:1190–1200](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1190-L1200)
+*Internal Helper* · [pipeline.ts:1190–1200](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1190-L1200)
 
 Takes `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)) and `fn` (function returning async `T`); asynchronously returns `T`.
 
@@ -1688,7 +1688,7 @@ Takes `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)) and `fn`
 
 #### reportTypecheckResults
 
-*Internal Helper* · [pipeline.ts:1421–1455](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1421-L1455)
+*Internal Helper* · [pipeline.ts:1421–1455](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1421-L1455)
 
 Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `typechecks` (list of async [`OwnerTypecheckResult`](#ownertypecheckresult)), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), and `manifestExtraFiles` (set of text); asynchronously returns yes/no flag.
 
@@ -1732,7 +1732,7 @@ flowchart TD
 
 #### createExploreScheduler
 
-*Internal Helper* · [pipeline.ts:1457–1499](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1457-L1499)
+*Internal Helper* · [pipeline.ts:1457–1499](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1457-L1499)
 
 Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), `running` (list of async any value), `exploreSignal` (`AbortSignal`), and optional `observe` (`StartPhase`); returns `{ exploreRemembered: Map<string, number>; finish: () => Promise<Reported<"explore" | "skipped">[][]> | undefined; }`.
 
@@ -1750,7 +1750,7 @@ Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string,
 
 #### resolveCheckFilter
 
-*Internal Helper* · [pipeline.ts:1506–1583](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1506-L1583)
+*Internal Helper* · [pipeline.ts:1506–1583](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1506-L1583)
 
 Takes `only` (optional list of text), `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)), and `owners` (`ReadonlyMap<string, ResolvedOwnerConfig>`); returns `ResolvedCheckFilter | { readonly error: Result; }`.
 
@@ -1810,7 +1810,7 @@ Takes `only` (optional list of text), `config` ([`ResolvedVibestackConfig`](/pac
 
 #### stageNeedsFor
 
-*Internal Helper* · [pipeline.ts:1585–1603](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1585-L1603)
+*Internal Helper* · [pipeline.ts:1585–1603](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1585-L1603)
 
 Takes optional `selectedStages` (set of `CheckStage`); returns `{ needAlways: boolean; needSometimes: boolean; needReplay: boolean; needTraces: boolean; needSim: boolean; needTypes: boolean; needProof: boolean; needVerify: boolean; needTests: …`.
 
@@ -1822,7 +1822,7 @@ Takes optional `selectedStages` (set of `CheckStage`); returns `{ needAlways: bo
 
 #### runTracesStage
 
-*Internal Helper* · [pipeline.ts:1605–1655](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1605-L1655)
+*Internal Helper* · [pipeline.ts:1605–1655](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1605-L1655)
 
 Takes `ctx` (`{ root: string; dirs: string[]; scripts: Map<string, Record…`); asynchronously returns yes/no flag.
 
@@ -1856,7 +1856,7 @@ flowchart TD
 
 #### settleSimulationsAndReplay
 
-*Internal Helper* · [pipeline.ts:1657–1723](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1657-L1723)
+*Internal Helper* · [pipeline.ts:1657–1723](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1657-L1723)
 
 Takes `ctx` (`{ root: string; frozen: boolean; activeDirs: readonly strin…`).
 
@@ -1910,7 +1910,7 @@ flowchart TD
 
 #### finishExploreStage
 
-*Internal Helper* · [pipeline.ts:1725–1746](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1725-L1746)
+*Internal Helper* · [pipeline.ts:1725–1746](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1725-L1746)
 
 Takes `dirs` (list of text), `explorePromise` (optional async list of list of [`Reported`](/packages/vibestack/src/util)), `exploreRemembered` (`ReadonlyMap<string, number>`), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `toResult` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), and `skip` (function returning nothing); asynchronously returns yes/no flag.
 
@@ -1945,7 +1945,7 @@ flowchart TD
 
 #### namedStages
 
-*Internal Helper* · [pipeline.ts:1748–1749](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1748-L1749)
+*Internal Helper* · [pipeline.ts:1748–1749](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1748-L1749)
 
 Takes `entries` (list of `(readonly [boolean, string])`); returns list of text.
 
@@ -1953,7 +1953,7 @@ Transforms each item of `entries.filter(([need]) => need)`.
 
 #### joinStages
 
-*Internal Helper* · [pipeline.ts:1750–1751](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1750-L1751)
+*Internal Helper* · [pipeline.ts:1750–1751](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1750-L1751)
 
 Takes `names` (list of text); returns text.
 
@@ -1961,7 +1961,7 @@ Returns whether its length is at most `1 ? (names[0] ?? "") : `$\{names.slice(0,
 
 #### checkPrototype
 
-*Internal Helper* · [pipeline.ts:1753–1778](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1753-L1778)
+*Internal Helper* · [pipeline.ts:1753–1778](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1753-L1778)
 
 Takes `root` (text), `dirs` (optional list of text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `report` (function returning nothing); returns list of [`Citation`](/packages/vibestack/src/util#citation).
 
@@ -2008,7 +2008,7 @@ flowchart TD
 
 #### checkLocked
 
-*Internal Helper* · [pipeline.ts:1780–2047](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1780-L2047)
+*Internal Helper* · [pipeline.ts:1780–2047](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L1780-L2047)
 
 Takes `root` (text), `accept` (`false | "frozen" | "reviews" | "unproved"`), `loaded` (text), `log` (function returning nothing), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), `wrote` (map from text to text), `confirmReported` (function returning nothing), optional `observe` (`StartPhase`), and optional `options` ([`CheckOptions`](#checkoptions)); asynchronously returns optional [`CheckManifestMeta`](#checkmanifestmeta).
 
@@ -2190,7 +2190,7 @@ Takes `root` (text), `accept` (`false | "frozen" | "reviews" | "unproved"`), `lo
 
 #### loadConformanceDomains
 
-*Internal Helper* · [pipeline.ts:2049–2072](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2049-L2072)
+*Internal Helper* · [pipeline.ts:2049–2072](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2049-L2072)
 
 Takes `root` (text), `dirs` (list of text), `scripts` (map from text to map from text to text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `machines` (map from text to [`Machine`](/packages/vibestack/src/conform#machine)), and `loadDomain` (function returning async `Machine["domain"]`).
 
@@ -2222,7 +2222,7 @@ flowchart TD
 
 #### buildCheckManifestMeta
 
-*Internal Helper* · [pipeline.ts:2074–2098](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2074-L2098)
+*Internal Helper* · [pipeline.ts:2074–2098](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2074-L2098)
 
 Takes `root` (text), `dirs` (list of text), `scripts` (map from text to map from text to text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `config` (`ReturnType<typeof loadConfig>`), `manifestExtraFiles` (set of text), and `prototypeDirs` (list of text); returns optional [`CheckManifestMeta`](#checkmanifestmeta).
 
@@ -2265,7 +2265,7 @@ flowchart TD
 
 #### reconcileReviewStage
 
-*Internal Helper* · [pipeline.ts:2100–2202](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2100-L2202)
+*Internal Helper* · [pipeline.ts:2100–2202](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2100-L2202)
 
 Takes `ctx` (`{ root: string; specs: Spec[]; valid: Spec[]; srcFiles: Src…`).
 
@@ -2330,7 +2330,7 @@ Takes `ctx` (`{ root: string; specs: Spec[]; valid: Spec[]; srcFiles: Src…`).
 
 #### heard
 
-*Internal Helper* · [pipeline.ts:2226–2238](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2226-L2238)
+*Internal Helper* · [pipeline.ts:2226–2238](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2226-L2238)
 
 A line of `spec check --json` from the project at `root`: a result as it is reported, the whole answer last, or neither.
 
@@ -2370,7 +2370,7 @@ flowchart TD
 
 #### checkApart
 
-*Internal Helper* · [pipeline.ts:2241–2256](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2241-L2256)
+*Internal Helper* · [pipeline.ts:2241–2256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2241-L2256)
 
 `spec check --json` in a process of its own, its results shown as `spec check` shows them; `started` hears of the process, to stop it.
 
@@ -2393,7 +2393,7 @@ Takes `root` (text) and `started` (function returning nothing); asynchronously r
 
 #### watch
 
-*Internal Helper* · [pipeline.ts:2268–2481](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2268-L2481)
+*Internal Helper* · [pipeline.ts:2268–2481](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2268-L2481)
 
 Generate, then check, and again whenever a file changes in the root or an owner, outside its gen/ and the directories no stage reads (util.ts, [`UNREAD`](/packages/vibestack/src/util#unread)): a missed change would leave a stale pass on screen. Generation runs in this process, which stays warm, and changes only the files whose text changed, so an application's dev server reloads those modules alone; a spec that is not valid changes nothing, and the application keeps its last good modules. The check runs after it in a process of its own: a change to the spec stops it and starts again from generation; any other change waits for it, and one it made itself starts nothing. What is unchanged comes from the cache, as in any check. A change is what a scan of the watched files finds different from the scan before: a watcher's report only makes the next scan come sooner, so a report the system drops, as a busy machine's does, delays a run by one scan and never loses it.
 
@@ -2572,7 +2572,7 @@ Takes `root` (text).
 
 #### generateFiles
 
-*Internal Helper* · [pipeline.ts:2483–2504](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2483-L2504)
+*Internal Helper* · [pipeline.ts:2483–2504](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2483-L2504)
 
 Takes `root` (text), optional `output` (text), and optional `ownerName` (text); asynchronously returns `{ specs: Spec[]; models: Map<string, Model>; held: Map<string, Held>; written: string[]; quintId: string | undefined; }`.
 
@@ -2580,7 +2580,7 @@ Awaits `withStableInstallation(async () => { const specs = readSpecs(root, undef
 
 #### generateOwner
 
-*Internal Helper* · [pipeline.ts:2535–2552](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2535-L2552)
+*Internal Helper* · [pipeline.ts:2535–2552](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/pipeline.ts#L2535-L2552)
 
 Takes `root` (text) and `name` (text).
 

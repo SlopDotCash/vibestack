@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # image.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/image.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts","kind":"TypeScript","revision":"1a0046d16f43","exportedCount":14,"internalCount":9,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Stale"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Saved"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["imageOf","recordImage"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["describeImage","saveImage"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["afterRun"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Saved","Stale"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/image.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts","kind":"TypeScript","revision":"1a0046d16f43","exportedCount":14,"internalCount":9,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Stale"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Saved"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["imageOf","recordImage"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["describeImage","saveImage"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["afterRun"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Saved","Stale"]}]}} />
 
 ## Architecture
 
@@ -39,7 +39,7 @@ flowchart LR
 
 ### ImageFacts
 
-*Data Shape* · [image.ts:35–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L35-L40)
+*Data Shape* · [image.ts:35–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L35-L40)
 
 What a saved image holds, recorded when it was saved.
 
@@ -50,7 +50,7 @@ What a saved image holds, recorded when it was saved.
 
 ### AfterRun
 
-*Data Shape* · [image.ts:157–165](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L157-L165)
+*Data Shape* · [image.ts:157–165](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L157-L165)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -63,7 +63,7 @@ What a saved image holds, recorded when it was saved.
 
 ### SaveWant
 
-*Data Shape* · [image.ts:191–199](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L191-L199)
+*Data Shape* · [image.ts:191–199](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L191-L199)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -77,13 +77,13 @@ What a saved image holds, recorded when it was saved.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Stale`** | type | `"none" \| "unknown" \| "node" \| "setup" \| "provision" \| "spec" \| "age"` | [image.ts:42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L42) |
-| **`ImageDebt`** | type | `{ readonly kind: "fresh" } \| { readonly kind: "stale"; readonly why: Stale }` | [image.ts:43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L43) |
-| **`Saved`** | type | `{ readonly kind: "saved"; readonly image: ImageFacts; readonly replaced: string \| null;… \| { readonly kind: "fresh"; readonly image: ImageFacts } \| { readonly kind: "busy"; readonly jobs: number }` | [image.ts:201–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L201-L204) |
+| **`Stale`** | type | `"none" \| "unknown" \| "node" \| "setup" \| "provision" \| "spec" \| "age"` | [image.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L42) |
+| **`ImageDebt`** | type | `{ readonly kind: "fresh" } \| { readonly kind: "stale"; readonly why: Stale }` | [image.ts:43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L43) |
+| **`Saved`** | type | `{ readonly kind: "saved"; readonly image: ImageFacts; readonly replaced: string \| null;… \| { readonly kind: "fresh"; readonly image: ImageFacts } \| { readonly kind: "busy"; readonly jobs: number }` | [image.ts:201–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L201-L204) |
 
 ### debt
 
-*Exported Function* · [image.ts:68–78](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L68-L78)
+*Exported Function* · [image.ts:68–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L68-L78)
 
 Pure. Stale when there is no image, when it was saved before images had facts, when Node, setup or provision differ, when the box holds 500 more spec results than the image or a fifth more, or when the image is older than three days.
 
@@ -140,7 +140,7 @@ flowchart TD
 
 ### saveDue
 
-*Exported Function* · [image.ts:87–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L87-L93)
+*Exported Function* · [image.ts:87–93](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L87-L93)
 
 Pure. Why a save of `box` should start now, or null: the image is stale, none was saved in the last six hours, and the box's depot can stand in for the image's. Boxes keep their depot under the laptop's home path when they can mirror it; a box that could not never replaces the image of one that could, which is the one most new boxes can use.
 
@@ -174,7 +174,7 @@ Returns nothing (`null`) when the image exists and `now - (Date.parse(image.save
 
 ### imageOf
 
-*Exported Function* · [image.ts:96–109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L96-L109)
+*Exported Function* · [image.ts:96–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L96-L109)
 
 The repository's image as remote.json records it; null when it has none.
 
@@ -224,7 +224,7 @@ flowchart TD
 
 ### recordImage
 
-*Exported Function* · [image.ts:112–127](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L112-L127)
+*Exported Function* · [image.ts:112–127](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L112-L127)
 
 Records the repository's image in remote.json, or forgets it (null), unless `only` names another image than the one recorded.
 
@@ -243,7 +243,7 @@ Takes `provider` (text), `repoKey` (text), `image` ([`ImageFacts`](#imagefacts) 
 
 ### imageName
 
-*Exported Function* · [image.ts:130–133](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L130-L133)
+*Exported Function* · [image.ts:130–133](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L130-L133)
 
 A name no earlier save of the repository has: the repository's key and the time, in what boat accepts (lowercase letters, digits and dashes) and within its length.
 
@@ -253,7 +253,7 @@ Calls `Math.floor(now / 1000).toString(36)`, then returns \`\`vs-$\{repoKey.toLo
 
 ### afterRun
 
-*Exported Function* · [image.ts:172–189](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L172-L189)
+*Exported Function* · [image.ts:172–189](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L172-L189)
 
 After a run that exited 0. Says the last save's failure, once. Starts a detached save when the image is stale, none was saved in the last six hours and none was started, or failed, in the last hour.
 
@@ -313,7 +313,7 @@ flowchart TD
 
 ### saveImage
 
-*Exported Function* · [image.ts:214–251](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L214-L251)
+*Exported Function* · [image.ts:214–251](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L214-L251)
 
 Seals the box, saves it under a new name, records the image, keeps the one it replaces and removes the one kept before. One at a time per repository on this machine. A failure anywhere is recorded for the next run to say, and thrown; the image recorded before stays in use. A box with jobs still writing is not saved: a green run ten minutes on tries again.
 
@@ -330,7 +330,7 @@ Takes `provider`, `worktree`, `seal`, `force`, and optional `now`; asynchronousl
 
 ### describeImage
 
-*Exported Function* · [image.ts:254–264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L254-L264)
+*Exported Function* · [image.ts:254–264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L254-L264)
 
 For `status` and `doctor`: the repository's image, its age and whether this worktree's box has moved on from it, and the last save's failure if it failed.
 
@@ -356,7 +356,7 @@ Takes `provider` (text), `worktree` (`Pick<Worktree, "key"` or `"repoKey">`), an
 
 #### SaveState
 
-*Data Shape* · [image.ts:45–55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L45-L55)
+*Data Shape* · [image.ts:45–55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L45-L55)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -372,7 +372,7 @@ Takes `provider` (text), `worktree` (`Pick<Worktree, "key"` or `"repoKey">`), an
 
 #### IDLE
 
-*Configuration Table* · [image.ts:57](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L57)
+*Configuration Table* · [image.ts:57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L57)
 
 | Key | Value |
 | :--- | :--- |
@@ -384,7 +384,7 @@ Takes `provider` (text), `worktree` (`Pick<Worktree, "key"` or `"repoKey">`), an
 
 #### isRecord
 
-*Internal Helper* · [image.ts:58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L58)
+*Internal Helper* · [image.ts:58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L58)
 
 Takes `value`; returns yes/no flag.
 
@@ -392,7 +392,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### stateKey
 
-*Internal Helper* · [image.ts:59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L59)
+*Internal Helper* · [image.ts:59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L59)
 
 Takes `provider` (text) and `repoKey` (text); returns text.
 
@@ -400,7 +400,7 @@ Returns ``${provider}.${repoKey}``.
 
 #### readSave
 
-*Internal Helper* · [image.ts:60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L60)
+*Internal Helper* · [image.ts:60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L60)
 
 Takes `key` (text); returns [`SaveState`](#savestate).
 
@@ -408,7 +408,7 @@ Returns `{ ...IDLE, ...readState<Partial<SaveState>>("image", key) }`.
 
 #### ago
 
-*Internal Helper* · [image.ts:135–138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L135-L138)
+*Internal Helper* · [image.ts:135–138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L135-L138)
 
 Takes `ms` (number); returns text.
 
@@ -416,7 +416,7 @@ Takes the larger of `0` and `Math.round(ms / 60_000)`, then returns whether `min
 
 #### BEHIND
 
-*Configuration Table* · [image.ts:140–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L140-L147)
+*Configuration Table* · [image.ts:140–147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L140-L147)
 
 | Key | Value |
 | :--- | :--- |
@@ -429,7 +429,7 @@ Takes the larger of `0` and `Math.round(ms / 60_000)`, then returns whether `min
 
 #### reason
 
-*Internal Helper* · [image.ts:149](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L149)
+*Internal Helper* · [image.ts:149](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L149)
 
 Takes `why` (`Stale`), `image` ([`ImageFacts`](#imagefacts) or none), and `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)); returns text.
 
@@ -437,7 +437,7 @@ Returns whether the why is "none" or `!image ? "it has none yet" : BEHIND[why](i
 
 #### saveLater
 
-*Internal Helper* · [image.ts:152–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L152-L155)
+*Internal Helper* · [image.ts:152–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/image.ts#L152-L155)
 
 Saves the image in a process of its own: a snapshot takes minutes, and the agent waits on this command's exit.
 

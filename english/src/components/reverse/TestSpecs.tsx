@@ -49,7 +49,7 @@ export function TestSpecs({
       {open && (
         <div className="rev-body" style={{ paddingTop: '0.4rem', paddingBottom: '0.4rem' }}>
           {tests.map((tc, i) => {
-            const href = repoUrl ? `${repoUrl}/blob/main/${tc.file}#L${tc.line}` : ''
+            const href = repoUrl ? `${repoUrl}/blob/0cb82c11200e6832700ba6e983a9477697ee934e/${tc.file}#L${tc.line}` : ''
             return (
               <div key={`${tc.file}:${tc.line}:${i}`} className="rev-test-row">
                 <div>

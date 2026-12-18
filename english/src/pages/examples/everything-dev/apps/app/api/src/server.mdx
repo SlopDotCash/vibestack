@@ -11,13 +11,13 @@ import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 Starts the counter HTTP server by wiring the service, storage and options together into a runnable instance.
 
-<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/server.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts","kind":"TypeScript","revision":"ae42916d9f08","exportedCount":3,"internalCount":11,"uiCount":0,"testCount":6,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/server.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts","kind":"TypeScript","revision":"ae42916d9f08","exportedCount":3,"internalCount":11,"uiCount":0,"testCount":6,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
 ### CounterServerOptions
 
-*Data Shape* · [server.ts:25–31](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L25-L31)
+*Data Shape* · [server.ts:25–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L25-L31)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -29,7 +29,7 @@ Starts the counter HTTP server by wiring the service, storage and options togeth
 
 ### RunningCounterServer
 
-*Data Shape* · [server.ts:33–37](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L33-L37)
+*Data Shape* · [server.ts:33–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L33-L37)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -41,7 +41,7 @@ Starts the counter HTTP server by wiring the service, storage and options togeth
 
 ### startCounterServer
 
-*Exported Function* · [server.ts:141–260](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L141-L260)
+*Exported Function* · [server.ts:141–260](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L141-L260)
 
 Takes optional `options` ([`CounterServerOptions`](#counterserveroptions)); asynchronously returns [`RunningCounterServer`](#runningcounterserver).
 
@@ -83,7 +83,7 @@ Validates conditions across 16 steps.
 
 #### CONTENT_TYPES
 
-*Configuration Table* · [server.ts:15–23](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L15-L23)
+*Configuration Table* · [server.ts:15–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L15-L23)
 
 | Key | Value |
 | :--- | :--- |
@@ -97,7 +97,7 @@ Validates conditions across 16 steps.
 
 #### authFromHeaders
 
-*Internal Helper* · [server.ts:39–49](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L39-L49)
+*Internal Helper* · [server.ts:39–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L39-L49)
 
 Takes `req` (`IncomingMessage`); returns [`PluginAuthContext`](/examples/everything-dev/apps/app/api/src/auth#pluginauthcontext).
 
@@ -105,7 +105,7 @@ Sets the role header to `req.headers["x-demo-role"]`, sets the raw role to the f
 
 #### readJsonBody
 
-*Internal Helper* · [server.ts:51–78](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L51-L78)
+*Internal Helper* · [server.ts:51–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L51-L78)
 
 Takes `req` (`IncomingMessage`); asynchronously returns any value.
 
@@ -113,7 +113,7 @@ Returns `new Promise((resolve, reject) => { const chunks: Buffer[] = []; let siz
 
 #### sendJson
 
-*Internal Helper* · [server.ts:80–87](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L80-L87)
+*Internal Helper* · [server.ts:80–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L80-L87)
 
 Takes `res` (`ServerResponse`), `status` (number), and `body`.
 
@@ -121,7 +121,7 @@ Serializes `body` to JSON, calls `res.writeHead(status, { "content-type": "appli
 
 #### describeRefusal
 
-*Internal Helper* · [server.ts:89–103](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L89-L103)
+*Internal Helper* · [server.ts:89–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L89-L103)
 
 Takes `error`; returns `{ readonly code: string; readonly message: string; }`.
 
@@ -152,7 +152,7 @@ Returns `{ code: error.code, message: error.message }` if `error instanceof Auth
 
 #### serveStaticUi
 
-*Internal Helper* · [server.ts:105–121](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L105-L121)
+*Internal Helper* · [server.ts:105–121](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L105-L121)
 
 Takes `uiDistDir` (text), `pathname` (text), and `res` (`ServerResponse`); returns yes/no flag.
 
@@ -169,7 +169,7 @@ Takes `uiDistDir` (text), `pathname` (text), and `res` (`ServerResponse`); retur
 
 #### isLocalAddress
 
-*Internal Helper* · [server.ts:123–129](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L123-L129)
+*Internal Helper* · [server.ts:123–129](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L123-L129)
 
 Takes `address` (optional text); returns yes/no flag.
 
@@ -177,7 +177,7 @@ Calls `(address ?? "").replace(/^::ffff:/, "")`, returns true if the normalized 
 
 #### isAllowedAppDirRequest
 
-*Internal Helper* · [server.ts:131–139](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L131-L139)
+*Internal Helper* · [server.ts:131–139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L131-L139)
 
 Takes `req` (`IncomingMessage`); returns yes/no flag.
 
@@ -218,7 +218,7 @@ flowchart TD
 
 #### parseHostArg
 
-*Internal Helper* · [server.ts:262–270](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L262-L270)
+*Internal Helper* · [server.ts:262–270](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L262-L270)
 
 Takes `argv` (list of text); returns text.
 
@@ -230,7 +230,7 @@ Takes `argv` (list of text); returns text.
 
 #### parsePortArg
 
-*Internal Helper* · [server.ts:272–284](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L272-L284)
+*Internal Helper* · [server.ts:272–284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L272-L284)
 
 Takes `argv` (list of text); returns number.
 
@@ -265,7 +265,7 @@ flowchart TD
 
 #### Module Initialization
 
-*Module Entrypoint* · [server.ts:288–299](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/server.ts#L288-L299)
+*Module Entrypoint* · [server.ts:288–299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/server.ts#L288-L299)
 
 - When the is entrypoint exists:
   - Calls `parseHostArg(process.argv.slice(2))`.

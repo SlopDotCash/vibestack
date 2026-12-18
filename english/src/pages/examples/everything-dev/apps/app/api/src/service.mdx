@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 Implements the counter business logic, including serialized state transitions and domain errors for storage corruption and refused operations.
 
-<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/service.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts","kind":"TypeScript","revision":"9d51d3100de2","exportedCount":5,"internalCount":1,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["CounterRefusalError","StorageCorruptionError","createCounterService"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["createCounterService"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/service.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts","kind":"TypeScript","revision":"9d51d3100de2","exportedCount":5,"internalCount":1,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["CounterRefusalError","StorageCorruptionError","createCounterService"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["createCounterService"]}]}} />
 
 ## Architecture
 
@@ -32,7 +32,7 @@ flowchart LR
 
 ### CounterRefusalError
 
-*Class* · [service.ts:23–31](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L23-L31)
+*Class* · [service.ts:23–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts#L23-L31)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -40,7 +40,7 @@ flowchart LR
 
 ### CounterServiceOptions
 
-*Data Shape* · [service.ts:33–37](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L33-L37)
+*Data Shape* · [service.ts:33–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts#L33-L37)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -52,13 +52,13 @@ flowchart LR
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`StorageCorruptionError`** | \{ readonly key: string; readonly cause: NotAState; \} | [service.ts:18–21](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L18-L21) |
+| **`StorageCorruptionError`** | \{ readonly key: string; readonly cause: NotAState; \} | [service.ts:18–21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts#L18-L21) |
 
 ## Public API
 
 ### makeSerializedMachineLayer
 
-*Effect Function* · [service.ts:39–60](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L39-L60)
+*Effect Function* · [service.ts:39–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts#L39-L60)
 
 Takes `key` (text) and `store` ([`PluginStateStore`](/examples/everything-dev/apps/app/api/src/storage#pluginstatestore)); provides [`Machine`](/packages/vibestack/src/conform#machine); can fail with `StorageCorruptionError`.
 
@@ -97,7 +97,7 @@ Delegates to `Layer.effect(Machine, machineOver(load, keep))`.
 
 ### createCounterService
 
-*Exported Function* · [service.ts:80–168](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L80-L168)
+*Exported Function* · [service.ts:80–168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts#L80-L168)
 
 Takes `options` ([`CounterServiceOptions`](#counterserviceoptions)); returns `{ name: string; contract: { readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }; openApiSchemas: any; layer: Layer.L…`.
 
@@ -126,7 +126,7 @@ Takes `options` ([`CounterServiceOptions`](#counterserviceoptions)); returns `{ 
 
 #### runOrThrow
 
-*Internal Helper* · [service.ts:62–78](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L62-L78)
+*Internal Helper* · [service.ts:62–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/service.ts#L62-L78)
 
 Takes `effect` (`Effect.Effect<A, E>`); asynchronously returns `A`.
 

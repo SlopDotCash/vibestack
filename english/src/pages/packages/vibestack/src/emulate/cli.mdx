@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # cli.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts","kind":"TypeScript","revision":"8be85e1e7d56","exportedCount":3,"internalCount":15,"uiCount":0,"testCount":11,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runEmulateCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runEmulateCommand"]},{"relFile":"template/packages/cli/src/commands/emulate.ts","route":"/template/packages/cli/src/commands/emulate","symbols":["runEmulateCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts","kind":"TypeScript","revision":"8be85e1e7d56","exportedCount":3,"internalCount":15,"uiCount":0,"testCount":11,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runEmulateCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runEmulateCommand"]},{"relFile":"template/packages/cli/src/commands/emulate.ts","route":"/template/packages/cli/src/commands/emulate","symbols":["runEmulateCommand"]}]}} />
 
 ## Architecture
 
@@ -54,7 +54,7 @@ flowchart LR
 
 ### EmulateCliIo
 
-*Data Shape* · [cli.ts:31–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L31-L35)
+*Data Shape* · [cli.ts:31–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L31-L35)
 
 Injectable I/O hooks for testing \{@link runEmulateCommand\} cleanly.
 
@@ -68,7 +68,7 @@ Injectable I/O hooks for testing \{@link runEmulateCommand\} cleanly.
 
 ### EMULATE_USAGE
 
-*Exported Function* · [cli.ts:37–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L37-L67)
+*Exported Function* · [cli.ts:37–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L37-L67)
 
 Returns `"usage: vibestack emulate <command> [options]\n\nManage, audit, capture, and verify stateful external-service emulators.\n\nCommands:\n audit [--manifest <path>] [--json]\n Scan s…`.
 
@@ -76,7 +76,7 @@ Sets the emulate usage (`EMULATE_USAGE`) to \`\`usage: vibestack emulate &lt;com
 
 ### runEmulateCommand
 
-*Exported Function* · [cli.ts:468–722](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L468-L722)
+*Exported Function* · [cli.ts:468–722](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L468-L722)
 
 Takes `args` (list of text), `root` (text), and optional `io` ([`EmulateCliIo`](#emulatecliio)); asynchronously returns number.
 
@@ -242,7 +242,7 @@ Validates conditions and handles failures across 17 steps.
 
 #### ParsedFlags
 
-*Data Shape* · [cli.ts:76–80](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L76-L80)
+*Data Shape* · [cli.ts:76–80](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L76-L80)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -254,7 +254,7 @@ Validates conditions and handles failures across 17 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CliUsageError`** | class | `extends Error` | [cli.ts:69–74](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L69-L74) |
+| **`CliUsageError`** | class | `extends Error` | [cli.ts:69–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L69-L74) |
 
 :::
 
@@ -262,7 +262,7 @@ Validates conditions and handles failures across 17 steps.
 
 #### parseFlags
 
-*Internal Helper* · [cli.ts:105–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L105-L154)
+*Internal Helper* · [cli.ts:105–154](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L105-L154)
 
 Takes `args` (list of text); returns [`ParsedFlags`](#parsedflags).
 
@@ -324,7 +324,7 @@ flowchart TD
 
 #### getFlag
 
-*Internal Helper* · [cli.ts:156–159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L156-L159)
+*Internal Helper* · [cli.ts:156–159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L156-L159)
 
 Takes `parsed` ([`ParsedFlags`](#parsedflags)) and `name` (text); returns optional text.
 
@@ -332,7 +332,7 @@ Calls `parsed.values.get(name)`, then returns whether the list exists and the li
 
 #### twinBaseUrl
 
-*Internal Helper* · [cli.ts:161–184](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L161-L184)
+*Internal Helper* · [cli.ts:161–184](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L161-L184)
 
 Takes `root` (text), `parsed` ([`ParsedFlags`](#parsedflags)), and [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath) (text); returns optional text.
 
@@ -391,7 +391,7 @@ flowchart TD
 
 #### getAllFlags
 
-*Internal Helper* · [cli.ts:186–188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L186-L188)
+*Internal Helper* · [cli.ts:186–188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L186-L188)
 
 Takes `parsed` ([`ParsedFlags`](#parsedflags)) and `name` (text); returns list of text.
 
@@ -399,7 +399,7 @@ Returns `parsed.values.get(name)` (falling back to an empty list).
 
 #### parseHeaderFlags
 
-*Internal Helper* · [cli.ts:190–201](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L190-L201)
+*Internal Helper* · [cli.ts:190–201](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L190-L201)
 
 Takes `rawHeaders` (list of text); returns map from text to text.
 
@@ -426,7 +426,7 @@ flowchart TD
 
 #### parseBodyFlag
 
-*Internal Helper* · [cli.ts:203–206](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L203-L206)
+*Internal Helper* · [cli.ts:203–206](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L203-L206)
 
 Takes `raw` (optional text).
 
@@ -434,7 +434,7 @@ Returns nothing (`undefined`) if the raw is missing or `raw.trim()` is "", then 
 
 #### sanitizeFilenameSegment
 
-*Internal Helper* · [cli.ts:208–215](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L208-L215)
+*Internal Helper* · [cli.ts:208–215](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L208-L215)
 
 Takes `input` (text); returns text.
 
@@ -442,7 +442,7 @@ Returns input .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|-+$/g, "
 
 #### defaultCaptureFile
 
-*Internal Helper* · [cli.ts:217–226](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L217-L226)
+*Internal Helper* · [cli.ts:217–226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L217-L226)
 
 Takes `service` (text), `method` (text), and `rawUrl` (text); returns text.
 
@@ -456,7 +456,7 @@ Takes `service` (text), `method` (text), and `rawUrl` (text); returns text.
 
 #### resolveEmulatorTarget
 
-*Internal Helper* · [cli.ts:228–247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L228-L247)
+*Internal Helper* · [cli.ts:228–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L228-L247)
 
 Takes `emulatorUrl` (text), `explicitPath` (optional text), and `captureUrl` (text); returns `{ readonly origin: string; readonly requestPath: string; }`.
 
@@ -491,7 +491,7 @@ flowchart TD
 
 #### envNameForService
 
-*Internal Helper* · [cli.ts:249–251](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L249-L251)
+*Internal Helper* · [cli.ts:249–251](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L249-L251)
 
 Takes `service` (text); returns text.
 
@@ -499,7 +499,7 @@ Returns ``${service.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_BASE_URL``.
 
 #### collectCaptureFiles
 
-*Internal Helper* · [cli.ts:253–264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L253-L264)
+*Internal Helper* · [cli.ts:253–264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L253-L264)
 
 Takes `dirPath` (text); returns list of text.
 
@@ -529,7 +529,7 @@ flowchart TD
 
 #### loadAndValidateCapture
 
-*Internal Helper* · [cli.ts:266–277](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L266-L277)
+*Internal Helper* · [cli.ts:266–277](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L266-L277)
 
 Takes `filePath` (text) and `displayLabel` (text); returns [`CapturedExchange`](/packages/vibestack/src/emulate/verify#capturedexchange).
 
@@ -539,7 +539,7 @@ Takes `filePath` (text) and `displayLabel` (text); returns [`CapturedExchange`](
 
 #### runVerifySubcommand
 
-*Internal Helper* · [cli.ts:279–466](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/cli.ts#L279-L466)
+*Internal Helper* · [cli.ts:279–466](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/cli.ts#L279-L466)
 
 Takes `parsed` ([`ParsedFlags`](#parsedflags)), `resolvedRoot` (text), [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath) (text), `json` (yes/no flag), `out` (function returning nothing), and optional `fetchImpl` (same type as `fetch`); asynchronously returns number.
 

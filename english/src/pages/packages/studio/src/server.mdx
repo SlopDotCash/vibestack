@@ -9,13 +9,13 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # server.vibe
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/server.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe","kind":"VibeLang","revision":"50e130abc4a0","exportedCount":5,"internalCount":38,"uiCount":0,"testCount":14,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["Project"]},{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["Agent"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Agent"]},{"relFile":"packages/studio/src/page/TopBar.tsx","route":"/packages/studio/src/page/TopBar","symbols":["Project"]},{"relFile":"packages/studio/test/served.vibe","route":"/packages/studio/test/served","symbols":["Agent"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Project"]},{"relFile":"packages/vibestack/src/skill-links.ts","route":"/packages/vibestack/src/skill-links","symbols":["Agent"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Agent"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Project"]},{"relFile":"selftest/selftests/prototype-journey.ts","route":"/selftest/selftests/prototype-journey","symbols":["Project"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/server.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe","kind":"VibeLang","revision":"50e130abc4a0","exportedCount":5,"internalCount":38,"uiCount":0,"testCount":14,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["Project"]},{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["Agent"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Agent"]},{"relFile":"packages/studio/src/page/TopBar.tsx","route":"/packages/studio/src/page/TopBar","symbols":["Project"]},{"relFile":"packages/studio/test/served.vibe","route":"/packages/studio/test/served","symbols":["Agent"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Project"]},{"relFile":"packages/vibestack/src/skill-links.ts","route":"/packages/vibestack/src/skill-links","symbols":["Agent"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Agent"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Project"]},{"relFile":"selftest/selftests/prototype-journey.ts","route":"/selftest/selftests/prototype-journey","symbols":["Project"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### Project
 
-*Data Shape* · [server.vibe:26](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L26)
+*Data Shape* · [server.vibe:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L26)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -25,7 +25,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 ### Agent
 
-*Data Shape* · [server.vibe:29–34](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L29-L34)
+*Data Shape* · [server.vibe:29–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L29-L34)
 
 An agent the studio can start on the sync prompt, and the link that opens its app on the same prompt.
 
@@ -39,7 +39,7 @@ An agent the studio can start on the sync prompt, and the link that opens its ap
 
 ### startStudio
 
-*Effect Function* · [server.vibe:687–763](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L687-L763)
+*Effect Function* · [server.vibe:687–763](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L687-L763)
 
 The studio's HTTP server on 127.0.0.1, at `port` or the next free one after it. `open` is the project shown first.
 
@@ -125,7 +125,7 @@ sequenceDiagram
 
 ### servingAt
 
-*Effect Function* · [server.vibe:767–780](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L767-L780)
+*Effect Function* · [server.vibe:767–780](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L767-L780)
 
 The address `.studio/serving.json` names, when the Studio there answers for `root`.
 
@@ -183,7 +183,7 @@ flowchart TD
 
 ### serve
 
-*Effect Function* · [server.vibe:786–808](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L786-L808)
+*Effect Function* · [server.vibe:786–808](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L786-L808)
 
 `spec studio [<directory>] [--port <n>] [--open]`: the selected project's spec tree, open until the program is stopped, its address in `.studio/serving.json` while it serves; opened in the browser from a terminal, or with `--open` (`pnpm dev` under Turborepo). When that file names a Studio of the project that answers, its address is shown and opened, and no second one starts.
 
@@ -238,7 +238,7 @@ sequenceDiagram
 
 #### Job
 
-*Data Shape* · [server.vibe:56](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L56)
+*Data Shape* · [server.vibe:56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L56)
 
 The process behind the session's job, and what it printed. The last of each kind is kept, for its log.
 
@@ -250,15 +250,15 @@ The process behind the session's job, and what it printed. The last of each kind
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`Refused`** | A request this server does not take, with its HTTP status. (payload `{ status: number; message: string; conflicts?: string[] }`) | [server.vibe:59](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L59) |
-| **`NotServing`** | `.studio/serving.json` names no Studio of the project that answers. (payload `{ cause: unknown }`) | [server.vibe:764](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L764) |
+| **`Refused`** | A request this server does not take, with its HTTP status. (payload `{ status: number; message: string; conflicts?: string[] }`) | [server.vibe:59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L59) |
+| **`NotServing`** | `.studio/serving.json` names no Studio of the project that answers. (payload `{ cause: unknown }`) | [server.vibe:764](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L764) |
 
 #### Type Definitions
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Kind`** | type | "check", "agent", "accept", or "build" | [server.vibe:54](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L54) |
-| **`SpawnCommand`** | type | `[string, string[]]` or [`ParsedCommand`](/packages/vibestack/src/run#parsedcommand) | [server.vibe:167](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L167) |
+| **`Kind`** | type | "check", "agent", "accept", or "build" | [server.vibe:54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L54) |
+| **`SpawnCommand`** | type | `[string, string[]]` or [`ParsedCommand`](/packages/vibestack/src/run#parsedcommand) | [server.vibe:167](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L167) |
 
 :::
 
@@ -266,7 +266,7 @@ The process behind the session's job, and what it printed. The last of each kind
 
 #### encodePart
 
-*Internal Helper* · [server.vibe:35](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L35)
+*Internal Helper* · [server.vibe:35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L35)
 
 Takes `s` (text); returns text.
 
@@ -274,7 +274,7 @@ Takes `s` (text); returns text.
 
 #### stringifyJson
 
-*Internal Helper* · [server.vibe:36](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L36)
+*Internal Helper* · [server.vibe:36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L36)
 
 Takes `value` and optional `space` (number); returns text.
 
@@ -282,7 +282,7 @@ Takes `value` and optional `space` (number); returns text.
 
 #### formatUsd
 
-*Internal Helper* · [server.vibe:37](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L37)
+*Internal Helper* · [server.vibe:37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L37)
 
 Takes `value`; returns text.
 
@@ -290,7 +290,7 @@ Takes `value`; returns text.
 
 #### AGENTS
 
-*Configuration Table* · [server.vibe:39–52](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L39-L52)
+*Configuration Table* · [server.vibe:39–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L39-L52)
 
 | Key | Value |
 | :--- | :--- |
@@ -299,7 +299,7 @@ Takes `value`; returns text.
 
 #### readable
 
-*Internal Helper* · [server.vibe:62–79](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L62-L79)
+*Internal Helper* · [server.vibe:62–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L62-L79)
 
 A line of an agent's JSON output, as a person would want to read it; undefined for bookkeeping.
 
@@ -362,7 +362,7 @@ flowchart TD
 
 #### messageOf
 
-*Internal Helper* · [server.vibe:82](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L82)
+*Internal Helper* · [server.vibe:82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L82)
 
 What went wrong, to show.
 
@@ -372,7 +372,7 @@ Returns whether `e instanceof Error` or `e instanceof Refused ? e.message : Stri
 
 #### json
 
-*Internal Helper* · [server.vibe:84–87](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L84-L87)
+*Internal Helper* · [server.vibe:84–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L84-L87)
 
 Takes `status` (number) and `body`; returns `HttpServerResponse.HttpServerResponse`.
 
@@ -380,7 +380,7 @@ Takes `status` (number) and `body`; returns `HttpServerResponse.HttpServerRespon
 
 #### TYPES
 
-*Configuration Table* · [server.vibe:88](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L88)
+*Configuration Table* · [server.vibe:88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L88)
 
 | Key | Value |
 | :--- | :--- |
@@ -391,7 +391,7 @@ Takes `status` (number) and `body`; returns `HttpServerResponse.HttpServerRespon
 
 #### STUDIO_SECURITY_HEADERS
 
-*Configuration Table* · [server.vibe:89–92](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L89-L92)
+*Configuration Table* · [server.vibe:89–92](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L89-L92)
 
 | Key | Value |
 | :--- | :--- |
@@ -400,7 +400,7 @@ Takes `status` (number) and `body`; returns `HttpServerResponse.HttpServerRespon
 
 #### protoRefused
 
-*Internal Helper* · [server.vibe:94](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L94)
+*Internal Helper* · [server.vibe:94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L94)
 
 Takes `e`; returns `Refused`.
 
@@ -408,7 +408,7 @@ Returns `e instanceof PrototypeError ? new Refused({ status: e.status, message: 
 
 #### parseJsonBody
 
-*Effect Function* · [server.vibe:98–109](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L98-L109)
+*Effect Function* · [server.vibe:98–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L98-L109)
 
 Takes `request` (`HttpServerRequest.HttpServerRequest`) and optional `maxBytes` (number); can fail with `Refused`.
 
@@ -456,7 +456,7 @@ flowchart TD
 
 #### handlePrototypeRequest
 
-*Effect Function* · [server.vibe:109–149](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L109-L149)
+*Effect Function* · [server.vibe:109–149](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L109-L149)
 
 Takes `projects` (list of [`Project`](#project)), `protoToken` (text), `request` (`HttpServerRequest.HttpServerRequest`), `url` (`URL`), and `host` (text); returns `HttpServerResponse.HttpServerResponse`; can fail with `Refused`.
 
@@ -501,7 +501,7 @@ sequenceDiagram
 
 #### handlePrototypeNotePost
 
-*Effect Function* · [server.vibe:149–155](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L149-L155)
+*Effect Function* · [server.vibe:149–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L149-L155)
 
 Takes `root` (text), `slot` (number), `protoToken` (text), `body`, and `protoTouched` (`PubSub.PubSub<void>`); returns `HttpServerResponse.HttpServerResponse`.
 
@@ -511,7 +511,7 @@ Takes `root` (text), `slot` (number), `protoToken` (text), `body`, and `protoTou
 
 #### watchPrototypes
 
-*Effect Function* · [server.vibe:155–167](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L155-L167)
+*Effect Function* · [server.vibe:155–167](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L155-L167)
 
 Takes `root` (text), `scope` (`Scope.Scope`), and `protoTouched` (`PubSub.PubSub<void>`).
 
@@ -519,7 +519,7 @@ Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { ;(try 
 
 #### normalizeCommand
 
-*Internal Helper* · [server.vibe:168–169](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L168-L169)
+*Internal Helper* · [server.vibe:168–169](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L168-L169)
 
 Takes `spec` (`SpawnCommand`); returns [`ParsedCommand`](/packages/vibestack/src/run#parsedcommand).
 
@@ -527,7 +527,7 @@ Returns `Array.isArray(spec) ? { command: spec[0], args: spec[1], env: {} } : sp
 
 #### makeSpawner
 
-*Internal Helper* · [server.vibe:172–187](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L172-L187)
+*Internal Helper* · [server.vibe:172–187](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L172-L187)
 
 A runner bound to `root` and the current `ChildProcessSpawner`, colours off.
 
@@ -552,7 +552,7 @@ sequenceDiagram
 
 #### handleReadOnlyPost
 
-*Effect Function* · [server.vibe:188–204](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L188-L204)
+*Effect Function* · [server.vibe:188–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L188-L204)
 
 Handle read-only POST endpoints that do not mutate session state.
 
@@ -588,7 +588,7 @@ flowchart TD
 
 #### handleReadOnlyGet
 
-*Effect Function* · [server.vibe:205–220](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L205-L220)
+*Effect Function* · [server.vibe:205–220](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L205-L220)
 
 Handle a request other than a POST that needs no session: the Components view's catalog (./page/Components.tsx), absent when the project has none, and the preview; any other is refused.
 
@@ -627,7 +627,7 @@ flowchart TD
 
 #### appendLog
 
-*Internal Helper* · [server.vibe:222–225](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L222-L225)
+*Internal Helper* · [server.vibe:222–225](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L222-L225)
 
 Takes `job` ([`Job`](#job)) and `line` (text).
 
@@ -635,7 +635,7 @@ Appends the line to the job's log, then if the job's log length exceeds the log 
 
 #### appendAppLog
 
-*Internal Helper* · [server.vibe:226–229](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L226-L229)
+*Internal Helper* · [server.vibe:226–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L226-L229)
 
 Takes `log` (list of text) and `line` (text).
 
@@ -643,7 +643,7 @@ Appends the line to the log, then if the log's length exceeds the app log limit 
 
 #### sseFrame
 
-*Internal Helper* · [server.vibe:230](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L230)
+*Internal Helper* · [server.vibe:230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L230)
 
 Takes `event` (text) and `data`; returns text.
 
@@ -651,7 +651,7 @@ Returns ``event: ${event}\ndata: ${stringifyJson(data)}\n\n``.
 
 #### viewJobs
 
-*Internal Helper* · [server.vibe:231–232](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L231-L232)
+*Internal Helper* · [server.vibe:231–232](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L231-L232)
 
 Takes `jobs` (map from `Kind` to `Job>`); returns map from `Kind` to `JobView>`.
 
@@ -659,7 +659,7 @@ Delegates to `Object.fromEntries(Object.entries(jobs).map(([kind, { fiber: _fibe
 
 #### parseJsonLine
 
-*Internal Helper* · [server.vibe:233](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L233)
+*Internal Helper* · [server.vibe:233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L233)
 
 Takes `text` (text).
 
@@ -667,7 +667,7 @@ Takes `text` (text).
 
 #### finishCheckResult
 
-*Internal Helper* · [server.vibe:235–259](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L235-L259)
+*Internal Helper* · [server.vibe:235–259](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L235-L259)
 
 Takes `found` (optional [`Check`](/packages/studio/src/project#check)), `custom` (yes/no flag), `now` ([`Check`](/packages/studio/src/project#check)), `job` ([`Job`](#job)), and `signOff` (yes/no flag); returns `{ check?: Check; verdict: Verdict; }`.
 
@@ -687,7 +687,7 @@ Takes `found` (optional [`Check`](/packages/studio/src/project#check)), `custom`
 
 #### restoreOwnedFiles
 
-*Effect Function* · [server.vibe:261–273](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L261-L273)
+*Effect Function* · [server.vibe:261–273](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L261-L273)
 
 Takes `files` (`FileSystem.FileSystem`), `path` (`Path.Path`), `root` (text), `owned` (map from text to text), and `now` (map from text to text); returns list of text.
 
@@ -702,7 +702,7 @@ Takes `files` (`FileSystem.FileSystem`), `path` (`Path.Path`), `root` (text), `o
 
 #### writePublishedFiles
 
-*Effect Function* · [server.vibe:273–279](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L273-L279)
+*Effect Function* · [server.vibe:273–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L273-L279)
 
 Takes `files` (`FileSystem.FileSystem`), `path` (`Path.Path`), `root` (text), `body` ([`Publish`](/packages/studio/src/project#publish)), and `disk` (map from text to text).
 
@@ -718,7 +718,7 @@ Takes `files` (`FileSystem.FileSystem`), `path` (`Path.Path`), `root` (text), `b
 
 #### savePublishManifest
 
-*Effect Function* · [server.vibe:284–294](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L284-L294)
+*Effect Function* · [server.vibe:284–294](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L284-L294)
 
 Takes `files` (`FileSystem.FileSystem`), `path` (`Path.Path`), `root` (text), `state`, and `manifest` (`{ changes: readonly unknown[] }`).
 
@@ -732,7 +732,7 @@ Takes `files` (`FileSystem.FileSystem`), `path` (`Path.Path`), `root` (text), `s
 
 #### watchSpecsDir
 
-*Effect Function* · [server.vibe:294–302](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L294-L302)
+*Effect Function* · [server.vibe:294–302](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L294-L302)
 
 Takes `root` (text), `onWatcher` (function returning nothing), and `onChange` (function returning `Effect.Effect<void, unknown, never>`).
 
@@ -740,7 +740,7 @@ Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { const 
 
 #### makePathChecker
 
-*Effect Function* · [server.vibe:305–314](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L305-L314)
+*Effect Function* · [server.vibe:305–314](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L305-L314)
 
 Returns function returning `Effect<boolean, never, never>`.
 
@@ -748,7 +748,7 @@ Obtains the `ChildProcessSpawner` service, sets the available to `new Map<string
 
 #### setDirtyState
 
-*Effect Function* · [server.vibe:310–326](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L310-L326)
+*Effect Function* · [server.vibe:310–326](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L310-L326)
 
 Takes `session` (`{ readonly get: () => Effect.Effect<Session, never, never> }`), `act` (function returning `Effect.Effect<Session, Refused, never>`), and `unpublished`; returns `{ session: any; }`; can fail with `Refused`.
 
@@ -783,7 +783,7 @@ flowchart TD
 
 #### buildEventStream
 
-*Internal Helper* · [server.vibe:326–351](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L326-L351)
+*Internal Helper* · [server.vibe:326–351](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L326-L351)
 
 Takes `ticks` (`PubSub.PubSub<void>`), `sessionChanges` (`Stream.Stream<Session>`), `touched` (`PubSub.PubSub<void>`), `protoTouched` (`PubSub.PubSub<void>`), `jobFrame` (function returning `Effect.Effect<string, never, never>`), `onOpen` (function returning `Effect.Effect<void, never, never>`), and `onClose` (function returning `Effect.Effect<void, never, never>`).
 
@@ -791,7 +791,7 @@ Delegates to `Stream.unwrap(()=> { return $gen(function* () { ;try onOpen() cons
 
 #### makeTrackedEventStream
 
-*Internal Helper* · [server.vibe:351–391](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L351-L391)
+*Internal Helper* · [server.vibe:351–391](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L351-L391)
 
 Takes `ticks` (`PubSub.PubSub<void>`), `session` (`{ readonly get: () => Effect.Effect<Session, never, never>;…`), `touched` (`PubSub.PubSub<void>`), `protoTouched` (`PubSub.PubSub<void>`), `lock` (`Semaphore.Semaphore`), `discardIfUnpublished` (function returning `Effect.Effect<void, never, never>`), and `readPayload` (function returning `{ revision: number; jobs: Partial<Record<Kind, JobVie…`).
 
@@ -803,7 +803,7 @@ Takes `ticks` (`PubSub.PubSub<void>`), `session` (`{ readonly get: () => Effect.
 
 #### studio
 
-*Internal Helper* · [server.vibe:392–683](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L392-L683)
+*Internal Helper* · [server.vibe:392–683](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/server.vibe#L392-L683)
 
 One project's studio: its session, its jobs, and the HTTP handler its page talks to. Lives as long as the scope.
 

@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Supplies the server-side test driver and options that let the fullstack example's tests exercise the backend directly.
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/test/drivers/server.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts","kind":"TypeScript","revision":"f5e7b98ee291","exportedCount":2,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/test/drivers/server.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts","kind":"TypeScript","revision":"f5e7b98ee291","exportedCount":2,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ### driver
 
-*Configuration Table* · [server.ts:18–31](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts#L18-L31)
+*Configuration Table* · [server.ts:18–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts#L18-L31)
 
 | Key | Value |
 | :--- | :--- |
@@ -41,7 +41,7 @@ flowchart LR
 
 ### options
 
-*Configuration Table* · [server.ts:34](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts#L34)
+*Configuration Table* · [server.ts:34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts#L34)
 
 One server, so one key; a write to disk per request keeps the walks few.
 
@@ -55,25 +55,25 @@ One server, so one key; a write to disk per request keeps the walks few.
 
 #### directory
 
-*Internal Helper* · [server.ts:12](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts#L12)
+*Internal Helper* · [server.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts#L12)
 
 Calls `mkdtempSync(join(tmpdir(), "server-"))`.
 
 #### file
 
-*Internal Helper* · [server.ts:14](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts#L14)
+*Internal Helper* · [server.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts#L14)
 
 Builds a temporary path alongside the destination.
 
 #### start
 
-*Internal Helper* · [server.ts:15](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts#L15)
+*Internal Helper* · [server.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts#L15)
 
 Delegates to `ManagedRuntime.make(Layer.provideMerge(served(file()), NodeServices.layer))`.
 
 #### app
 
-*Internal Helper* · [server.ts:16](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/server.ts#L16)
+*Internal Helper* · [server.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/drivers/server.ts#L16)
 
 Calls `start()`.
 

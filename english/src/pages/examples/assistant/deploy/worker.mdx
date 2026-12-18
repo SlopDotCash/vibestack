@@ -10,13 +10,13 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Implements the Cloudflare Durable Object that persists assistant state in tables, serves it, and cleans up smoke-test data via alarms.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts","kind":"TypeScript","revision":"5b149304839a","exportedCount":9,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts","kind":"TypeScript","revision":"5b149304839a","exportedCount":9,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
 ### AssistantDO
 
-*Class* · [worker.ts:126–307](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L126-L307)
+*Class* · [worker.ts:126–307](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L126-L307)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -27,7 +27,7 @@ Implements the Cloudflare Durable Object that persists assistant state in tables
 
 ### AssistantDO.hasTables
 
-*Exported Function* · [worker.ts:130–142](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L130-L142)
+*Exported Function* · [worker.ts:130–142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L130-L142)
 
 Returns yes/no flag.
 
@@ -61,7 +61,7 @@ Returns false.
 
 ### AssistantDO.ensureTables
 
-*Exported Function* · [worker.ts:144–153](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L144-L153)
+*Exported Function* · [worker.ts:144–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L144-L153)
 
 Validates conditions across 4 steps.
 
@@ -76,7 +76,7 @@ Validates conditions across 4 steps.
 
 ### AssistantDO.ensureLoaded
 
-*Exported Function* · [worker.ts:155–203](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L155-L203)
+*Exported Function* · [worker.ts:155–203](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L155-L203)
 
 Takes `createIfMissing` (yes/no flag); returns `{ state: Model.Assistant; done: RedactedEffect[]; receipts: Set<number>; }`.
 
@@ -153,7 +153,7 @@ Validates conditions across 14 steps.
 
 ### AssistantDO.commit
 
-*Exported Function* · [worker.ts:205–229](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L205-L229)
+*Exported Function* · [worker.ts:205–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L205-L229)
 
 Takes `nextState` (`Model.Assistant`), `addedDone` (list of [`RedactedEffect`](/examples/assistant/deploy/lib)), and `addedReceipts` (list of number).
 
@@ -198,7 +198,7 @@ Updates `this.cache = { state: nextState, done: nextDone, receipts: nextReceipts
 
 ### AssistantDO.getState
 
-*Exported Function* · [worker.ts:231–234](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L231-L234)
+*Exported Function* · [worker.ts:231–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L231-L234)
 
 Asynchronously returns [`PublicAssistantState`](/examples/assistant/deploy/lib#publicassistantstate).
 
@@ -206,7 +206,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `toPublicState(current.state
 
 ### AssistantDO.purgeSmoke
 
-*Exported Function* · [worker.ts:236–240](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L236-L240)
+*Exported Function* · [worker.ts:236–240](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L236-L240)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -218,7 +218,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `toPublicState(current.state
 
 ### AssistantDO.alarm
 
-*Exported Function* · [worker.ts:242–246](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L242-L246)
+*Exported Function* · [worker.ts:242–246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L242-L246)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -230,7 +230,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `toPublicState(current.state
 
 ### AssistantDO.hear
 
-*Exported Function* · [worker.ts:248–306](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L248-L306)
+*Exported Function* · [worker.ts:248–306](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L248-L306)
 
 Takes `session` (text), `payload`, and `by` (`Model.Actor`); asynchronously returns `HearResult`.
 
@@ -326,7 +326,7 @@ Validates conditions across 15 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`HearResult`** | type | `{ readonly ok: true; readonly state: PublicAssistantState; readonly refused: readonly s… \| { readonly ok: false; readonly status: 400 \| 403 \| 409; readonly error: string; }` | [worker.ts:18–28](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L18-L28) |
+| **`HearResult`** | type | `{ readonly ok: true; readonly state: PublicAssistantState; readonly refused: readonly s… \| { readonly ok: false; readonly status: 400 \| 403 \| 409; readonly error: string; }` | [worker.ts:18–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L18-L28) |
 
 :::
 
@@ -334,7 +334,7 @@ Validates conditions across 15 steps.
 
 #### securityHeaders
 
-*Configuration Table* · [worker.ts:32–36](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L32-L36)
+*Configuration Table* · [worker.ts:32–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L32-L36)
 
 | Key | Value |
 | :--- | :--- |
@@ -344,7 +344,7 @@ Validates conditions across 15 steps.
 
 #### jsonResponse
 
-*Internal Helper* · [worker.ts:50–51](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L50-L51)
+*Internal Helper* · [worker.ts:50–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L50-L51)
 
 Takes `body` and optional `status` (number); returns `Response`.
 
@@ -352,7 +352,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 #### refusal
 
-*Internal Helper* · [worker.ts:76–80](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L76-L80)
+*Internal Helper* · [worker.ts:76–80](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L76-L80)
 
 Takes `state` (`Model.Assistant`), `type` (`Model.Event["type"]`), and `by` (`Model.Actor`); returns `HearResult`.
 
@@ -360,7 +360,7 @@ Returns an object containing `ok`, `status`, `error`, and `by`.
 
 #### readJsonBounded
 
-*Internal Helper* · [worker.ts:82–124](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L82-L124)
+*Internal Helper* · [worker.ts:82–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/worker.ts#L82-L124)
 
 Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
 

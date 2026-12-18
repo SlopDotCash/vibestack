@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # memory.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/memory.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts","kind":"TypeScript","revision":"039e505e9730","exportedCount":31,"internalCount":27,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/pack-page.ts","route":"/packages/studio/pack-page","symbols":["writeWhole"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["programKey","writeWhole"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["isPidAlive","tryLock","writeWhole"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/design/project.ts","route":"/packages/vibestack/src/design/project","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["isPidAlive"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["tryLock","writeWhole"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["tryLock","writeWhole"]},{"relFile":"packages/vibestack/src/memory-preload.ts","route":"/packages/vibestack/src/memory-preload","symbols":["MEMORY_DIR","taskKeyHere","withoutPreload"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["tryLock"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/memory.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts","kind":"TypeScript","revision":"039e505e9730","exportedCount":31,"internalCount":27,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/pack-page.ts","route":"/packages/studio/pack-page","symbols":["writeWhole"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["programKey","writeWhole"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["isPidAlive","tryLock","writeWhole"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/design/project.ts","route":"/packages/vibestack/src/design/project","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["isPidAlive"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["writeWhole"]},{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["tryLock","writeWhole"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["tryLock","writeWhole"]},{"relFile":"packages/vibestack/src/memory-preload.ts","route":"/packages/vibestack/src/memory-preload","symbols":["MEMORY_DIR","taskKeyHere","withoutPreload"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["tryLock"]}]}} />
 
 ### Data Shape Relationships
 
@@ -65,7 +65,7 @@ classDiagram
 
 ### Level
 
-*Data Shape* · [memory.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L25)
+*Data Shape* · [memory.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L25)
 
 A cgroup level that limits memory: its directory and the smaller of its memory.max and memory.high.
 
@@ -76,7 +76,7 @@ A cgroup level that limits memory: its directory and the smaller of its memory.m
 
 ### LeaseRecord
 
-*Data Shape* · [memory.ts:265–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L265-L279)
+*Data Shape* · [memory.ts:265–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L265-L279)
 
 A program admitted or asking, as every other program that asks sees it. `owner` took it, and `started` and `boot` name that process so a reused process id is not mistaken for it; `chain` is the owner and every process above it, so a lease whose program is above another's owner holds that lease within it; `cgroup` is the owner's innermost limiting cgroup. A lease `waiting` is not admitted yet, and `seen` says when it last asked. Once its program started, `pid` is that program, `rss` what its tree holds resident now, and `peak` what it held at most outside separately leased trees.
 
@@ -98,7 +98,7 @@ A program admitted or asking, as every other program that asks sees it. `owner` 
 
 ### Asking
 
-*Data Shape* · [memory.ts:282](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L282)
+*Data Shape* · [memory.ts:282](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L282)
 
 A lease asking for room: its estimate, its owner's chain, when it first asked and its file, which breaks ties in that order.
 
@@ -111,7 +111,7 @@ A lease asking for room: its estimate, its owner's chain, when it first asked an
 
 ### Lease
 
-*Data Shape* · [memory.ts:444–449](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L444-L449)
+*Data Shape* · [memory.ts:444–449](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L444-L449)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -120,7 +120,7 @@ A lease asking for room: its estimate, its owner's chain, when it first asked an
 
 ### PRIOR_BYTES
 
-*Exported Function* · [memory.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L18)
+*Exported Function* · [memory.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L18)
 
 What a program no run has measured yet is expected to take at its peak.
 
@@ -132,7 +132,7 @@ Sets the prior bytes (`PRIOR_BYTES`) to `2.5 * GB`.
 
 ### writeWhole
 
-*Exported Function* · [memory.ts:31–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L31-L43)
+*Exported Function* · [memory.ts:31–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L31-L43)
 
 Write a file whole or not at all: to a file of its own beside it, then renamed into place.
 
@@ -176,7 +176,7 @@ Runs with guaranteed cleanup:
 
 ### isPidAlive
 
-*Exported Function* · [memory.ts:46–54](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L46-L54)
+*Exported Function* · [memory.ts:46–54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L46-L54)
 
 Whether a process with id `pid` is still running (`EPERM` counts as alive: another user's live process).
 
@@ -195,7 +195,7 @@ Takes `pid` (number); returns yes/no flag.
 
 ### tryLock
 
-*Exported Function* · [memory.ts:60–124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L60-L124)
+*Exported Function* · [memory.ts:60–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L60-L124)
 
 Take `file` as a lock held by this process, taking over one whose holder has ended; returns what releases it, or the holder's process id when a running process holds it.
 
@@ -274,7 +274,7 @@ Returns `isPidAlive(finalHolder) ? finalHolder : -1`.
 
 ### limitedLevels
 
-*Exported Function* · [memory.ts:129–141](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L129-L141)
+*Exported Function* · [memory.ts:129–141](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L129-L141)
 
 Pure. The levels of the cgroup `/proc/self/cgroup` names that limit memory, innermost first; none outside cgroup v2.
 
@@ -344,7 +344,7 @@ Returns the levels.
 
 ### limitOf
 
-*Exported Function* · [memory.ts:144–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L144-L147)
+*Exported Function* · [memory.ts:144–147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L144-L147)
 
 Pure. The smaller of a cgroup's memory.max and memory.high, or none where both are "max" or missing.
 
@@ -354,7 +354,7 @@ Filters `["memory.max", "memory.high"].map((name) => Number(readFile(path.join(d
 
 ### estimateFor
 
-*Exported Function* · [memory.ts:151–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L151-L153)
+*Exported Function* · [memory.ts:151–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L151-L153)
 
 Pure. What a program that peaked at `peaks` before is expected to take: a fifth more, never past the limit; the prior when it never ran.
 
@@ -366,7 +366,7 @@ Takes the smaller of `limit` and `learned === undefined ? PRIOR_BYTES : learned 
 
 ### learnedAfter
 
-*Exported Function* · [memory.ts:156–158](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L156-L158)
+*Exported Function* · [memory.ts:156–158](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L156-L158)
 
 Pure. A program's learned peak after a run that peaked at `peak`: up at once, down a little at a time.
 
@@ -378,7 +378,7 @@ Delegates to `Math.round(Math.max(peak, (previous ?? 0) * 0.85))`.
 
 ### parseProcStatus
 
-*Exported Function* · [memory.ts:163–169](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L163-L169)
+*Exported Function* · [memory.ts:163–169](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L163-L169)
 
 Pure. Parse the parent PID, resident bytes and swapped bytes from `/proc/<pid>/status`.
 
@@ -396,7 +396,7 @@ Takes `status` (text); returns optional [`ProcStatus`](#procstatus).
 
 ### treeMemory
 
-*Exported Function* · [memory.ts:202–213](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L202-L213)
+*Exported Function* · [memory.ts:202–213](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L202-L213)
 
 Pure. The memory of `pid` and everything under it.
 
@@ -431,7 +431,7 @@ Delegates to `sumTree(pid, leased, (next) => { const status = table.get(next); r
 
 ### subtreeMemory
 
-*Exported Function* · [memory.ts:219–227](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L219-L227)
+*Exported Function* · [memory.ts:219–227](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L219-L227)
 
 Pure. The memory of `pid` and everything under it, read only along its tree: each process's children from `/proc/<pid>/task/<tid>/children`.
 
@@ -441,7 +441,7 @@ Delegates to `sumTree(pid, leased, (next) => { const status = parseProcStatus(re
 
 ### startTimeOf
 
-*Exported Function* · [memory.ts:239–242](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L239-L242)
+*Exported Function* · [memory.ts:239–242](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L239-L242)
 
 Pure. A process's start time, in clock ticks since boot, from its `/proc/<pid>/stat`; with the boot, it names one process for good.
 
@@ -451,7 +451,7 @@ Returns nothing (`undefined`) when the stat is missing, otherwise returns `stat.
 
 ### STALE_WAITER_MS
 
-*Exported Function* · [memory.ts:285](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L285)
+*Exported Function* · [memory.ts:285](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L285)
 
 A waiting lease that has not asked again for this long has stopped asking: its owner is stuck or about to end.
 
@@ -461,7 +461,7 @@ Sets the stale waiter milliseconds (`STALE_WAITER_MS`) to `10_000`.
 
 ### marginAt
 
-*Exported Function* · [memory.ts:288](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L288)
+*Exported Function* · [memory.ts:288](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L288)
 
 Pure. The margin kept free at a level: a twentieth of its limit, at least half a gigabyte.
 
@@ -473,7 +473,7 @@ Takes the larger of `512 * 1024 ** 2` and `limit * 0.05`.
 
 ### admitsNow
 
-*Exported Function* · [memory.ts:306–326](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L306-L326)
+*Exported Function* · [memory.ts:306–326](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L306-L326)
 
 Pure. Whether `me` may start now, beside `leases` (mine among them or not), given what each of my limiting cgroup levels has left (`room`, innermost first). A lease whose program holds another lease within its tree (a turbo task whose `vibestack check` asks for each program) is accounted by those leases, the finer ones, and one whose only leases within wait is not growing. A lease above me is mine to be within. Every other admitted lease is expected to grow by what it was estimated beyond what its tree holds. Programs ask in turn, level by level. A program inside admitted ones (a test's own run inside a turbo task) asks before every program that is not, since what is admitted cannot finish without it; among each kind the one that asked first goes first. At a level where nothing admitted runs and no one is ahead of me, I fit, whatever I am expected to take, so a program that never fits still runs once it is alone. At every other level the room left must cover me, what the leases there may still grow by, the first program ahead of me there inside admitted ones and the first that is not (so a large program is not passed over forever), and the margin. Another run's leases count only at the levels it shares with mine, such as the slice every run on a box sits in.
 
@@ -497,7 +497,7 @@ Takes `me` ([`Asking`](#asking)), `leases` (list of `(LeaseRecord & { file: stri
 
 ### pollDelay
 
-*Exported Function* · [memory.ts:329](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L329)
+*Exported Function* · [memory.ts:329](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L329)
 
 Pure. How long a waiting lease sleeps before asking again: longer the more wait, so many waiters do not crowd /proc and the lease files.
 
@@ -507,7 +507,7 @@ Takes the smaller of `5_000` and `500 + 50 * waiting`.
 
 ### MEMORY_DIR
 
-*Exported Function* · [memory.ts:334](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L334)
+*Exported Function* · [memory.ts:334](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L334)
 
 The variable that says where learned peaks and leases are kept, which a turbo task's preload sets from its address.
 
@@ -517,7 +517,7 @@ Sets the memory directory (`MEMORY_DIR`) to "VIBESTACK_MEMORY_DIR".
 
 ### memoryDir
 
-*Exported Function* · [memory.ts:337–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L337-L338)
+*Exported Function* · [memory.ts:337–338](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L337-L338)
 
 Where learned peaks and leases are kept: `VIBESTACK_MEMORY_DIR`, or vibestack's part of the cache.
 
@@ -527,7 +527,7 @@ Returns whether `process.env[MEMORY_DIR]` or `path.join(process.env.XDG_CACHE_HO
 
 ### memoryLimited
 
-*Exported Function* · [memory.ts:386](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L386)
+*Exported Function* · [memory.ts:386](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L386)
 
 Whether something limits this process's memory, so leases are taken at all.
 
@@ -537,7 +537,7 @@ Returns whether `domain()` is not null.
 
 ### withPreload
 
-*Exported Function* · [memory.ts:389–391](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L389-L391)
+*Exported Function* · [memory.ts:389–391](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L389-L391)
 
 Pure. The environment a turbo run's tasks start with where memory is limited: `preload` imported into each task's first Node process.
 
@@ -549,7 +549,7 @@ Returns an object containing `NODE_OPTIONS` and `preload`.
 
 ### withoutPreload
 
-*Exported Function* · [memory.ts:394–399](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L394-L399)
+*Exported Function* · [memory.ts:394–399](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L394-L399)
 
 Pure. `NODE_OPTIONS` without the import of the module at `url`, so the processes a task starts do not load it again.
 
@@ -580,7 +580,7 @@ Returns whether the kept exists or undefined exists.
 
 ### placeOf
 
-*Exported Function* · [memory.ts:411–423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L411-L423)
+*Exported Function* · [memory.ts:411–423](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L411-L423)
 
 Pure. Where `dir` is: the repository it belongs to, named by its main checkout so that every worktree of it is the same repository, and its path within its own checkout. Directories in no repository are one place.
 
@@ -598,7 +598,7 @@ Takes `dir` (text), `readFile` (optional function returning text), and `exists` 
 
 ### taskKey
 
-*Exported Function* · [memory.ts:429–433](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L429-L433)
+*Exported Function* · [memory.ts:429–433](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L429-L433)
 
 Pure. The name a turbo task's memory is learned under: its place and its script, as `pnpm run <script>` there runs it.
 
@@ -616,7 +616,7 @@ Takes `place` (`{ repo: string; within: string }`) and `argv` (list of text); re
 
 ### taskKeyHere
 
-*Exported Function* · [memory.ts:436](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L436)
+*Exported Function* · [memory.ts:436](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L436)
 
 The name a turbo task running in `cwd` is learned under.
 
@@ -626,7 +626,7 @@ Delegates to `taskKey(placeHere(cwd), argv)` (Pure. The name a turbo task's memo
 
 ### programKey
 
-*Exported Function* · [memory.ts:439–442](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L439-L442)
+*Exported Function* · [memory.ts:439–442](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L439-L442)
 
 The name a program is learned under: the place it is run for (the check's own directory by default), the program and what it is asked to do.
 
@@ -636,7 +636,7 @@ Calls `placeHere(dir)`, then joins `[`$\{place.repo\}:$\{place.within\}`, keyWor
 
 ### lease
 
-*Exported Function* · [memory.ts:500–512](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L500-L512)
+*Exported Function* · [memory.ts:500–512](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L500-L512)
 
 Waits until a program known as `key` may start where memory is limited, then holds its place until `release`. Resolves at once where nothing limits memory, or when `signal` aborts.
 
@@ -657,7 +657,7 @@ Takes `key` (text) and optional `signal` (`AbortSignal`); asynchronously returns
 
 ### requestMemory
 
-*Exported Function* · [memory.ts:523–569](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L523-L569)
+*Exported Function* · [memory.ts:523–569](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L523-L569)
 
 One place in memory admission order, advertised only while the program can start.
 
@@ -709,7 +709,7 @@ Takes `key` (text); returns [`MemoryRequest`](#memoryrequest).
 
 #### ProcStatus
 
-*Data Shape* · [memory.ts:160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L160)
+*Data Shape* · [memory.ts:160](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L160)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -719,7 +719,7 @@ Takes `key` (text); returns [`MemoryRequest`](#memoryrequest).
 
 #### Domain
 
-*Data Shape* · [memory.ts:331](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L331)
+*Data Shape* · [memory.ts:331](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L331)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -729,7 +729,7 @@ Takes `key` (text); returns [`MemoryRequest`](#memoryrequest).
 
 #### Holding
 
-*Data Shape* · [memory.ts:454](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L454)
+*Data Shape* · [memory.ts:454](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L454)
 
 A lease this process holds on a started program, with what it measured.
 
@@ -742,7 +742,7 @@ A lease this process holds on a started program, with what it measured.
 
 #### MemoryRequest
 
-*Data Shape* · [memory.ts:514–518](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L514-L518)
+*Data Shape* · [memory.ts:514–518](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L514-L518)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -756,7 +756,7 @@ A lease this process holds on a started program, with what it measured.
 
 #### read
 
-*Internal Helper* · [memory.ts:28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L28)
+*Internal Helper* · [memory.ts:28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L28)
 
 Takes `file` (text); returns optional text.
 
@@ -764,7 +764,7 @@ Takes `file` (text); returns optional text.
 
 #### stripTrailingSlash
 
-*Internal Helper* · [memory.ts:126](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L126)
+*Internal Helper* · [memory.ts:126](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L126)
 
 Takes `dir` (text); returns text.
 
@@ -772,7 +772,7 @@ Returns whether its length exceeds `1 ? dir.replace(/\/+$/, "") : dir`.
 
 #### processTable
 
-*Internal Helper* · [memory.ts:172–182](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L172-L182)
+*Internal Helper* · [memory.ts:172–182](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L172-L182)
 
 Every process's parent and memory, from /proc.
 
@@ -804,7 +804,7 @@ flowchart TD
 
 #### sumTree
 
-*Internal Helper* · [memory.ts:185–199](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L185-L199)
+*Internal Helper* · [memory.ts:185–199](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L185-L199)
 
 Pure. Resident bytes for admission, and the task's resident and swapped bytes for peak learning, from one sample.
 
@@ -843,7 +843,7 @@ flowchart TD
 
 #### listDir
 
-*Internal Helper* · [memory.ts:229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L229)
+*Internal Helper* · [memory.ts:229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L229)
 
 Takes `dir` (text); returns optional list of text.
 
@@ -851,7 +851,7 @@ Takes `dir` (text); returns optional list of text.
 
 #### measureTree
 
-*Internal Helper* · [memory.ts:235–236](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L235-L236)
+*Internal Helper* · [memory.ts:235–236](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L235-L236)
 
 What `pid`'s tree holds now.
 
@@ -861,7 +861,7 @@ Returns `LISTS_CHILDREN ? subtreeMemory(pid, read, listDir, leased) : treeMemory
 
 #### chainOf
 
-*Internal Helper* · [memory.ts:245–254](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L245-L254)
+*Internal Helper* · [memory.ts:245–254](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L245-L254)
 
 The process and every process above it.
 
@@ -877,7 +877,7 @@ Takes `pid` (number); returns list of number.
 
 #### BOOT
 
-*Internal Helper* · [memory.ts:256](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L256)
+*Internal Helper* · [memory.ts:256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L256)
 
 Returns text.
 
@@ -885,7 +885,7 @@ Trims whitespace from `(read("/proc/sys/kernel/random/boot_id") ?? "")`.
 
 #### domain
 
-*Internal Helper* · [memory.ts:341–358](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L341-L358)
+*Internal Helper* · [memory.ts:341–358](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L341-L358)
 
 Returns [`Domain`](#domain) or none.
 
@@ -933,7 +933,7 @@ flowchart TD
 
 #### levelNow
 
-*Internal Helper* · [memory.ts:361–365](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L361-L365)
+*Internal Helper* · [memory.ts:361–365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L361-L365)
 
 A level as it is now: its limit, which a box raises as other runs end, and what it has left below it.
 
@@ -943,7 +943,7 @@ Sets the limit to `limitOf(level.dir, read)` (falling back to its limit), parses
 
 #### holds
 
-*Internal Helper* · [memory.ts:368–369](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L368-L369)
+*Internal Helper* · [memory.ts:368–369](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L368-L369)
 
 Whether the process a lease names is the one that took it.
 
@@ -953,7 +953,7 @@ Returns whether its boot is the boot ([`BOOT`](#boot)) and its started is presen
 
 #### liveLeases
 
-*Internal Helper* · [memory.ts:372–383](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L372-L383)
+*Internal Helper* · [memory.ts:372–383](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L372-L383)
 
 The leases whose owners still run; those of ended owners are removed, and the peak their program reached is learned.
 
@@ -963,7 +963,7 @@ Delegates to `(listDir(where.leases) ?? []).filter((name) => name.endsWith(".jso
 
 #### keyWord
 
-*Internal Helper* · [memory.ts:405](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L405)
+*Internal Helper* · [memory.ts:405](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L405)
 
 Pure. A word of a key: a script, subcommand or file name, and nothing else (inline code, a message), which would make every run's key new.
 
@@ -973,7 +973,7 @@ Returns /^[\w@.:+/-]\{1,80\}$/.test(word) ? word : ".
 
 #### placeHere
 
-*Internal Helper* · [memory.ts:426](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L426)
+*Internal Helper* · [memory.ts:426](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L426)
 
 Takes `dir` (text); returns `{ repo: string; within: string; }`.
 
@@ -981,7 +981,7 @@ Returns `places.get(dir)` (falling back to `places.set(dir, placeOf(dir, read, f
 
 #### leasedPrograms
 
-*Internal Helper* · [memory.ts:459–469](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L459-L469)
+*Internal Helper* · [memory.ts:459–469](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L459-L469)
 
 The programs admitted and tracked under leases in `dir`.
 
@@ -1009,7 +1009,7 @@ flowchart TD
 
 #### sample
 
-*Internal Helper* · [memory.ts:475–488](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L475-L488)
+*Internal Helper* · [memory.ts:475–488](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L475-L488)
 
 Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. Its peak includes swap and excludes programs admitted under their own leases.
 
@@ -1055,7 +1055,7 @@ flowchart TD
 
 #### sampleAll
 
-*Internal Helper* · [memory.ts:491–494](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L491-L494)
+*Internal Helper* · [memory.ts:491–494](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L491-L494)
 
 Samples every lease this process holds, reading the lease files at most once.
 
@@ -1067,7 +1067,7 @@ Takes `dir` (text).
 
 #### holdLease
 
-*Internal Helper* · [memory.ts:571–593](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L571-L593)
+*Internal Helper* · [memory.ts:571–593](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L571-L593)
 
 Takes `where` ([`Domain`](#domain)), `file` (text), and `record` ([`LeaseRecord`](#leaserecord)); returns [`Lease`](#lease).
 
@@ -1093,7 +1093,7 @@ Takes `where` ([`Domain`](#domain)), `file` (text), and `record` ([`LeaseRecord`
 
 #### readPeaks
 
-*Internal Helper* · [memory.ts:595–607](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L595-L607)
+*Internal Helper* · [memory.ts:595–607](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L595-L607)
 
 Takes `file` (text); returns map from text to number.
 
@@ -1109,7 +1109,7 @@ Takes `file` (text); returns map from text to number.
 
 #### sleepAbortable
 
-*Internal Helper* · [memory.ts:609–621](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L609-L621)
+*Internal Helper* · [memory.ts:609–621](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L609-L621)
 
 Takes `ms` (number) and optional `signal` (`AbortSignal`).
 
@@ -1117,7 +1117,7 @@ If `signal?.aborted`, delegates to `Promise.resolve()`, then returns `new Promis
 
 #### tryAdmitLock
 
-*Internal Helper* · [memory.ts:623–630](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L623-L630)
+*Internal Helper* · [memory.ts:623–630](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L623-L630)
 
 Takes `dir` (text); returns optional function returning `void)`.
 
@@ -1130,7 +1130,7 @@ Takes `dir` (text); returns optional function returning `void)`.
 
 #### sleepBrief
 
-*Internal Helper* · [memory.ts:632–634](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L632-L634)
+*Internal Helper* · [memory.ts:632–634](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L632-L634)
 
 Takes `ms` (number).
 
@@ -1138,7 +1138,7 @@ Calls `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`.
 
 #### writePeakLocked
 
-*Internal Helper* · [memory.ts:637–665](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/memory.ts#L637-L665)
+*Internal Helper* · [memory.ts:637–665](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory.ts#L637-L665)
 
 Takes `peaksFile` (text), `key` (text), and `peak` (number).
 

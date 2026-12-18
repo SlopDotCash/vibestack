@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # gen.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/gen.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts","kind":"TypeScript","revision":"dfdb456fdde5","exportedCount":5,"internalCount":2,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Model"]},{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["Model"]},{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Model"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["Model"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["Model"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["Model"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["Model"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Model"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Model"]},{"relFile":"packages/vibestack/src/stories/analyze.ts","route":"/packages/vibestack/src/stories/analyze","symbols":["Model"]},{"relFile":"packages/vibestack/src/stories/variants.ts","route":"/packages/vibestack/src/stories/variants","symbols":["Model"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/gen.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts","kind":"TypeScript","revision":"dfdb456fdde5","exportedCount":5,"internalCount":2,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Model"]},{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["Model"]},{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Model"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["Model"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["Model"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["Model"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["Model"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Model"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Model"]},{"relFile":"packages/vibestack/src/stories/analyze.ts","route":"/packages/vibestack/src/stories/analyze","symbols":["Model"]},{"relFile":"packages/vibestack/src/stories/variants.ts","route":"/packages/vibestack/src/stories/variants","symbols":["Model"]}]}} />
 
 ## Architecture
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ### Model
 
-*Data Shape* · [gen.ts:25–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L25-L65)
+*Data Shape* · [gen.ts:25–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L25-L65)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -54,7 +54,7 @@ flowchart LR
 
 ### Origin
 
-*Data Shape* · [gen.ts:108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L108)
+*Data Shape* · [gen.ts:108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L108)
 
 Where a definition came from in the spec, for doc comments and diagnostics.
 
@@ -65,7 +65,7 @@ Where a definition came from in the spec, for doc comments and diagnostics.
 
 ### kindModel
 
-*Exported Function* · [gen.ts:71–105](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L71-L105)
+*Exported Function* · [gen.ts:71–105](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L71-L105)
 
 The model of a kind: what it declares, and nothing to generate, simulate or prove. Quint evaluates a kind's rules on its instances, and no program runs them.
 
@@ -101,7 +101,7 @@ Sets the ir to an object containing `name`, `imports`, `links`, `localTypedefs`,
 
 ### taken
 
-*Exported Function* · [gen.ts:119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L119)
+*Exported Function* · [gen.ts:119](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L119)
 
 Whether a name is one gen, TypeScript or an Effect adapter keeps for itself, which a spec's instance cannot take either.
 
@@ -111,7 +111,7 @@ Returns whether the taken (`TAKEN`) already contains `n` or `GENERATED.test(n)` 
 
 ### generate
 
-*Exported Function* · [gen.ts:180–451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L180-L451)
+*Exported Function* · [gen.ts:180–451](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L180-L451)
 
 Takes `ir` (`Json`), `name` (text), `source` (text), `origin` (optional function returning [`Origin`](#origin)), and `deps` (map from text to [`Model`](#model)); returns [`Model`](#model).
 
@@ -264,7 +264,7 @@ Validates conditions and iterates over entries across 86 steps.
 
 #### concreteWitnesses
 
-*Internal Helper* · [gen.ts:125–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L125-L150)
+*Internal Helper* · [gen.ts:125–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L125-L150)
 
 Takes `defs` (list of `Json`), `roles` (`Roles`), and `at` (function returning text); returns map from text to list of `WitnessStep`.
 
@@ -302,7 +302,7 @@ flowchart TD
 
 #### orderedConstants
 
-*Internal Helper* · [gen.ts:153–178](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen.ts#L153-L178)
+*Internal Helper* · [gen.ts:153–178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/gen.ts#L153-L178)
 
 Eager values may read later declarations, including through function calls. Follow Quint's local bindings.
 

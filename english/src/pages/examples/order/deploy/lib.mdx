@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Provides shared deployment helpers for the order example, including request validation, JSON checks, sender authentication, and error types reused by other example deployments and the docs site.
 
-<ModuleBanner {...{"sourcePath":"examples/order/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts","kind":"TypeScript","revision":"8ad9248fb011","exportedCount":11,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["isRecord"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["CorruptStateError","MAX_BODY_BYTES","isRecord"]},{"relFile":"examples/dashboard/deploy/lib.ts","route":"/examples/dashboard/deploy/lib","symbols":["CorruptStateError","MAX_BODY_BYTES","isRecord"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["isRecord"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["CorruptStateError"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["CorruptStateError","isJsonContentType"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["isJsonContentType"]},{"relFile":"examples/fullstack/vite.config.ts","route":"/examples/fullstack/vite.config","symbols":["Endpoint"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["parseOrderEventRowsStrict","parseStoredOrderLogStrict"]},{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Endpoint"]},{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["isRecord"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["isRecord"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts","kind":"TypeScript","revision":"8ad9248fb011","exportedCount":11,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["isRecord"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["CorruptStateError","MAX_BODY_BYTES","isRecord"]},{"relFile":"examples/dashboard/deploy/lib.ts","route":"/examples/dashboard/deploy/lib","symbols":["CorruptStateError","MAX_BODY_BYTES","isRecord"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["isRecord"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["CorruptStateError"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["CorruptStateError","isJsonContentType"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["isJsonContentType"]},{"relFile":"examples/fullstack/vite.config.ts","route":"/examples/fullstack/vite.config","symbols":["Endpoint"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["parseOrderEventRowsStrict","parseStoredOrderLogStrict"]},{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Endpoint"]},{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["isRecord"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["isRecord"]}]}} />
 
 ## Architecture
 
@@ -32,15 +32,15 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CorruptStateError`** | class | `extends Error` | [lib.ts:13–18](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L13-L18) |
-| **`Endpoint`** | type | `(typeof instances.Endpoint)[number]` | [lib.ts:135](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L135) |
-| **`OrderRoute`** | type | `{ readonly kind: "ok"; readonly id: string; readonly endpoint: Endpoint } \| { readonly kind: "invalid" } \| { readonly kind: "other method"; readonly allowed: readonly string[] } \| { readonly kind: "none" }` | [lib.ts:137–141](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L137-L141) |
+| **`CorruptStateError`** | class | `extends Error` | [lib.ts:13–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L13-L18) |
+| **`Endpoint`** | type | `(typeof instances.Endpoint)[number]` | [lib.ts:135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L135) |
+| **`OrderRoute`** | type | `{ readonly kind: "ok"; readonly id: string; readonly endpoint: Endpoint } \| { readonly kind: "invalid" } \| { readonly kind: "other method"; readonly allowed: readonly string[] } \| { readonly kind: "none" }` | [lib.ts:137–141](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L137-L141) |
 
 ## Public API
 
 ### MAX_BODY_BYTES
 
-*Exported Function* · [lib.ts:10](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L10)
+*Exported Function* · [lib.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L10)
 
 Returns `16384`.
 
@@ -48,7 +48,7 @@ Sets the maximum body bytes (`MAX_BODY_BYTES`) to `16_384`.
 
 ### SAFE_ID
 
-*Exported Function* · [lib.ts:11](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L11)
+*Exported Function* · [lib.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L11)
 
 Returns `RegExp`.
 
@@ -56,7 +56,7 @@ Sets the safe ID (`SAFE_ID`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 ### isRecord
 
-*Exported Function* · [lib.ts:20–21](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L20-L21)
+*Exported Function* · [lib.ts:20–21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L20-L21)
 
 Takes `value`; returns yes/no flag.
 
@@ -64,7 +64,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 ### isJsonContentType
 
-*Exported Function* · [lib.ts:23–26](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L23-L26)
+*Exported Function* · [lib.ts:23–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L23-L26)
 
 Takes `header` (text or none); returns yes/no flag.
 
@@ -72,7 +72,7 @@ Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized
 
 ### authenticateOrderSender
 
-*Exported Function* · [lib.ts:49–93](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L49-L93)
+*Exported Function* · [lib.ts:49–93](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L49-L93)
 
 Takes `rawTokens` (optional text) and `authHeader` (text or none); asynchronously returns `{ readonly ok: true; readonly role: Role; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }`.
 
@@ -138,7 +138,7 @@ Validates conditions and iterates over entries across 9 steps.
 
 ### parseStoredOrderLogStrict
 
-*Exported Function* · [lib.ts:95–112](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L95-L112)
+*Exported Function* · [lib.ts:95–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L95-L112)
 
 Takes `raw`; returns list of [`Sent`](/examples/order/src/ledger#sent).
 
@@ -190,7 +190,7 @@ Returns the valid.
 
 ### parseOrderEventRowsStrict
 
-*Exported Function* · [lib.ts:114–133](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L114-L133)
+*Exported Function* · [lib.ts:114–133](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L114-L133)
 
 Takes `rows` (`{ readonly event: string; readonly by_role: string…`); returns list of [`Sent`](/examples/order/src/ledger#sent).
 
@@ -235,7 +235,7 @@ Returns the log.
 
 ### parseOrderPath
 
-*Exported Function* · [lib.ts:143–164](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L143-L164)
+*Exported Function* · [lib.ts:143–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L143-L164)
 
 Takes `method` (text) and `pathname` (text); returns `OrderRoute`.
 
@@ -288,7 +288,7 @@ Returns whether the allowed's length exceeds `0 ? { kind: "other method", allowe
 
 #### ParsedTokenTable
 
-*Data Shape* · [lib.ts:42–45](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L42-L45)
+*Data Shape* · [lib.ts:42–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L42-L45)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -301,7 +301,7 @@ Returns whether the allowed's length exceeds `0 ? { kind: "other method", allowe
 
 #### sha256
 
-*Internal Helper* · [lib.ts:30–31](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L30-L31)
+*Internal Helper* · [lib.ts:30–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L30-L31)
 
 Takes `text` (text); asynchronously returns `Uint8Array<ArrayBufferLike>`.
 
@@ -309,7 +309,7 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 #### equalDigest
 
-*Internal Helper* · [lib.ts:33–40](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts#L33-L40)
+*Internal Helper* · [lib.ts:33–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/lib.ts#L33-L40)
 
 Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns yes/no flag.
 

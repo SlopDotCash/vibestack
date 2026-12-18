@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # workspace.ts
 
-<ModuleBanner {...{"sourcePath":"template/packages/cli/src/workspace.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts","kind":"TypeScript","revision":"05ee8f97a49b","exportedCount":4,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/version-check.ts","route":"/packages/vibestack/src/version-check","symbols":["readJsonRecord"]},{"relFile":"template/packages/cli/src/commands/deploy.ts","route":"/template/packages/cli/src/commands/deploy","symbols":["ResolvedBin","resolveBinCommand"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["readJsonRecord","resolveBinCommand"]},{"relFile":"template/packages/cli/src/commands/status.ts","route":"/template/packages/cli/src/commands/status","symbols":["readJsonRecord"]}]}} />
+<ModuleBanner {...{"sourcePath":"template/packages/cli/src/workspace.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts","kind":"TypeScript","revision":"05ee8f97a49b","exportedCount":4,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/version-check.ts","route":"/packages/vibestack/src/version-check","symbols":["readJsonRecord"]},{"relFile":"template/packages/cli/src/commands/deploy.ts","route":"/template/packages/cli/src/commands/deploy","symbols":["ResolvedBin","resolveBinCommand"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["readJsonRecord","resolveBinCommand"]},{"relFile":"template/packages/cli/src/commands/status.ts","route":"/template/packages/cli/src/commands/status","symbols":["readJsonRecord"]}]}} />
 
 ## Architecture
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ### ResolvedBin
 
-*Data Shape* · [workspace.ts:5–9](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L5-L9)
+*Data Shape* · [workspace.ts:5–9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts#L5-L9)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -41,7 +41,7 @@ flowchart LR
 
 ### findBin
 
-*Exported Function* · [workspace.ts:14–23](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L14-L23)
+*Exported Function* · [workspace.ts:14–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts#L14-L23)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text) and `name` (text); returns optional text.
 
@@ -61,7 +61,7 @@ Iterates over entries across 2 steps.
 
 ### resolveBinCommand
 
-*Exported Function* · [workspace.ts:59–76](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L59-L76)
+*Exported Function* · [workspace.ts:59–76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts#L59-L76)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text), `name` (text), and optional `pkgName` (text); returns optional [`ResolvedBin`](#resolvedbin).
 
@@ -122,7 +122,7 @@ Returns `{ command: bin, prefixArgs: [], shell: true }` when the bin is present,
 
 ### readJsonRecord
 
-*Exported Function* · [workspace.ts:78–87](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L78-L87)
+*Exported Function* · [workspace.ts:78–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts#L78-L87)
 
 Takes `filePath` (text); returns optional map from text to any value.
 
@@ -154,7 +154,7 @@ Validates conditions and handles failures across 2 steps.
 
 #### readPackageBin
 
-*Internal Helper* · [workspace.ts:25–44](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L25-L44)
+*Internal Helper* · [workspace.ts:25–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts#L25-L44)
 
 Takes [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath) (text), `pkgName` (text), and `binName` (text); returns optional text.
 
@@ -173,7 +173,7 @@ Takes [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath
 
 #### resolvePackageBin
 
-*Internal Helper* · [workspace.ts:46–57](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L46-L57)
+*Internal Helper* · [workspace.ts:46–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/workspace.ts#L46-L57)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text), `pkgName` (text), and `binName` (text); returns optional text.
 

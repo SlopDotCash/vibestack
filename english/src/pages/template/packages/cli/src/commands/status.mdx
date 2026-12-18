@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 
 # status.ts
 
-<ModuleBanner {...{"sourcePath":"template/packages/cli/src/commands/status.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts","kind":"TypeScript","revision":"d43fa6e57dce","exportedCount":1,"internalCount":7,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"template/packages/cli/src/commands/index.ts","route":"/template/packages/cli/src/commands/index","symbols":["statusCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"template/packages/cli/src/commands/status.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts","kind":"TypeScript","revision":"d43fa6e57dce","exportedCount":1,"internalCount":7,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"template/packages/cli/src/commands/index.ts","route":"/template/packages/cli/src/commands","symbols":["statusCommand"]}]}} />
 
 ## Architecture
 
@@ -44,7 +44,7 @@ classDiagram
 
 ### statusCommand
 
-*Exported Function* · [status.ts:97–132](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L97-L132)
+*Exported Function* · [status.ts:97–132](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L97-L132)
 
 Returns [`RegisteredCommand`](/template/packages/cli/src/runner#registeredcommand).
 
@@ -54,7 +54,7 @@ Calls `defineCommand({ name: "status", summary: "Inspect workspace packages, spe
 
 #### PackageSummary
 
-*Data Shape* · [status.ts:6–11](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L6-L11)
+*Data Shape* · [status.ts:6–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L6-L11)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -65,7 +65,7 @@ Calls `defineCommand({ name: "status", summary: "Inspect workspace packages, spe
 
 #### WorkspaceStatus
 
-*Data Shape* · [status.ts:13–18](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L13-L18)
+*Data Shape* · [status.ts:13–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L13-L18)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -80,7 +80,7 @@ Calls `defineCommand({ name: "status", summary: "Inspect workspace packages, spe
 
 #### readScriptNames
 
-*Internal Helper* · [status.ts:20–24](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L20-L24)
+*Internal Helper* · [status.ts:20–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L20-L24)
 
 Takes `manifest` (map from text to any value); returns list of text.
 
@@ -88,7 +88,7 @@ Sets the scripts to its scripts, returns an empty list if the scripts is not an 
 
 #### listSpecs
 
-*Internal Helper* · [status.ts:26–33](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L26-L33)
+*Internal Helper* · [status.ts:26–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L26-L33)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text); returns list of text.
 
@@ -96,7 +96,7 @@ Builds a temporary path alongside the destination, returns an empty list if `!fs
 
 #### readWorkspacePatterns
 
-*Internal Helper* · [status.ts:35–54](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L35-L54)
+*Internal Helper* · [status.ts:35–54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L35-L54)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text); returns list of text.
 
@@ -140,7 +140,7 @@ flowchart TD
 
 #### listWorkspacePackages
 
-*Internal Helper* · [status.ts:56–82](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L56-L82)
+*Internal Helper* · [status.ts:56–82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L56-L82)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text); returns list of [`PackageSummary`](#packagesummary).
 
@@ -185,7 +185,7 @@ flowchart TD
 
 #### formatStatus
 
-*Internal Helper* · [status.ts:84–95](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/status.ts#L84-L95)
+*Internal Helper* · [status.ts:84–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/status.ts#L84-L95)
 
 Takes `status` ([`WorkspaceStatus`](#workspacestatus)); returns list of text.
 

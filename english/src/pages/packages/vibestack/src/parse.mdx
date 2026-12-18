@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # parse.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/parse.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts","kind":"TypeScript","revision":"2c0761dc0f68","exportedCount":21,"internalCount":7,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Story"]},{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Story"]},{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["Story"]},{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["Story"]},{"relFile":"packages/create-vibestack/src/skeletons/ts.ts","route":"/packages/create-vibestack/src/skeletons/ts","symbols":["Story"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Spec","parseSpec","readSpecs"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["specName"]},{"relFile":"packages/studio/src/markdown.ts","route":"/packages/studio/src/markdown","symbols":["Rule","Story"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/parse.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts","kind":"TypeScript","revision":"2c0761dc0f68","exportedCount":21,"internalCount":7,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Story"]},{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Story"]},{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["Story"]},{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["Story"]},{"relFile":"packages/create-vibestack/src/skeletons/ts.ts","route":"/packages/create-vibestack/src/skeletons/ts","symbols":["Story"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Spec","parseSpec","readSpecs"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["specName"]},{"relFile":"packages/studio/src/markdown.ts","route":"/packages/studio/src/markdown","symbols":["Rule","Story"]}]}} />
 
 ## Architecture
 
@@ -111,7 +111,7 @@ classDiagram
 
 ### Rule
 
-*Data Shape* · [parse.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L9)
+*Data Shape* · [parse.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L9)
 
 `defs` are the rule's top-level definitions and types; `locals` the names it binds inside a definition (`val x = …` in a body).
 
@@ -127,7 +127,7 @@ classDiagram
 
 ### Story
 
-*Data Shape* · [parse.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L13)
+*Data Shape* · [parse.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L13)
 
 A `##` heading: a story or another group of rules. Its prose is the text between the heading and its first rule.
 
@@ -139,7 +139,7 @@ A `##` heading: a story or another group of rules. Its prose is the text between
 
 ### Import
 
-*Data Shape* · [parse.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L18)
+*Data Shape* · [parse.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L18)
 
 One `import` of another spec: `import m.*` (star), `import m.x` (names), `import m as A` (alias), or `import m`, whose names are reached only as `m::x`.
 
@@ -152,7 +152,7 @@ One `import` of another spec: `import m.*` (star), `import m.x` (names), `import
 
 ### SpecReference
 
-*Data Shape* · [parse.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L19)
+*Data Shape* · [parse.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L19)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -161,7 +161,7 @@ One `import` of another spec: `import m.*` (star), `import m.x` (names), `import
 
 ### Instance
 
-*Data Shape* · [parse.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L24)
+*Data Shape* · [parse.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L24)
 
 A value of a kind's record type that a spec declares, `pure val holdRoute: Endpoint = …`: its name, the type as the spec writes it, and the line it starts on. Its lines are held back from the spec's own module (`Spec.held`).
 
@@ -173,7 +173,7 @@ A value of a kind's record type that a spec declares, `pure val holdRoute: Endpo
 
 ### Spec
 
-*Data Shape* · [parse.ts:31–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L31-L35)
+*Data Shape* · [parse.ts:31–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L31-L35)
 
 `tangled` is `qnt` before the list helpers were expanded, to map Quint's columns back. `code` is `qnt` as Quint reads it ([`codeOf`](#codeof)): what decides a run of Quint on `qnt`, whatever its prose, comments and layout.
 
@@ -198,7 +198,7 @@ A value of a kind's record type that a spec declares, `pure val holdRoute: Endpo
 
 ### heading
 
-*Exported Function* · [parse.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L11)
+*Exported Function* · [parse.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L11)
 
 A rule's own heading, without its story.
 
@@ -208,7 +208,7 @@ Delegates to `rule.key.slice(rule.story.length + 3)`.
 
 ### isKind
 
-*Exported Function* · [parse.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L41)
+*Exported Function* · [parse.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L41)
 
 Whether a spec is a kind: a library of record types and the rules their instances must meet, under kinds/ in the project or in std/, or std/machine.md, which says what a machine is to them. Quint evaluates a kind's rules on each instance (gen/kinds.ts); nothing translates one, so it may use Quint a spec may not: tuples, sets of records.
 
@@ -218,7 +218,7 @@ Returns whether its name starts with "kinds__" or `(isStd(spec.file) && (spec.na
 
 ### modules
 
-*Exported Function* · [parse.ts:54–64](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L54-L64)
+*Exported Function* · [parse.ts:54–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L54-L64)
 
 The Quint a spec's module reads, its own and that of each module it imports, by the name each has in gen/.
 
@@ -255,7 +255,7 @@ Returns the into.
 
 ### isStd
 
-*Exported Function* · [parse.ts:68](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L68)
+*Exported Function* · [parse.ts:68](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L68)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -265,7 +265,7 @@ Delegates to `file.startsWith("std/")`.
 
 ### located
 
-*Exported Function* · [parse.ts:70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L70)
+*Exported Function* · [parse.ts:70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L70)
 
 Where a spec's file, or its proof file, is: in the project, or in the package for a spec from std/.
 
@@ -275,7 +275,7 @@ Builds a temporary path alongside the destination.
 
 ### badSpecName
 
-*Exported Function* · [parse.ts:73–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L73-L75)
+*Exported Function* · [parse.ts:73–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L73-L75)
 
 Why a name cannot name a spec, or undefined if it can.
 
@@ -285,7 +285,7 @@ Returns \`\`a spec's file name becomes a module name, so it must look like \`ord
 
 ### specName
 
-*Exported Function* · [parse.ts:78–90](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L78-L90)
+*Exported Function* · [parse.ts:78–90](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L78-L90)
 
 The relative path gives a unique module name; a nested index names its directory.
 
@@ -346,7 +346,7 @@ Joins `parts` with "__".
 
 ### parseSpec
 
-*Exported Function* · [parse.ts:98–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L98-L100)
+*Exported Function* · [parse.ts:98–100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L98-L100)
 
 A spec is Markdown. `##` starts a story (or any grouping), `###` starts a rule, and the \`\`\`quint blocks under a rule are its formal half. Tangling keeps every line on its own line number, so Quint errors point into the Markdown file. A fence of any other kind is prose; scan.ts reads the fences.
 
@@ -358,7 +358,7 @@ Delegates to `parseSpecInternal(root, file, text, specDir, false)`.
 
 ### codeOf
 
-*Exported Function* · [parse.ts:253–317](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L253-L317)
+*Exported Function* · [parse.ts:253–317](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L253-L317)
 
 Quint as Quint reads it: every comment it skips, prose included, and every run of space outside a string, as one space, so that prose, comments and layout leave it the same; strings whole, and a `///` doc comment, which Quint reads.
 
@@ -433,7 +433,7 @@ Takes `text` (text); returns text.
 
 ### expandListHelpers
 
-*Exported Function* · [parse.ts:379–415](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L379-L415)
+*Exported Function* · [parse.ts:379–415](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L379-L415)
 
 Rewrite `xs.every(x => e)`, `.some`, `.listMap` and `.includes(v)` into Quint's built-in `foldl`, in place and without moving a line (see LIST_HELPERS in gen/print.ts for why). Strings and comments are left alone.
 
@@ -521,7 +521,7 @@ Delegates to `expand(0, text.length)`.
 
 ### originalColumn
 
-*Exported Function* · [parse.ts:421–431](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L421-L431)
+*Exported Function* · [parse.ts:421–431](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L421-L431)
 
 Where a column Quint reports on an expanded line of `qnt` lies on the line as tangled: the same column before the first rewrite, shifted after the last, and undefined inside a rewrite, where no column of the original matches.
 
@@ -572,7 +572,7 @@ flowchart TD
 
 ### bareQuint
 
-*Exported Function* · [parse.ts:434–449](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L434-L449)
+*Exported Function* · [parse.ts:434–449](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L434-L449)
 
 Quint with every string and comment blanked out, line breaks kept.
 
@@ -642,7 +642,7 @@ Joins `out` with "".
 
 ### expandBuiltins
 
-*Exported Function* · [parse.ts:452–458](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L452-L458)
+*Exported Function* · [parse.ts:452–458](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L452-L458)
 
 Expand total collection operations without moving the source lines.
 
@@ -660,7 +660,7 @@ Takes `text` (text) and `module` (text); returns `{ text: string; names: string[
 
 ### specFiles
 
-*Exported Function* · [parse.ts:461–480](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L461-L480)
+*Exported Function* · [parse.ts:461–480](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L461-L480)
 
 All Markdown sources under spec/, without reading unfinished contents.
 
@@ -730,7 +730,7 @@ Returns the files.
 
 ### readSpecs
 
-*Exported Function* · [parse.ts:483–602](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L483-L602)
+*Exported Function* · [parse.ts:483–602](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L483-L602)
 
 Every spec after its imports; text snapshots also support Studio's unpublished changes.
 
@@ -845,7 +845,7 @@ Takes `root` (text), optional `texts` (map from text to text), and optional `own
 
 #### SpecImport
 
-*Data Shape* · [parse.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L25)
+*Data Shape* · [parse.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L25)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -862,7 +862,7 @@ Takes `root` (text), optional `texts` (map from text to text), and optional `own
 
 #### specIndex
 
-*Internal Helper* · [parse.ts:45–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L45-L52)
+*Internal Helper* · [parse.ts:45–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L45-L52)
 
 Takes `specs` (list of [`Spec`](#spec)); returns map from text to [`Spec`](#spec).
 
@@ -874,7 +874,7 @@ Takes `specs` (list of [`Spec`](#spec)); returns map from text to [`Spec`](#spec
 
 #### parseSpecInternal
 
-*Internal Helper* · [parse.ts:102–212](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L102-L212)
+*Internal Helper* · [parse.ts:102–212](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L102-L212)
 
 Takes `root` (text), `file` (text), optional `text`, optional [`specDir`](/packages/studio/src/page/studio#specdir) (text), and optional `deferFinish` (yes/no flag); returns [`Spec`](#spec).
 
@@ -982,7 +982,7 @@ flowchart TD
 
 #### finish
 
-*Internal Helper* · [parse.ts:215–220](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L215-L220)
+*Internal Helper* · [parse.ts:215–220](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L215-L220)
 
 Set what follows from a spec's final Quint: the text Quint reads, the definitions added for builtins, and its code.
 
@@ -992,7 +992,7 @@ Calls `expandBuiltins(expandListHelpers(text), spec.name)` (Expand total collect
 
 #### scan
 
-*Internal Helper* · [parse.ts:230–247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L230-L247)
+*Internal Helper* · [parse.ts:230–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L230-L247)
 
 Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes.
 
@@ -1056,7 +1056,7 @@ flowchart TD
 
 #### importsOf
 
-*Internal Helper* · [parse.ts:320–367](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L320-L367)
+*Internal Helper* · [parse.ts:320–367](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L320-L367)
 
 Imports keep their positions even when whitespace or comments split the declaration.
 
@@ -1119,7 +1119,7 @@ flowchart TD
 
 #### LIST_HELPER_NAMES
 
-*Internal Helper* · [parse.ts:369](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/parse.ts#L369)
+*Internal Helper* · [parse.ts:369](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/parse.ts#L369)
 
 Returns text.
 

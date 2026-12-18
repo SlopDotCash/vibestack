@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # kinds.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/kinds.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts","kind":"TypeScript","revision":"8d63a7be1c5f","exportedCount":3,"internalCount":5,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Held","holdingAll"]},{"relFile":"packages/vibestack/src/targets/types.ts","route":"/packages/vibestack/src/targets/types","symbols":["Held"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Held"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/kinds.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts","kind":"TypeScript","revision":"8d63a7be1c5f","exportedCount":3,"internalCount":5,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Held","holdingAll"]},{"relFile":"packages/vibestack/src/targets/types.ts","route":"/packages/vibestack/src/targets/types","symbols":["Held"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Held"]}]}} />
 
 ## Architecture
 
@@ -47,7 +47,7 @@ classDiagram
 
 ### Held
 
-*Data Shape* · [kinds.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L18)
+*Data Shape* · [kinds.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L18)
 
 What a spec's instances come to: the module that was checked, the constants gen/&lt;name&gt;.ts gains, and each value.
 
@@ -60,7 +60,7 @@ What a spec's instances come to: the module that was checked, the constants gen/
 
 ### holding
 
-*Exported Function* · [kinds.ts:69–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L69-L112)
+*Exported Function* · [kinds.ts:69–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L69-L112)
 
 Checks the instances a spec holds. It fails with every problem a rule of their kinds finds in one, each at the instance's line with the rule's; with Quint's own errors in them; and where an instance names a step whose guard says something of the sender that the table of who it admits cannot hold, since no rule could then be trusted on it.
 
@@ -149,7 +149,7 @@ flowchart TD
 
 ### holdingAll
 
-*Exported Function* · [kinds.ts:119–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L119-L153)
+*Exported Function* · [kinds.ts:119–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L119-L153)
 
 Asks every `wfAll` rule of the instances of the whole project together, which no spec's own check can: two routes with one path may be in two specs. A problem is blamed on each instance without which the rule no longer finds it, asked again of the others; where none is, on every instance the rule was asked of.
 
@@ -232,7 +232,7 @@ flowchart TD
 
 #### Evaluated
 
-*Data Shape* · [kinds.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L16)
+*Data Shape* · [kinds.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L16)
 
 An instance as Quint evaluated it.
 
@@ -250,7 +250,7 @@ An instance as Quint evaluated it.
 
 #### carryingIn
 
-*Internal Helper* · [kinds.ts:27–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L27-L40)
+*Internal Helper* · [kinds.ts:27–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L27-L40)
 
 Whether a variant's type has a variant that carries something, by the types of every module Quint read. Two sums that share a variant's name and differ in this cannot be told apart in a trace, so a value with that variant fails.
 
@@ -287,7 +287,7 @@ flowchart TD
 
 #### evaluated
 
-*Internal Helper* · [kinds.ts:46–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L46-L58)
+*Internal Helper* · [kinds.ts:46–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L46-L58)
 
 One run of Quint on `text`, a module beside `inputs`: the values of what it asks, or why there are none, with each error at its spec's line and each value Quint could not compute named by what it asked (`named`).
 
@@ -303,7 +303,7 @@ Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `file` (text)
 
 #### strings
 
-*Internal Helper* · [kinds.ts:60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L60)
+*Internal Helper* · [kinds.ts:60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L60)
 
 Takes `v` (`Json`); returns list of text.
 
@@ -311,7 +311,7 @@ Returns whether `typeof v === "string" ? [v] : v !== null` and `typeof v` is `"o
 
 #### broken
 
-*Internal Helper* · [kinds.ts:61–62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/kinds.ts#L61-L62)
+*Internal Helper* · [kinds.ts:61–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/kinds.ts#L61-L62)
 
 Takes `e` (`Pick<Evaluated, "spec"` or `"instance"` or `"kind">`), `rule` (`KindRule`), `found` (text), and optional `among` (text); returns text.
 

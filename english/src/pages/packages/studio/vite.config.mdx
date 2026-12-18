@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 # vite.config.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/vite.config.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts","kind":"TypeScript","revision":"854f4b0da587","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/vite.config.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts","kind":"TypeScript","revision":"854f4b0da587","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -37,31 +37,31 @@ flowchart LR
 
 ### here
 
-*Internal Helper* · [vite.config.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L15)
+*Internal Helper* · [vite.config.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L15)
 
 Gets the parent directory of `fileURLToPath(import.meta.url)`.
 
 ### packagesDir
 
-*Internal Helper* · [vite.config.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L16)
+*Internal Helper* · [vite.config.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L16)
 
 Resolves path from [`here`](#here) / `".."`.
 
 ### tokensPath
 
-*Internal Helper* · [vite.config.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L17)
+*Internal Helper* · [vite.config.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L17)
 
 Calls `fileURLToPath(import.meta.resolve("@repo/design-system/tokens.json"))`.
 
 ### THEME
 
-*Internal Helper* · [vite.config.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L18)
+*Internal Helper* · [vite.config.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L18)
 
 Builds a temporary path alongside the destination.
 
 ### readTokenParts
 
-*Internal Helper* · [vite.config.ts:22–26](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L22-L26)
+*Internal Helper* · [vite.config.ts:22–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L22-L26)
 
 Returns `{ theme: string; tokens: string; }`.
 
@@ -75,7 +75,7 @@ Returns `{ theme: string; tokens: string; }`.
 
 ### tokensHmrClientSource
 
-*Internal Helper* · [vite.config.ts:28–47](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L28-L47)
+*Internal Helper* · [vite.config.ts:28–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L28-L47)
 
 Takes `initialCss` (text); returns text.
 
@@ -83,7 +83,7 @@ Joins `[ `const INITIAL_CSS = $\{JSON.stringify(initialCss)\};`, `function apply
 
 ### watchTokenFile
 
-*Internal Helper* · [vite.config.ts:49–99](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L49-L99)
+*Internal Helper* · [vite.config.ts:49–99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L49-L99)
 
 Takes `file` (text) and `onChange` (function returning nothing); returns function returning nothing.
 
@@ -163,7 +163,7 @@ Handles failures and validates conditions across 14 steps.
 
 ### theme
 
-*Internal Helper* · [vite.config.ts:102–195](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L102-L195)
+*Internal Helper* · [vite.config.ts:102–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L102-L195)
 
 `virtual:studio-theme.css`: the design system's Tailwind theme and tokens, and the shared components' classes (@repo/ui/styles.css).
 
@@ -248,7 +248,7 @@ Sets the detach to nothing (`undefined`).
 
 ### precompiledVibe
 
-*Internal Helper* · [vite.config.ts:198–209](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L198-L209)
+*Internal Helper* · [vite.config.ts:198–209](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L198-L209)
 
 Reuses the VibeLang JS already compiled by `scripts/build.mjs`, skipping a duplicate compiler run during `pnpm build`.
 
@@ -258,7 +258,7 @@ Returns an object containing `name` and `enforce`.
 
 ### pageFiles
 
-*Internal Helper* · [vite.config.ts:211–222](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L211-L222)
+*Internal Helper* · [vite.config.ts:211–222](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L211-L222)
 
 Returns `Plugin`.
 
@@ -266,7 +266,7 @@ Returns an object containing `name`, `apply`, `writeBundle`, and `order`.
 
 ### usePrecompiled
 
-*Internal Helper* · [vite.config.ts:225](https://github.com/lalalune/vibestack/blob/main/packages/studio/vite.config.ts#L225)
+*Internal Helper* · [vite.config.ts:225](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/vite.config.ts#L225)
 
 Returns yes/no flag.
 

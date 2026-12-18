@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # doctor.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/doctor.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts","kind":"TypeScript","revision":"f544432ff32d","exportedCount":23,"internalCount":50,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["DoctorReport","formatDoctorReport"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["checkAlchemy","checkLint","checkSkillLinks","checkStack"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/doctor.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts","kind":"TypeScript","revision":"f544432ff32d","exportedCount":23,"internalCount":50,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["DoctorReport","formatDoctorReport"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["checkAlchemy","checkLint","checkSkillLinks","checkStack"]}]}} />
 
 ### Data Shape Relationships
 
@@ -55,7 +55,7 @@ classDiagram
 
 ### DoctorCheck
 
-*Data Shape* · [doctor.ts:27–31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L27-L31)
+*Data Shape* · [doctor.ts:27–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L27-L31)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -65,7 +65,7 @@ classDiagram
 
 ### DoctorOptions
 
-*Data Shape* · [doctor.ts:36–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L36-L38)
+*Data Shape* · [doctor.ts:36–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L36-L38)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -73,7 +73,7 @@ classDiagram
 
 ### TargetToolchainCheckOptions
 
-*Data Shape* · [doctor.ts:40–47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L40-L47)
+*Data Shape* · [doctor.ts:40–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L40-L47)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -85,7 +85,7 @@ classDiagram
 
 ### DoctorReport
 
-*Data Shape* · [doctor.ts:51–55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L51-L55)
+*Data Shape* · [doctor.ts:51–55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L51-L55)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -97,11 +97,11 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DoctorInstall`** | type | Selects the scope of managed setup ("none", "dafny", or "all") | [doctor.ts:34](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L34) |
+| **`DoctorInstall`** | type | Selects the scope of managed setup ("none", "dafny", or "all") | [doctor.ts:34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L34) |
 
 ### installDafny
 
-*Exported Function* · [doctor.ts:106–164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L106-L164)
+*Exported Function* · [doctor.ts:106–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L106-L164)
 
 Asynchronously returns text.
 
@@ -187,7 +187,7 @@ flowchart TD
 
 ### otherPackageManager
 
-*Exported Function* · [doctor.ts:256–275](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L256-L275)
+*Exported Function* · [doctor.ts:256–275](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L256-L275)
 
 What says the project has a package manager other than pnpm: another's lock file at the root or in a workspace package, a [`packageManager`](/packages/vibestack/src/util#packagemanager) or `devEngines.packageManager` that names another or pnpm without its version, or workspaces listed in package.json, which pnpm does not read.
 
@@ -263,7 +263,7 @@ Returns `problems.length ? problems.join("; ") : undefined`.
 
 ### highestMajor
 
-*Exported Function* · [doctor.ts:331–346](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L331-L346)
+*Exported Function* · [doctor.ts:331–346](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L331-L346)
 
 The highest major version a dependency range allows; undefined when it is not a plain semver range or has no upper bound.
 
@@ -281,7 +281,7 @@ Takes `range` (text); returns optional number.
 
 ### stackProblems
 
-*Exported Function* · [doctor.ts:358–397](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L358-L397)
+*Exported Function* · [doctor.ts:358–397](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L358-L397)
 
 What in the project's package.json files replaces a part of the stack, or depends on an older major version of one: a dependency, an optional one or one under an `npm:` alias; a peer, which the project must bring at that version; and an override at the root that forces every copy of the package to a version, in package.json or pnpm-workspace.yaml.
 
@@ -306,7 +306,7 @@ Takes `root` (text); returns list of text.
 
 ### checkStack
 
-*Exported Function* · [doctor.ts:404–408](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L404-L408)
+*Exported Function* · [doctor.ts:404–408](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L404-L408)
 
 Takes `root` (text); returns [`DoctorCheck`](#doctorcheck).
 
@@ -314,7 +314,7 @@ Calls `stackProblems(root)` (What in the project's package.json files replaces a
 
 ### checkPnpm
 
-*Exported Function* · [doctor.ts:410–426](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L410-L426)
+*Exported Function* · [doctor.ts:410–426](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L410-L426)
 
 Takes `root` (text) and optional `required` (yes/no flag); asynchronously returns [`DoctorCheck`](#doctorcheck).
 
@@ -358,7 +358,7 @@ Validates conditions across 6 steps.
 
 ### checkSkillLinks
 
-*Exported Function* · [doctor.ts:527–562](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L527-L562)
+*Exported Function* · [doctor.ts:527–562](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L527-L562)
 
 Takes `root` (text) and `hasNode` (yes/no flag); returns [`DoctorCheck`](#doctorcheck).
 
@@ -438,7 +438,7 @@ Validates conditions and iterates over entries across 12 steps.
 
 ### checkAlchemy
 
-*Exported Function* · [doctor.ts:636–660](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L636-L660)
+*Exported Function* · [doctor.ts:636–660](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L636-L660)
 
 Takes `root` (text) and optional `env` (`Readonly<Record<string, string` or `undefined>>`); returns optional [`DoctorCheck`](#doctorcheck).
 
@@ -492,7 +492,7 @@ Validates conditions across 8 steps.
 
 ### checkLint
 
-*Exported Function* · [doctor.ts:823–882](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L823-L882)
+*Exported Function* · [doctor.ts:823–882](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L823-L882)
 
 Whether the project's ESLint config, as ESLint itself resolves it in the project's directory, lints all of each workspace member's own code with the rules vibestackConfig sets there at "error": the edit that loosens it has no previous value in the config, so only the result shows it. Files with the same problem are named together.
 
@@ -616,7 +616,7 @@ flowchart TD
 
 ### projectNeedsChromium
 
-*Exported Function* · [doctor.ts:1108–1110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1108-L1110)
+*Exported Function* · [doctor.ts:1108–1110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1108-L1110)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -626,7 +626,7 @@ Returns `resolveActiveTargetContext(root).hasWebOwner`.
 
 ### checkTargetToolchains
 
-*Exported Function* · [doctor.ts:1248–1270](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1248-L1270)
+*Exported Function* · [doctor.ts:1248–1270](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1248-L1270)
 
 Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of [`DoctorCheck`](#doctorcheck).
 
@@ -643,7 +643,7 @@ Runs work concurrently across 4 steps.
 
 ### checkPolyglotToolchainExtras
 
-*Exported Function* · [doctor.ts:1455–1615](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1455-L1615)
+*Exported Function* · [doctor.ts:1455–1615](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1455-L1615)
 
 Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of [`DoctorCheck`](#doctorcheck).
 
@@ -651,7 +651,7 @@ Validates conditions across 13 steps.
 
 ### checkVibestackVersion
 
-*Exported Function* · [doctor.ts:1679–1704](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1679-L1704)
+*Exported Function* · [doctor.ts:1679–1704](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1679-L1704)
 
 Takes `root` (text) and optional `options` (`{ cacheFile?: string; env?: Readonly<Record<string, string …`); asynchronously returns optional [`DoctorCheck`](#doctorcheck).
 
@@ -715,7 +715,7 @@ Validates conditions across 10 steps.
 
 ### doctor
 
-*Exported Function* · [doctor.ts:1706–1781](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1706-L1781)
+*Exported Function* · [doctor.ts:1706–1781](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1706-L1781)
 
 Takes `root` (text) and optional `options` ([`DoctorOptions`](#doctoroptions)); asynchronously returns [`DoctorReport`](#doctorreport).
 
@@ -723,7 +723,7 @@ Handles failures, validates conditions, and runs work concurrently across 21 ste
 
 ### formatDoctorReport
 
-*Exported Function* · [doctor.ts:1783–1788](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1783-L1788)
+*Exported Function* · [doctor.ts:1783–1788](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1783-L1788)
 
 Takes `report` ([`DoctorReport`](#doctorreport)); returns text.
 
@@ -746,7 +746,7 @@ Validates conditions across 4 steps.
 
 #### DafnyAsset
 
-*Data Shape* · [doctor.ts:61–64](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L61-L64)
+*Data Shape* · [doctor.ts:61–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L61-L64)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -755,7 +755,7 @@ Validates conditions across 4 steps.
 
 #### LintProbe
 
-*Data Shape* · [doctor.ts:693](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L693)
+*Data Shape* · [doctor.ts:693](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L693)
 
 What the probe reports of each file: the config file that judges it, ESLint's message when it lints none of it, and the severity of each rule that only the user may loosen.
 
@@ -768,7 +768,7 @@ What the probe reports of each file: the config file that judges it, ESLint's me
 
 #### OwnFile
 
-*Data Shape* · [doctor.ts:762](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L762)
+*Data Shape* · [doctor.ts:762](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L762)
 
 A source file of a workspace member that is the project's own code, and the member it is in.
 
@@ -779,7 +779,7 @@ A source file of a workspace member that is the project's own code, and the memb
 
 #### ActiveTargetContext
 
-*Data Shape* · [doctor.ts:884–894](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L884-L894)
+*Data Shape* · [doctor.ts:884–894](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L884-L894)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -791,7 +791,7 @@ A source file of a workspace member that is the project's own code, and the memb
 
 #### ToolchainProbe
 
-*Data Shape* · [doctor.ts:1146–1154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1146-L1154)
+*Data Shape* · [doctor.ts:1146–1154](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1146-L1154)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -807,7 +807,7 @@ A source file of a workspace member that is the project's own code, and the memb
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Manifest`** | type | `Partial<Record<"dependencies" \| "devDependencies" \| "optionalDependencies" \| "peerDependencies" \| "resolutions" \| "scripts", Record<string, string>>> & { peerD…` | [doctor.ts:348–351](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L348-L351) |
+| **`Manifest`** | type | `Partial<Record<"dependencies" \| "devDependencies" \| "optionalDependencies" \| "peerDependencies" \| "resolutions" \| "scripts", Record<string, string>>> & { peerD…` | [doctor.ts:348–351](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L348-L351) |
 
 :::
 
@@ -815,7 +815,7 @@ A source file of a workspace member that is the project's own code, and the memb
 
 #### cmdHint
 
-*Internal Helper* · [doctor.ts:49](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L49)
+*Internal Helper* · [doctor.ts:49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L49)
 
 Takes `hasNode` (yes/no flag) and `args` (text); returns text.
 
@@ -823,7 +823,7 @@ Returns `hasNode ? vibestackCommand(args) : `vibestack $\{args\}\`\`.
 
 #### dafnyReleaseAsset
 
-*Internal Helper* · [doctor.ts:66–89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L66-L89)
+*Internal Helper* · [doctor.ts:66–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L66-L89)
 
 Returns [`DafnyAsset`](#dafnyasset).
 
@@ -835,7 +835,7 @@ Returns [`DafnyAsset`](#dafnyasset).
 
 #### psSingleQuote
 
-*Internal Helper* · [doctor.ts:91–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L91-L93)
+*Internal Helper* · [doctor.ts:91–93](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L91-L93)
 
 Takes `value` (text); returns text.
 
@@ -843,7 +843,7 @@ Returns ``'${value.replaceAll("'", "''")}'``.
 
 #### makeExecutable
 
-*Internal Helper* · [doctor.ts:95–104](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L95-L104)
+*Internal Helper* · [doctor.ts:95–104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L95-L104)
 
 Takes `dir` (text) and `binName` (text).
 
@@ -876,7 +876,7 @@ flowchart TD
 
 #### isRecord
 
-*Internal Helper* · [doctor.ts:247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L247)
+*Internal Helper* · [doctor.ts:247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L247)
 
 Takes `value`; returns yes/no flag.
 
@@ -884,7 +884,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### readOptional
 
-*Internal Helper* · [doctor.ts:249](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L249)
+*Internal Helper* · [doctor.ts:249](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L249)
 
 Takes `file` (text).
 
@@ -892,7 +892,7 @@ Takes `file` (text).
 
 #### REPLACED
 
-*Configuration Table* · [doctor.ts:278–283](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L278-L283)
+*Configuration Table* · [doctor.ts:278–283](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L278-L283)
 
 Dependencies that replace a part of the stack, and what does that job in it.
 
@@ -905,7 +905,7 @@ Dependencies that replace a part of the stack, and what does that job in it.
 
 #### MAJORS
 
-*Configuration Table* · [doctor.ts:289](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L289)
+*Configuration Table* · [doctor.ts:289](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L289)
 
 The lowest major version of the stack's parts that a project may depend on.
 
@@ -916,7 +916,7 @@ The lowest major version of the stack's parts that a project may depend on.
 
 #### catalogs
 
-*Internal Helper* · [doctor.ts:295–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L295-L313)
+*Internal Helper* · [doctor.ts:295–313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L295-L313)
 
 The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default (`catalog:` or `catalogs.default`), a name for each other of `catalogs:`.
 
@@ -964,7 +964,7 @@ flowchart TD
 
 #### workspaceOverrides
 
-*Internal Helper* · [doctor.ts:316–328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L316-L328)
+*Internal Helper* · [doctor.ts:316–328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L316-L328)
 
 The entries of pnpm-workspace.yaml's top-level `overrides:` block.
 
@@ -998,7 +998,7 @@ flowchart TD
 
 #### omakase
 
-*Internal Helper* · [doctor.ts:400–402](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L400-L402)
+*Internal Helper* · [doctor.ts:400–402](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L400-L402)
 
 Whether the project builds on the whole stack: `vibelang` mode, where a `typescript` or `specs-only` project brings its own runner and tools.
 
@@ -1008,7 +1008,7 @@ Takes `root` (text); returns yes/no flag.
 
 #### checkDafny
 
-*Internal Helper* · [doctor.ts:428–468](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L428-L468)
+*Internal Helper* · [doctor.ts:428–468](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L428-L468)
 
 Takes `install` (yes/no flag) and `hasNode` (yes/no flag); asynchronously returns [`DoctorCheck`](#doctorcheck).
 
@@ -1056,7 +1056,7 @@ flowchart TD
 
 #### checkSolver
 
-*Internal Helper* · [doctor.ts:471–476](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L471-L476)
+*Internal Helper* · [doctor.ts:471–476](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L471-L476)
 
 The Z3 a proof runs (toolchain.ts, [`solverCandidates`](/packages/vibestack/src/toolchain#solvercandidates)), and how to get the one bundled with the managed Dafny when it is another.
 
@@ -1066,13 +1066,13 @@ Sets the managed to `(fs.existsSync(cachedDafnyDir()) ? fs.realpathSync(cachedDa
 
 #### checkQuint
 
-*Internal Helper* · [doctor.ts:478–500](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L478-L500)
+*Internal Helper* · [doctor.ts:478–500](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L478-L500)
 
 The current doctor checks for the Quint CLI and its TypeScript runtime.
 
 #### checkChromium
 
-*Internal Helper* · [doctor.ts:502–525](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L502-L525)
+*Internal Helper* · [doctor.ts:502–525](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L502-L525)
 
 Takes `root` (text), `install` (yes/no flag), and `hasNode` (yes/no flag); asynchronously returns [`DoctorCheck`](#doctorcheck).
 
@@ -1113,7 +1113,7 @@ flowchart TD
 
 #### checkManifest
 
-*Internal Helper* · [doctor.ts:564–604](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L564-L604)
+*Internal Helper* · [doctor.ts:564–604](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L564-L604)
 
 Takes `root` (text) and `hasNode` (yes/no flag); returns [`DoctorCheck`](#doctorcheck).
 
@@ -1159,7 +1159,7 @@ flowchart TD
 
 #### hasAlchemyProject
 
-*Internal Helper* · [doctor.ts:606–622](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L606-L622)
+*Internal Helper* · [doctor.ts:606–622](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L606-L622)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -1199,7 +1199,7 @@ flowchart TD
 
 #### hasCloudflareAlchemyProfile
 
-*Internal Helper* · [doctor.ts:624–634](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L624-L634)
+*Internal Helper* · [doctor.ts:624–634](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L624-L634)
 
 Takes `profilePath` (text); returns yes/no flag.
 
@@ -1225,7 +1225,7 @@ flowchart TD
 
 #### checkWorktrees
 
-*Internal Helper* · [doctor.ts:662–668](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L662-L668)
+*Internal Helper* · [doctor.ts:662–668](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L662-L668)
 
 Takes `root` (text) and `hasNode` (yes/no flag); asynchronously returns optional [`DoctorCheck`](#doctorcheck).
 
@@ -1233,7 +1233,7 @@ Awaits `staleWorktrees(root).catch(() => undefined)`, then returns nothing (`und
 
 #### checkWorktreeHook
 
-*Internal Helper* · [doctor.ts:670–673](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L670-L673)
+*Internal Helper* · [doctor.ts:670–673](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L670-L673)
 
 Takes `root` (text); returns optional [`DoctorCheck`](#doctorcheck).
 
@@ -1241,7 +1241,7 @@ Calls `worktreeHookStatus(root)`, then returns whether the hook exists and `{ na
 
 #### checkToolGuard
 
-*Internal Helper* · [doctor.ts:675–678](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L675-L678)
+*Internal Helper* · [doctor.ts:675–678](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L675-L678)
 
 Takes `root` (text); returns optional [`DoctorCheck`](#doctorcheck).
 
@@ -1249,7 +1249,7 @@ Calls `toolGuardStatus(root)`, then returns whether the guard exists and `{ name
 
 #### severityOf
 
-*Internal Helper* · [doctor.ts:727–730](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L727-L730)
+*Internal Helper* · [doctor.ts:727–730](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L727-L730)
 
 A rule's severity as ESLint reads a setting: 0 off, 1 warn, 2 error.
 
@@ -1259,7 +1259,7 @@ Sets the level to the first item in the setting when the setting is an array, ot
 
 #### unignoredUnder
 
-*Internal Helper* · [doctor.ts:737–759](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L737-L759)
+*Internal Helper* · [doctor.ts:737–759](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L737-L759)
 
 The files a project holds and git does not ignore under each of some directories, as git lists them. Where no repository holds the project, or the one around it ignores it, git lists them through a repository of its own made for the asking, so the project's .gitignore files still leave out build output; undefined without git, where the caller globs instead.
 
@@ -1300,7 +1300,7 @@ flowchart TD
 
 #### ownSourceFiles
 
-*Internal Helper* · [doctor.ts:769–794](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L769-L794)
+*Internal Helper* · [doctor.ts:769–794](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L769-L794)
 
 Every source file of each workspace member that is the project's own code, sorted, to ask the project's ESLint config about: its scripts, and its VibeLang modules when the project lints them; not what git ignores, such as build output. A file of a member nested in another is the inner member's, once.
 
@@ -1358,7 +1358,7 @@ flowchart TD
 
 #### canonicalDir
 
-*Internal Helper* · [doctor.ts:798–800](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L798-L800)
+*Internal Helper* · [doctor.ts:798–800](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L798-L800)
 
 Takes `dir` (text); returns text.
 
@@ -1366,7 +1366,7 @@ Takes `dir` (text); returns text.
 
 #### projectUsesEslint
 
-*Internal Helper* · [doctor.ts:803–816](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L803-L816)
+*Internal Helper* · [doctor.ts:803–816](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L803-L816)
 
 Whether this project uses ESLint itself (an eslint.config.* in it or a package/catalog entry for eslint), rather than inheriting a parent directory's node_modules.
 
@@ -1411,7 +1411,7 @@ flowchart TD
 
 #### dirHasWebOrExploreEvidence
 
-*Internal Helper* · [doctor.ts:900–914](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L900-L914)
+*Internal Helper* · [doctor.ts:900–914](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L900-L914)
 
 Takes `dir` (text); returns yes/no flag.
 
@@ -1444,7 +1444,7 @@ flowchart TD
 
 #### projectHasWebOrExploreEvidence
 
-*Internal Helper* · [doctor.ts:916–926](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L916-L926)
+*Internal Helper* · [doctor.ts:916–926](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L916-L926)
 
 Takes `root` (text) and `candidateDirs` (list of text); returns yes/no flag.
 
@@ -1455,7 +1455,7 @@ Takes `root` (text) and `candidateDirs` (list of text); returns yes/no flag.
 
 #### projectHasFileInDirs
 
-*Internal Helper* · [doctor.ts:928–933](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L928-L933)
+*Internal Helper* · [doctor.ts:928–933](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L928-L933)
 
 Takes `root` (text), `dirs` (list of text), and `rel` (text); returns yes/no flag.
 
@@ -1465,7 +1465,7 @@ Takes `root` (text), `dirs` (list of text), and `rel` (text); returns yes/no fla
 
 #### readRawDefaultLang
 
-*Internal Helper* · [doctor.ts:964–973](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L964-L973)
+*Internal Helper* · [doctor.ts:964–973](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L964-L973)
 
 Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/config).
 
@@ -1479,7 +1479,7 @@ Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/con
 
 #### resolveActiveTargetContext
 
-*Internal Helper* · [doctor.ts:1000–1106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1000-L1106)
+*Internal Helper* · [doctor.ts:1000–1106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1000-L1106)
 
 Takes `root` (text); returns [`ActiveTargetContext`](#activetargetcontext).
 
@@ -1533,7 +1533,7 @@ Takes `root` (text); returns [`ActiveTargetContext`](#activetargetcontext).
 
 #### defaultFindBinary
 
-*Internal Helper* · [doctor.ts:1112–1128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1112-L1128)
+*Internal Helper* · [doctor.ts:1112–1128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1112-L1128)
 
 Takes `name` (text), `extraDirs` (list of text), and `root` (text); returns optional text.
 
@@ -1576,7 +1576,7 @@ flowchart TD
 
 #### defaultReadVersion
 
-*Internal Helper* · [doctor.ts:1130–1135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1130-L1135)
+*Internal Helper* · [doctor.ts:1130–1135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1130-L1135)
 
 Takes `bin` (text), `args` (list of text), and `cwd` (text); asynchronously returns optional text.
 
@@ -1584,7 +1584,7 @@ Awaits `exec(bin, [...args], cwd).catch(() => undefined)`, returns nothing (`und
 
 #### findGradleWrapper
 
-*Internal Helper* · [doctor.ts:1137–1144](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1137-L1144)
+*Internal Helper* · [doctor.ts:1137–1144](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1137-L1144)
 
 Takes `dirs` (list of text) and `root` (text); returns optional text.
 
@@ -1596,7 +1596,7 @@ Takes `dirs` (list of text) and `root` (text); returns optional text.
 
 #### buildTargetProbes
 
-*Internal Helper* · [doctor.ts:1156–1236](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1156-L1236)
+*Internal Helper* · [doctor.ts:1156–1236](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1156-L1236)
 
 - Sets the probes to an empty list.
 - Sets the seen to `new Set<string>()`.
@@ -1626,7 +1626,7 @@ Takes `dirs` (list of text) and `root` (text); returns optional text.
 
 #### resolveToolchainEnv
 
-*Internal Helper* · [doctor.ts:1238–1246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1238-L1246)
+*Internal Helper* · [doctor.ts:1238–1246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/doctor.ts#L1238-L1246)
 
 Takes `root` (text) and `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); returns `{ resolvedRoot: any; ctx: ActiveTargetContext; findBinary: (name: string, extraDirs: readonly string[]) => string | undefined; readVersion: (bin: string, args: readonly string[], …`.
 

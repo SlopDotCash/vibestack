@@ -53,7 +53,7 @@ The **core** (`src/`) is the order logic, service and routes. The **deploy** sid
 | 6 | [demo](/examples/order/src/demo) | Runs a scripted checkout session, which is a quick way to see everything work. |
 | 7 | [deploy/lib](/examples/order/deploy/lib) | Shared deploy helpers: body size limit, safe ID pattern, content-type check, sender authentication and strict parsing of stored events. Throws `CorruptStateError` on bad data. |
 | 8 | [deploy/worker](/examples/order/deploy/worker) | `OrderBookDO`, the Durable Object that persists events, loads a snapshot, handles alarms and dispatches requests. |
-| 9 | [test driver](/examples/order/test/drivers/index) | The `driver` that lets `pnpm check` exercise the real order book against the spec. |
+| 9 | [test driver](/examples/order/test/drivers) | The `driver` that lets `pnpm check` exercise the real order book against the spec. |
 
 :::tip[Where to start]
 Run `pnpm demo` from `examples/order`, then read the ledger and app. The deploy files matter only once you care about the Cloudflare side.

@@ -8,13 +8,13 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # conform-worker.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform-worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts","kind":"TypeScript","revision":"c1a83b57a1c9","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform-worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts","kind":"TypeScript","revision":"c1a83b57a1c9","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Behavior
 
 ### decimalInt
 
-*Internal Helper* · [conform-worker.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L11)
+*Internal Helper* · [conform-worker.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts#L11)
 
 Takes `_key` (text) and `value`.
 
@@ -22,7 +22,7 @@ Returns whether `typeof value` is `"bigint" ? value.toString() : value`.
 
 ### problemText
 
-*Internal Helper* · [conform-worker.ts:13–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L13-L15)
+*Internal Helper* · [conform-worker.ts:13–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts#L13-L15)
 
 Takes `text` (text); returns text.
 
@@ -30,7 +30,7 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 ### errorDetail
 
-*Internal Helper* · [conform-worker.ts:17–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L17-L26)
+*Internal Helper* · [conform-worker.ts:17–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts#L17-L26)
 
 Takes `value`; returns text.
 
@@ -77,7 +77,7 @@ Tries the following:
 
 ### errorText
 
-*Internal Helper* · [conform-worker.ts:28–42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L28-L42)
+*Internal Helper* · [conform-worker.ts:28–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts#L28-L42)
 
 Takes `error`; returns text.
 
@@ -109,7 +109,7 @@ Validates conditions across 2 steps.
 
 ### main
 
-*Internal Helper* · [conform-worker.ts:44–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L44-L79)
+*Internal Helper* · [conform-worker.ts:44–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts#L44-L79)
 
 Takes `name` (text), `foundInput` (text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); asynchronously returns text.
 
@@ -175,7 +175,7 @@ Validates conditions and handles failures across 9 steps.
 
 ### Module Initialization
 
-*Module Entrypoint* · [conform-worker.ts:81–88](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L81-L88)
+*Module Entrypoint* · [conform-worker.ts:81–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/conform-worker.ts#L81-L88)
 
 - When `import.meta.main`:
   - Awaits `main(process.argv[2], process.argv[3], process.argv[4] === "nightly" ? "nightly" : "nor…`.

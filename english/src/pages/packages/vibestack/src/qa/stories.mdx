@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # stories.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/stories.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts","kind":"TypeScript","revision":"747ecd11d451","exportedCount":16,"internalCount":9,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["classifyCitations"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["attachCitationsToStories","discoverCodeDirs","extractStoriesFromSpecs","storyLinkProblems"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["QaStory","QaStorySpecBase","attachCitationsToStories","discoverCodeDirs","extractStoriesFromSpecs"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["QaStory","StoryCoverage","discoverCodeDirs","discoverStories","findStories"]},{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["QaStory","gradleTarget"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/stories.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts","kind":"TypeScript","revision":"747ecd11d451","exportedCount":16,"internalCount":9,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["classifyCitations"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["attachCitationsToStories","discoverCodeDirs","extractStoriesFromSpecs","storyLinkProblems"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["QaStory","QaStorySpecBase","attachCitationsToStories","discoverCodeDirs","extractStoriesFromSpecs"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["QaStory","StoryCoverage","discoverCodeDirs","discoverStories","findStories"]},{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["QaStory","gradleTarget"]}]}} />
 
 ## Architecture
 
@@ -50,7 +50,7 @@ flowchart LR
 
 ### QaStory
 
-*Data Shape* · [stories.ts:16–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L16-L52)
+*Data Shape* · [stories.ts:16–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L16-L52)
 
 Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` headings.
 
@@ -81,7 +81,7 @@ Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` head
 
 ### DiscoverStoriesOptions
 
-*Data Shape* · [stories.ts:332–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L332-L338)
+*Data Shape* · [stories.ts:332–338](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L332-L338)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -93,12 +93,12 @@ Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` head
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`StoryCoverage`** | type | "covered" or "uncovered" | [stories.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L13) |
-| **`QaStorySpecBase`** | type | Spec-only story metadata (before joining with citing `src/`, `test/`, and `qa/` files). (`Omit<QaStory, "srcFiles" \| "testFiles" \| "qaFiles" \| "coverage" \| "bindings" \| "prototypeFiles" \| "uiFiles" \| "journeyFiles" \| "supportFiles" \| "driverFiles" \|…`) | [stories.ts:341](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L341) |
+| **`StoryCoverage`** | type | "covered" or "uncovered" | [stories.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L13) |
+| **`QaStorySpecBase`** | type | Spec-only story metadata (before joining with citing `src/`, `test/`, and `qa/` files). (`Omit<QaStory, "srcFiles" \| "testFiles" \| "qaFiles" \| "coverage" \| "bindings" \| "prototypeFiles" \| "uiFiles" \| "journeyFiles" \| "supportFiles" \| "driverFiles" \|…`) | [stories.ts:341](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L341) |
 
 ### slugifyStory
 
-*Exported Function* · [stories.ts:76–89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L76-L89)
+*Exported Function* · [stories.ts:76–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L76-L89)
 
 Turn a spec path and story title into a filesystem-safe slug.
 
@@ -138,7 +138,7 @@ Returns [left, right].filter(Boolean).join("--") || "story.
 
 ### longestCodeDirPrefix
 
-*Exported Function* · [stories.ts:92–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L92-L94)
+*Exported Function* · [stories.ts:92–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L92-L94)
 
 Find the longest matching non-empty prefix from `dirs` for `file` (or `""` if root-level).
 
@@ -148,7 +148,7 @@ Delegates to `codeDirOf(file, dirs && dirs.length > 0 ? dirs : undefined)`.
 
 ### stripLeadingCodeDir
 
-*Exported Function* · [stories.ts:96–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L96-L100)
+*Exported Function* · [stories.ts:96–100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L96-L100)
 
 Takes `file` (text) and optional `dirs` (list of text); returns text.
 
@@ -162,7 +162,7 @@ Takes `file` (text) and optional `dirs` (list of text); returns text.
 
 ### isRunnableTestPath
 
-*Exported Function* · [stories.ts:115–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L115-L130)
+*Exported Function* · [stories.ts:115–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L115-L130)
 
 Takes `file` (text), optional `dirs` (list of text), and optional `root` (text); returns yes/no flag.
 
@@ -172,7 +172,7 @@ Validates conditions across 12 steps.
 
 ### gradleTarget
 
-*Exported Function* · [stories.ts:185–219](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L185-L219)
+*Exported Function* · [stories.ts:185–219](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L185-L219)
 
 Takes `root` (text) and `file` (text); returns optional `{ dir: any; moduleDir: any; task: string; catalog: any; unresolvedAlias: boolean; reportDir: any; }`.
 
@@ -241,7 +241,7 @@ Validates conditions and iterates over entries across 8 steps.
 
 ### discoverCodeDirs
 
-*Exported Function* · [stories.ts:222–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L222-L298)
+*Exported Function* · [stories.ts:222–298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L222-L298)
 
 Collect root + spec-owner directories + workspace & polyglot project dirs inside `root` without their own spec tree.
 
@@ -249,7 +249,7 @@ Takes `root` (text); returns list of text.
 
 ### extractStoriesFromSpecs
 
-*Exported Function* · [stories.ts:344–389](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L344-L389)
+*Exported Function* · [stories.ts:344–389](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L344-L389)
 
 Extract deterministic spec-only story records from parsed specs (sorted by `spec.file` before slug disambiguation).
 
@@ -311,7 +311,7 @@ flowchart TD
 
 ### classifyCitations
 
-*Exported Function* · [stories.ts:415–469](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L415-L469)
+*Exported Function* · [stories.ts:415–469](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L415-L469)
 
 Takes `rows` (list of [`Citation`](/packages/vibestack/src/util#citation)), optional `dirs` (list of text), optional `root` (text), and optional `drivers` (set of text); returns `{ source: Citation[]; cases: Citation[]; active: Citation[]; flows: Citation[]; support: Citation[]; }`.
 
@@ -346,7 +346,7 @@ Iterates over entries across 11 steps.
 
 ### attachCitationsToStories
 
-*Exported Function* · [stories.ts:472–521](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L472-L521)
+*Exported Function* · [stories.ts:472–521](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L472-L521)
 
 Join spec-only story metadata with scanned citations into full [`QaStory`](#qastory) records.
 
@@ -400,7 +400,7 @@ flowchart TD
 
 ### storyLinkProblems
 
-*Exported Function* · [stories.ts:527–573](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L527-L573)
+*Exported Function* · [stories.ts:527–573](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L527-L573)
 
 Takes `root` (text), `stories` (list of [`QaStory`](#qastory)), `markup` ([`StoryMarkup`](/packages/vibestack/src/qa/markup#storymarkup)), optional `auditAll` (yes/no flag), and optional `invalid` (set of text); returns list of text.
 
@@ -467,7 +467,7 @@ Returns the problems.
 
 ### discoverStories
 
-*Exported Function* · [stories.ts:579–587](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L579-L587)
+*Exported Function* · [stories.ts:579–587](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L579-L587)
 
 Discover every `## Story:` heading across `spec/**\/*.md` and join it with all citing source, test, and QA files across the root and monorepo workspace packages.
 
@@ -487,7 +487,7 @@ Takes `root` (text) and optional `options` ([`DiscoverStoriesOptions`](#discover
 
 ### findStories
 
-*Exported Function* · [stories.ts:590–609](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L590-L609)
+*Exported Function* · [stories.ts:590–609](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L590-L609)
 
 Match stories by exact `id`, `slug`, `title`, or case-insensitive substring query.
 
@@ -549,7 +549,7 @@ flowchart TD
 
 #### isQaPath
 
-*Internal Helper* · [stories.ts:102–104](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L102-L104)
+*Internal Helper* · [stories.ts:102–104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L102-L104)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -557,7 +557,7 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 #### expandDirGlob
 
-*Internal Helper* · [stories.ts:134–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L134-L148)
+*Internal Helper* · [stories.ts:134–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L134-L148)
 
 Takes `root` (text) and `pattern` (text); returns list of text.
 
@@ -589,7 +589,7 @@ flowchart TD
 
 #### parseGradleModules
 
-*Internal Helper* · [stories.ts:150–167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L150-L167)
+*Internal Helper* · [stories.ts:150–167](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L150-L167)
 
 Takes `root` (text); returns list of text.
 
@@ -620,7 +620,7 @@ flowchart TD
 
 #### gradlePluginIds
 
-*Internal Helper* · [stories.ts:169–183](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L169-L183)
+*Internal Helper* · [stories.ts:169–183](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L169-L183)
 
 Takes `root` (text) and `catalog` (text); returns map from text to text.
 
@@ -651,7 +651,7 @@ flowchart TD
 
 #### transitiveImportedSpecs
 
-*Internal Helper* · [stories.ts:300–314](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L300-L314)
+*Internal Helper* · [stories.ts:300–314](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L300-L314)
 
 Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)) and `byName` (map from text to [`Spec`](/packages/vibestack/src/parse#spec)); returns list of text.
 
@@ -669,7 +669,7 @@ Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)) and `byName` (map fr
 
 #### indexCitations
 
-*Internal Helper* · [stories.ts:316–330](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L316-L330)
+*Internal Helper* · [stories.ts:316–330](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L316-L330)
 
 Takes `rows` (list of [`Citation`](/packages/vibestack/src/util#citation)); returns map from text to set of text.
 
@@ -687,7 +687,7 @@ Takes `rows` (list of [`Citation`](/packages/vibestack/src/util#citation)); retu
 
 #### conformanceFiles
 
-*Internal Helper* · [stories.ts:391–413](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L391-L413)
+*Internal Helper* · [stories.ts:391–413](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L391-L413)
 
 Takes `root` (optional text) and `stories` (list of `QaStorySpecBase`); returns `{ byModule: Map<string, { driverFiles: string[]; traceFiles: string[]; }>; drivers: Set<string>; }`.
 
@@ -726,7 +726,7 @@ flowchart TD
 
 #### isSupportFile
 
-*Internal Helper* · [stories.ts:523–525](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L523-L525)
+*Internal Helper* · [stories.ts:523–525](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/stories.ts#L523-L525)
 
 Takes `file` (text); returns yes/no flag.
 

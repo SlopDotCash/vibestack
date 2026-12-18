@@ -9,11 +9,11 @@ import { TestSpecs } from '../../../components/reverse/TestSpecs'
 
 # examples.ts
 
-<ModuleBanner {...{"sourcePath":"selftest/selftests/examples.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts","kind":"TypeScript","revision":"35fc1402b13e","exportedCount":4,"internalCount":4,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["verifySimulatorParity"]}]}} />
+<ModuleBanner {...{"sourcePath":"selftest/selftests/examples.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts","kind":"TypeScript","revision":"35fc1402b13e","exportedCount":4,"internalCount":4,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["verifySimulatorParity"]}]}} />
 
 ### verifyReferenceLinks
 
-*Exported Function* · [examples.ts:22–38](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L22-L38)
+*Exported Function* · [examples.ts:22–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L22-L38)
 
 Takes `name` (text) and `trace` (text); returns list of text.
 
@@ -84,7 +84,7 @@ Sorts `stories.map((story) => story.id)`.
 
 ### exampleNames
 
-*Exported Function* · [examples.ts:40–45](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L40-L45)
+*Exported Function* · [examples.ts:40–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L40-L45)
 
 Takes `root` (text); returns list of text.
 
@@ -94,7 +94,7 @@ Sorts `fs.readdirSync(path.join(root, EXAMPLES), { withFileTypes: true }) .filte
 
 ### exampleCheckKeys
 
-*Exported Function* · [examples.ts:47–80](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L47-L80)
+*Exported Function* · [examples.ts:47–80](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L47-L80)
 
 Takes `root` (text), `turbo` (text), and optional `selected` (list of text); asynchronously returns map from text to text.
 
@@ -102,7 +102,7 @@ Validates conditions and iterates over entries across 12 steps.
 
 ### verifySimulatorParity
 
-*Exported Function* · [examples.ts:89–140](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L89-L140)
+*Exported Function* · [examples.ts:89–140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L89-L140)
 
 Takes `label` (text), `root` (text), and `quint` (text); asynchronously returns `{ typechecked: number; simulated: number; }`.
 
@@ -174,7 +174,7 @@ Iterates over entries and runs work concurrently across 12 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ReferenceStory`** | type | `{ id: string; links: string; journeyFiles: string[]; bindings: { file: string; line: number; quint?: string }[] }` | [examples.ts:20](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L20) |
+| **`ReferenceStory`** | type | `{ id: string; links: string; journeyFiles: string[]; bindings: { file: string; line: number; quint?: string }[] }` | [examples.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L20) |
 
 :::
 
@@ -182,7 +182,7 @@ Iterates over entries and runs work concurrently across 12 steps.
 
 #### rootStoreDir
 
-*Internal Helper* · [examples.ts:82–87](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L82-L87)
+*Internal Helper* · [examples.ts:82–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L82-L87)
 
 Takes `project` (text); returns optional text.
 
@@ -190,7 +190,7 @@ Builds a temporary path alongside the destination, returns nothing (`undefined`)
 
 #### verifyExampleSimulatorParity
 
-*Internal Helper* · [examples.ts:142–151](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L142-L151)
+*Internal Helper* · [examples.ts:142–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L142-L151)
 
 Takes `project` (text), `name` (text), and `onCleanup` (function returning `void) => void`).
 
@@ -205,7 +205,7 @@ Takes `project` (text), `name` (text), and `onCleanup` (function returning `void
 
 #### Module Initialization
 
-*Module Entrypoint* · [examples.ts:153–261](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L153-L261)
+*Module Entrypoint* · [examples.ts:153–261](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/examples.ts#L153-L261)
 
 If `import.meta.main`, calls `describe("the standalone examples", { concurrency: Math.min(4, os.availableParallelism(…`.
 

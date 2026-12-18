@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # package.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/package.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts","kind":"TypeScript","revision":"38961b121a5e","exportedCount":8,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runPackageCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runPackageCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/package.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts","kind":"TypeScript","revision":"38961b121a5e","exportedCount":8,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runPackageCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runPackageCommand"]}]}} />
 
 ## Architecture
 
@@ -81,7 +81,7 @@ classDiagram
 
 ### PackageStep
 
-*Data Shape* · [package.ts:9–20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L9-L20)
+*Data Shape* · [package.ts:9–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L9-L20)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -98,7 +98,7 @@ classDiagram
 
 ### PackageStepResult
 
-*Data Shape* · [package.ts:22–30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L22-L30)
+*Data Shape* · [package.ts:22–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L22-L30)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -112,7 +112,7 @@ classDiagram
 
 ### PackageReport
 
-*Data Shape* · [package.ts:32–37](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L32-L37)
+*Data Shape* · [package.ts:32–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L32-L37)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -123,7 +123,7 @@ classDiagram
 
 ### PlanPackageOptions
 
-*Data Shape* · [package.ts:39–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L39-L43)
+*Data Shape* · [package.ts:39–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L39-L43)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -133,7 +133,7 @@ classDiagram
 
 ### RunPackageOptions
 
-*Data Shape* · [package.ts:45–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L45-L48)
+*Data Shape* · [package.ts:45–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L45-L48)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -142,7 +142,7 @@ classDiagram
 
 ### planPackage
 
-*Exported Function* · [package.ts:226–459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L226-L459)
+*Exported Function* · [package.ts:226–459](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L226-L459)
 
 Takes `root` (text) and optional `opts` ([`PlanPackageOptions`](#planpackageoptions)); returns list of [`PackageStep`](#packagestep).
 
@@ -152,7 +152,7 @@ Handles failures and iterates over entries across 13 steps.
 
 ### runPackage
 
-*Exported Function* · [package.ts:505–586](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L505-L586)
+*Exported Function* · [package.ts:505–586](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L505-L586)
 
 Takes `root` (text) and optional `opts` ([`RunPackageOptions`](#runpackageoptions)); asynchronously returns [`PackageReport`](#packagereport).
 
@@ -245,7 +245,7 @@ Returns an object containing `ok`, `root`, [`dryRun`](/packages/vibestack/src/gu
 
 ### runPackageCommand
 
-*Exported Function* · [package.ts:588–654](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L588-L654)
+*Exported Function* · [package.ts:588–654](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L588-L654)
 
 Takes `argv` (list of text) and optional `cwd`; asynchronously returns number.
 
@@ -322,7 +322,7 @@ Validates conditions and iterates over entries across 12 steps.
 
 #### OwnerCandidate
 
-*Data Shape* · [package.ts:146–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L146-L150)
+*Data Shape* · [package.ts:146–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L146-L150)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -336,7 +336,7 @@ Validates conditions and iterates over entries across 12 steps.
 
 #### isFile
 
-*Internal Helper* · [package.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L52)
+*Internal Helper* · [package.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L52)
 
 Takes `filePath` (text); returns yes/no flag.
 
@@ -344,7 +344,7 @@ Delegates to `Boolean(fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()
 
 #### isDir
 
-*Internal Helper* · [package.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L53)
+*Internal Helper* · [package.ts:53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L53)
 
 Takes `dirPath` (text); returns yes/no flag.
 
@@ -352,7 +352,7 @@ Delegates to `Boolean(fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirecto
 
 #### findBosAppManifests
 
-*Internal Helper* · [package.ts:55–70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L55-L70)
+*Internal Helper* · [package.ts:55–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L55-L70)
 
 Takes `dir` (text); returns list of text.
 
@@ -387,7 +387,7 @@ flowchart TD
 
 #### findSolidityDeployScripts
 
-*Internal Helper* · [package.ts:72–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L72-L79)
+*Internal Helper* · [package.ts:72–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L72-L79)
 
 Takes `cwd` (text); returns list of text.
 
@@ -395,7 +395,7 @@ Builds a temporary path alongside the destination, returns an empty list if the 
 
 #### resolveSimpleArtifactPattern
 
-*Internal Helper* · [package.ts:121–137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L121-L137)
+*Internal Helper* · [package.ts:121–137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L121-L137)
 
 Takes `cwd` (text) and `pattern` (text); returns list of text.
 
@@ -413,7 +413,7 @@ Takes `cwd` (text) and `pattern` (text); returns list of text.
 
 #### collectOwnerCandidates
 
-*Internal Helper* · [package.ts:152–168](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L152-L168)
+*Internal Helper* · [package.ts:152–168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L152-L168)
 
 Takes `resolvedRoot` (text) and optional `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)); returns list of [`OwnerCandidate`](#ownercandidate).
 
@@ -451,7 +451,7 @@ flowchart TD
 
 #### verifyManifestStep
 
-*Internal Helper* · [package.ts:461–503](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L461-L503)
+*Internal Helper* · [package.ts:461–503](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L461-L503)
 
 Takes `step` ([`PackageStep`](#packagestep)); asynchronously returns `{ ok: boolean; output: string; artifacts: string[]; }`.
 

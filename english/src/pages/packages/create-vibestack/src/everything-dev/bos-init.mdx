@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Wraps the everything-dev bos init CLI with a pinned version, timeouts and errors so scaffolding can stage a shell.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/everything-dev/bos-init.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts","kind":"TypeScript","revision":"f690283db5a9","exportedCount":14,"internalCount":5,"uiCount":0,"testCount":11,"usedBy":[{"relFile":"packages/create-vibestack/scripts/everything-dev-fixture.mjs","route":"/packages/create-vibestack/scripts/everything-dev-fixture","symbols":["BOS_ENV"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["BosInitRunner"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["BosInitRunner","EverythingDevError","runBosInit","stageEverythingDevShell"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/everything-dev/bos-init.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts","kind":"TypeScript","revision":"f690283db5a9","exportedCount":14,"internalCount":5,"uiCount":0,"testCount":11,"usedBy":[{"relFile":"packages/create-vibestack/scripts/everything-dev-fixture.mjs","route":"/packages/create-vibestack/scripts/everything-dev-fixture","symbols":["BOS_ENV"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["BosInitRunner"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["BosInitRunner","EverythingDevError","runBosInit","stageEverythingDevShell"]}]}} />
 
 ## Architecture
 
@@ -40,7 +40,7 @@ flowchart LR
 
 ### EverythingDevError
 
-*Class* · [bos-init.ts:45–47](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L45-L47)
+*Class* · [bos-init.ts:45–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L45-L47)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -48,7 +48,7 @@ flowchart LR
 
 ### BosInvocation
 
-*Data Shape* · [bos-init.ts:53–59](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L53-L59)
+*Data Shape* · [bos-init.ts:53–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L53-L59)
 
 Describes the executable and arguments used to invoke the project’s pinned bootstrap tool or an override.
 
@@ -61,7 +61,7 @@ Describes the executable and arguments used to invoke the project’s pinned boo
 
 ### StagedShell
 
-*Data Shape* · [bos-init.ts:217–224](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L217-L224)
+*Data Shape* · [bos-init.ts:217–224](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L217-L224)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -73,11 +73,11 @@ Describes the executable and arguments used to invoke the project’s pinned boo
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`BosInitRunner`** | type | Runs `bos init` with `args` in `cwd`; rejects with an EverythingDevError when it cannot start, fails or times out. (function returning async completion) | [bos-init.ts:90](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L90) |
+| **`BosInitRunner`** | type | Runs `bos init` with `args` in `cwd`; rejects with an EverythingDevError when it cannot start, fails or times out. (function returning async completion) | [bos-init.ts:90](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L90) |
 
 ### EVERYTHING_DEV_CLI_PIN
 
-*Exported Function* · [bos-init.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L17)
+*Exported Function* · [bos-init.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L17)
 
 The everything-dev release whose `bos init` scaffolds the shell, and the one the overlay is verified against. npm's `latest` tag (1.53.x) has a broken `bos init`, so the CLI is never run unpinned. `bos init` itself takes the template from the release the parent app last published, which no flag pins (ADR 0034); stageEverythingDevShell warns when the two differ.
 
@@ -89,7 +89,7 @@ Sets the everything dev CLI pin (`EVERYTHING_DEV_CLI_PIN`) to "2.0.0-rc.48".
 
 ### BOS_ENV
 
-*Exported Function* · [bos-init.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L19)
+*Exported Function* · [bos-init.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L19)
 
 A path to a `bos` executable (or a .js/.mjs script, run with this Node) to run instead of the pinned release: a local build, or a test's stub.
 
@@ -101,7 +101,7 @@ Sets the bos environment (`BOS_ENV`) to "CREATE_VIBESTACK_BOS".
 
 ### BOS_TIMEOUT_ENV
 
-*Exported Function* · [bos-init.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L21)
+*Exported Function* · [bos-init.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L21)
 
 Returns `"CREATE_VIBESTACK_BOS_TIMEOUT_MS"`.
 
@@ -109,7 +109,7 @@ Sets the bos timeout environment (`BOS_TIMEOUT_ENV`) to "CREATE_VIBESTACK_BOS_TI
 
 ### PLACEHOLDER_ACCOUNT
 
-*Exported Function* · [bos-init.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L26)
+*Exported Function* · [bos-init.ts:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L26)
 
 The account the shell is scaffolded under: a placeholder the user replaces in bos.app.ts before publishing.
 
@@ -119,7 +119,7 @@ Sets the placeholder account (`PLACEHOLDER_ACCOUNT`) to "dev.everything.near".
 
 ### SHELL_FILES
 
-*Exported Function* · [bos-init.ts:29–41](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L29-L41)
+*Exported Function* · [bos-init.ts:29–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L29-L41)
 
 The files of the shell the overlay builds on; `bos init` exiting 0 without one of them is a failed scaffold.
 
@@ -129,7 +129,7 @@ Sets the shell files (`SHELL_FILES`) to `[ "bos.app.ts", "package.json", "pnpm-w
 
 ### resolveBosInvocation
 
-*Exported Function* · [bos-init.ts:61–73](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L61-L73)
+*Exported Function* · [bos-init.ts:61–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L61-L73)
 
 Takes optional `env` (`NodeJS.ProcessEnv`) and optional `cwd`; returns optional [`BosInvocation`](#bosinvocation).
 
@@ -169,7 +169,7 @@ Returns an object containing `bin`, `prefixArgs`, and `shell`.
 
 ### bosInitArgs
 
-*Exported Function* · [bos-init.ts:76–87](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L76-L87)
+*Exported Function* · [bos-init.ts:76–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L76-L87)
 
 `bos init`'s arguments: non-interactive (with stdin closed it otherwise cancels silently), no install, the simple starter, and the app's own ui and api workspaces.
 
@@ -181,7 +181,7 @@ Returns `[ "init", "--directory", SHELL_DIR, "--account", PLACEHOLDER_ACCOUNT, "
 
 ### runBosInit
 
-*Exported Function* · [bos-init.ts:134–210](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L134-L210)
+*Exported Function* · [bos-init.ts:134–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L134-L210)
 
 Takes `args` (list of text) and `cwd` (text).
 
@@ -199,7 +199,7 @@ Takes `args` (list of text) and `cwd` (text).
 
 ### shellRelease
 
-*Exported Function* · [bos-init.ts:213–215](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L213-L215)
+*Exported Function* · [bos-init.ts:213–215](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L213-L215)
 
 The release `bos.app.ts` targets, from its `release: "…"` field.
 
@@ -211,7 +211,7 @@ Returns `/\brelease:\s*["']([^"']+)["']/.exec(bosApp)?.[1]`.
 
 ### stageEverythingDevShell
 
-*Exported Function* · [bos-init.ts:230–258](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L230-L258)
+*Exported Function* · [bos-init.ts:230–258](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L230-L258)
 
 Runs `bos init` into a fresh staging directory and checks the shell it wrote: every file the overlay builds on, and a release of the 2.0.0-rc line. Throws an EverythingDevError (after removing the staging directory) when it cannot.
 
@@ -267,7 +267,7 @@ Tries the following:
 
 #### tail
 
-*Internal Helper* · [bos-init.ts:92](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L92)
+*Internal Helper* · [bos-init.ts:92](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L92)
 
 Takes `text` (text) and `lines` (number); returns text.
 
@@ -275,7 +275,7 @@ Joins `text.trimEnd().split("\n").slice(-lines)` with "\n".
 
 #### hint
 
-*Internal Helper* · [bos-init.ts:94–102](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L94-L102)
+*Internal Helper* · [bos-init.ts:94–102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L94-L102)
 
 Takes `output` (text); returns text.
 
@@ -283,7 +283,7 @@ Returns bos init needs the network: registry.npmjs.org, FastKV and api.github.co
 
 #### timeoutMs
 
-*Internal Helper* · [bos-init.ts:107–110](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L107-L110)
+*Internal Helper* · [bos-init.ts:107–110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L107-L110)
 
 Takes `env` (`NodeJS.ProcessEnv`); returns number.
 
@@ -291,7 +291,7 @@ Parses the entry for the bos timeout environment ([`BOS_TIMEOUT_ENV`](#bos_timeo
 
 #### duration
 
-*Internal Helper* · [bos-init.ts:112](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L112)
+*Internal Helper* · [bos-init.ts:112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L112)
 
 Takes `ms` (number); returns text.
 
@@ -299,7 +299,7 @@ Returns whether the milliseconds is below `1000 ? `$\{ms\} ms` : `$\{Math.round(
 
 #### killTree
 
-*Internal Helper* · [bos-init.ts:115–128](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L115-L128)
+*Internal Helper* · [bos-init.ts:115–128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/everything-dev/bos-init.ts#L115-L128)
 
 Sends `signal` to `child` and everything it started: its process group on POSIX, its tree on Windows.
 

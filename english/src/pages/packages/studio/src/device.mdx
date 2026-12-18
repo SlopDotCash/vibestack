@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # device.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/device.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts","kind":"TypeScript","revision":"dfafb07a04f5","exportedCount":5,"internalCount":11,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["DeviceView","QrCode"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["DeviceView"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["deviceView"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/device.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts","kind":"TypeScript","revision":"dfafb07a04f5","exportedCount":5,"internalCount":11,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["DeviceView","QrCode"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["DeviceView"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["deviceView"]}]}} />
 
 ## Architecture
 
@@ -56,7 +56,7 @@ classDiagram
 
 ### DeviceCommand
 
-*Data Shape* · [device.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L12)
+*Data Shape* · [device.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L12)
 
 A device the app can be opened on, and the project's command that opens it there.
 
@@ -67,7 +67,7 @@ A device the app can be opened on, and the project's command that opens it there
 
 ### DeviceView
 
-*Data Shape* · [device.ts:15–22](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L15-L22)
+*Data Shape* · [device.ts:15–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L15-L22)
 
 Where a phone, simulator or emulator opens the project's app, as Studio found it answering.
 
@@ -79,7 +79,7 @@ Where a phone, simulator or emulator opens the project's app, as Studio found it
 
 ### QrCode
 
-*Data Shape* · [device.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L25)
+*Data Shape* · [device.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L25)
 
 The first network address as a QR code: its width in modules, and an SVG path that draws its dark ones.
 
@@ -90,7 +90,7 @@ The first network address as a QR code: its width in modules, and an SVG path th
 
 ### candidatePortsFor
 
-*Exported Function* · [device.ts:138–204](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L138-L204)
+*Exported Function* · [device.ts:138–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L138-L204)
 
 Ports relevant to `project` for device preview probing, scoped by configured command or active ecosystem.
 
@@ -100,7 +100,7 @@ Takes `project` (text) and optional `started` (text); returns list of number.
 
 ### deviceView
 
-*Exported Function* · [device.ts:207–285](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L207-L285)
+*Exported Function* · [device.ts:207–285](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L207-L285)
 
 Where an app of `project` answers, on ecosystem-scoped ports or at `started`, the address of the app Studio runs.
 
@@ -157,7 +157,7 @@ flowchart TD
 
 #### Served
 
-*Data Shape* · [device.ts:35](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L35)
+*Data Shape* · [device.ts:35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L35)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -170,7 +170,7 @@ flowchart TD
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`NonEmpty`** | type | `[T, ...T[]]` | [device.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L9) |
+| **`NonEmpty`** | type | `[T, ...T[]]` | [device.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L9) |
 
 :::
 
@@ -178,7 +178,7 @@ flowchart TD
 
 #### qrCodeOf
 
-*Internal Helper* · [device.ts:28–31](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L28-L31)
+*Internal Helper* · [device.ts:28–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L28-L31)
 
 `text` as a QR code with a two-module border.
 
@@ -188,7 +188,7 @@ Calls `encode(text, { border: 2 })`, then returns `{ size, modules: data.flatMap
 
 #### parseCommandPort
 
-*Internal Helper* · [device.ts:43–49](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L43-L49)
+*Internal Helper* · [device.ts:43–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L43-L49)
 
 Takes `command` (optional text); returns optional number.
 
@@ -200,7 +200,7 @@ Takes `command` (optional text); returns optional number.
 
 #### shellWord
 
-*Internal Helper* · [device.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L51)
+*Internal Helper* · [device.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L51)
 
 Takes `word` (text); returns text.
 
@@ -208,7 +208,7 @@ Returns `/^[\w./-]+$/.test(word) ? word : `'$\{word.replaceAll("'", "'\\''")\}'\
 
 #### realDir
 
-*Internal Helper* · [device.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L52)
+*Internal Helper* · [device.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L52)
 
 Takes `dir` (text).
 
@@ -216,7 +216,7 @@ Takes `dir` (text).
 
 #### inside
 
-*Internal Helper* · [device.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L53)
+*Internal Helper* · [device.ts:53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L53)
 
 Takes `root` (text) and `dir` (text); returns yes/no flag.
 
@@ -224,7 +224,7 @@ Computes relative path from `root` to `dir`, then returns !path.isAbsolute(relat
 
 #### servedAt
 
-*Internal Helper* · [device.ts:55–78](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L55-L78)
+*Internal Helper* · [device.ts:55–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L55-L78)
 
 Takes `root` (text), `port` (number), and `addresses` (list of text); asynchronously returns optional [`Served`](#served).
 
@@ -248,7 +248,7 @@ Takes `root` (text), `port` (number), and `addresses` (list of text); asynchrono
 
 #### portOfUrl
 
-*Internal Helper* · [device.ts:80–91](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L80-L91)
+*Internal Helper* · [device.ts:80–91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L80-L91)
 
 Takes `raw` (text); returns optional number.
 
@@ -263,7 +263,7 @@ Takes `raw` (text); returns optional number.
 
 #### dirHasVite
 
-*Internal Helper* · [device.ts:125–135](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/device.ts#L125-L135)
+*Internal Helper* · [device.ts:125–135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/device.ts#L125-L135)
 
 Takes `dir` (text); returns yes/no flag.
 

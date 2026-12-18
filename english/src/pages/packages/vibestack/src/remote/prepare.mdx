@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # prepare.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/prepare.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts","kind":"TypeScript","revision":"c08c04d7553b","exportedCount":12,"internalCount":21,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["ensureNode"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/prepare.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts","kind":"TypeScript","revision":"c08c04d7553b","exportedCount":12,"internalCount":21,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["ensureNode"]}]}} />
 
 ## Architecture
 
@@ -79,7 +79,7 @@ classDiagram
 
 ### SetupStep
 
-*Data Shape* · [prepare.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L51)
+*Data Shape* · [prepare.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L51)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -88,7 +88,7 @@ classDiagram
 
 ### SetupRecord
 
-*Data Shape* · [prepare.ts:54–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L54-L58)
+*Data Shape* · [prepare.ts:54–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L54-L58)
 
 What was run in a worktree, in order. A step is done when its command and the inputs digest both match.
 
@@ -99,7 +99,7 @@ What was run in a worktree, in order. A step is done when its command and the in
 
 ### ProvisionRecord
 
-*Data Shape* · [prepare.ts:61–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L61-L66)
+*Data Shape* · [prepare.ts:61–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L61-L66)
 
 What provision left on this box: its commands, the lockfiles and provision inputs it ran against (newest first), and the tool homes it saw afterwards.
 
@@ -112,7 +112,7 @@ What provision left on this box: its commands, the lockfiles and provision input
 
 ### PrepareFailure
 
-*Data Shape* · [prepare.ts:243](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L243)
+*Data Shape* · [prepare.ts:243](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L243)
 
 The command list that stopped a run before its command, and its exit code.
 
@@ -124,7 +124,7 @@ The command list that stopped a run before its command, and its exit code.
 
 ### PrepareWant
 
-*Data Shape* · [prepare.ts:245–263](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L245-L263)
+*Data Shape* · [prepare.ts:245–263](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L245-L263)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -145,11 +145,11 @@ The command list that stopped a run before its command, and its exit code.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`PreparePhase`** | type | "setup", "provision", or "start" | [prepare.ts:241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L241) |
+| **`PreparePhase`** | type | "setup", "provision", or "start" | [prepare.ts:241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L241) |
 
 ### planSetup
 
-*Exported Function* · [prepare.ts:69–76](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L69-L76)
+*Exported Function* · [prepare.ts:69–76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L69-L76)
 
 Pure. Keeps the longest prefix of `recorded` that equals `wanted` step for step, when the epoch matches and node_modules exists; the rest run in order.
 
@@ -182,7 +182,7 @@ Returns `{ keep, run: wanted.steps.slice(keep) }`.
 
 ### provisionDue
 
-*Exported Function* · [prepare.ts:88–92](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L88-L92)
+*Exported Function* · [prepare.ts:88–92](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L88-L92)
 
 Takes `record` ([`ProvisionRecord`](#provisionrecord) or none), `commands` (text), `locks` (text), and `tools` (list of text); returns yes/no flag.
 
@@ -198,7 +198,7 @@ Takes `record` ([`ProvisionRecord`](#provisionrecord) or none), `commands` (text
 
 ### toolFingerprint
 
-*Exported Function* · [prepare.ts:100–106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L100-L106)
+*Exported Function* · [prepare.ts:100–106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L100-L106)
 
 The directories, two levels deep, of ms-playwright and vibestack in the commands' `cache` home and of ~/.quint, hidden ones apart. Directories only: the files beside them are caches their tools prune. Directory metadata only, so a disk that is still hydrating is never asked for file contents.
 
@@ -229,7 +229,7 @@ Sorts `homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)]))
 
 ### ensureNode
 
-*Exported Function* · [prepare.ts:138–151](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L138-L151)
+*Exported Function* · [prepare.ts:138–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L138-L151)
 
 The bin directory of the exact Node `version`: ~/.vibestack/node-&lt;version&gt;, installed with pnpm by bootstrap.sh when the box lacks it, or the agent's own Node when it is that version. Versions live side by side, so two repositories never reinstall each other's Node.
 
@@ -277,7 +277,7 @@ flowchart TD
 
 ### restored
 
-*Exported Function* · [prepare.ts:181–205](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L181-L205)
+*Exported Function* · [prepare.ts:181–205](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L181-L205)
 
 Waits until boat has finished copying a resumed box's disk in. Until then tool homes, the depot and the worktree are there in part: provision would install again what is on its way, and a check would see its tools replaced under it. Asked through the CLI that keeps the box on, on every run: a resume can keep the boot while the disk is copied in again. Says so each minute it waits; gives up after `waitMs`, when `stop` resolves, when the CLI cannot say, or when it leaves `RESTORE_UNANSWERED` questions in a row unanswered.
 
@@ -347,7 +347,7 @@ For let saidAt = -Infinity; !stopped; await Promise.race([sleep(una…:
 
 ### prepare
 
-*Exported Function* · [prepare.ts:276–303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L276-L303)
+*Exported Function* · [prepare.ts:276–303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L276-L303)
 
 The setup steps not yet done, then provision, then the start commands, under the worktree's lock, with provision's own lock inside it. Provision never goes before a setup step that is still to run: its commands need what setup installs, and a run that stopped mid-setup must not leave every later run failing in provision. The inputs are read inside the lock, so a run that waited for another's setup records the files that are there now. An install command is its own setup: nothing runs before it but the setup of a node_modules another Node or store made, which pnpm replaces only when told it has no terminal. Resolves with the first command list that failed, or null.
 
@@ -371,25 +371,25 @@ Takes `want` ([`PrepareWant`](#preparewant)); asynchronously returns [`PrepareFa
 
 #### HOME
 
-*Internal Helper* · [prepare.ts:22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L22)
+*Internal Helper* · [prepare.ts:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L22)
 
 Calls `os.homedir()`.
 
 #### ROOT
 
-*Internal Helper* · [prepare.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L23)
+*Internal Helper* · [prepare.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L23)
 
 Builds a temporary path alongside the destination.
 
 #### BOOTSTRAP
 
-*Internal Helper* · [prepare.ts:33](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L33)
+*Internal Helper* · [prepare.ts:33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L33)
 
 Builds a temporary path alongside the destination.
 
 #### digest
 
-*Internal Helper* · [prepare.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L41)
+*Internal Helper* · [prepare.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L41)
 
 Takes `parts` (list of text).
 
@@ -397,7 +397,7 @@ Delegates to `createHash("sha256").update(parts.join("\0")).digest("hex").slice(
 
 #### sleep
 
-*Internal Helper* · [prepare.ts:42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L42)
+*Internal Helper* · [prepare.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L42)
 
 Takes `ms` (number); asynchronously returns any value.
 
@@ -405,7 +405,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 #### envNonNeg
 
-*Internal Helper* · [prepare.ts:43–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L43-L48)
+*Internal Helper* · [prepare.ts:43–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L43-L48)
 
 Takes `name` (text) and `fallback` (number); returns number.
 
@@ -413,7 +413,7 @@ Sets the raw to `process.env[name]`, returns the fallback if the raw is missing 
 
 #### isStrings
 
-*Internal Helper* · [prepare.ts:49](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L49)
+*Internal Helper* · [prepare.ts:49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L49)
 
 Takes `value`; returns yes/no flag.
 
@@ -421,7 +421,7 @@ Returns `Array.isArray(value) && value.every((item) => typeof item === "string")
 
 #### isToolDir
 
-*Internal Helper* · [prepare.ts:79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L79)
+*Internal Helper* · [prepare.ts:79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L79)
 
 A tool directory a provision record keeps: not a hidden one a tool makes and prunes itself (`programs/.corrupt-*`), nor the package database's size and time an older record holds.
 
@@ -431,7 +431,7 @@ Returns whether the tool does not start with "dpkg " and `!path.basename(tool).s
 
 #### readJson
 
-*Internal Helper* · [prepare.ts:108–113](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L108-L113)
+*Internal Helper* · [prepare.ts:108–113](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L108-L113)
 
 Takes `file` (text) and `parse` (function returning `T` or none); returns `T` or none.
 
@@ -443,7 +443,7 @@ Takes `file` (text) and `parse` (function returning `T` or none); returns `T` or
 
 #### parseSetup
 
-*Internal Helper* · [prepare.ts:115–117](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L115-L117)
+*Internal Helper* · [prepare.ts:115–117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L115-L117)
 
 Takes `value` (map from text to any value); returns [`SetupRecord`](#setuprecord) or none.
 
@@ -451,7 +451,7 @@ Returns whether its epoch is a string and its steps is an array and `value.steps
 
 #### parseProvision
 
-*Internal Helper* · [prepare.ts:119–121](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L119-L121)
+*Internal Helper* · [prepare.ts:119–121](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L119-L121)
 
 Takes `value` (map from text to any value); returns [`ProvisionRecord`](#provisionrecord) or none.
 
@@ -459,7 +459,7 @@ Returns whether its commands is a string and its locks is a strings and its tool
 
 #### writeJson
 
-*Internal Helper* · [prepare.ts:123](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L123)
+*Internal Helper* · [prepare.ts:123](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L123)
 
 Takes `file` (text) and `value`.
 
@@ -467,7 +467,7 @@ Delegates to `writeAtomically(file, JSON.stringify(value))`.
 
 #### run
 
-*Internal Helper* · [prepare.ts:125–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L125-L130)
+*Internal Helper* · [prepare.ts:125–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L125-L130)
 
 Takes `command` (text), `args` (list of text), optional `env` (`NodeJS.ProcessEnv`), and optional `timeout` (number); asynchronously returns `{ ok: boolean; stdout: string; stderr: string; missing: boolean; }`.
 
@@ -475,7 +475,7 @@ Returns whether `new Promise<{ ok: boolean; stdout: string; stderr: string; miss
 
 #### uptimeSeconds
 
-*Internal Helper* · [prepare.ts:153–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L153-L155)
+*Internal Helper* · [prepare.ts:153–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L153-L155)
 
 Returns number or none.
 
@@ -483,7 +483,7 @@ Returns number or none.
 
 #### restoring
 
-*Internal Helper* · [prepare.ts:162–170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L162-L170)
+*Internal Helper* · [prepare.ts:162–170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L162-L170)
 
 What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is, done when its answer says nothing of that (a box not made from a snapshot, an older boat) or it cannot ask (no such command), and null when it did not answer. `known`: the answer this process got from boat moments ago, if any, asked instead.
 
@@ -512,7 +512,7 @@ flowchart TD
 
 #### inputDigests
 
-*Internal Helper* · [prepare.ts:212–225](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L212-L225)
+*Internal Helper* · [prepare.ts:212–225](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L212-L225)
 
 Digests of names and contents, files inside submodules included: `setup` of the setup inputs, `install` of the ones among them that decide what a package install installs, and `provision` of the lockfiles among them and of the provision inputs, which decide what provision installs.
 
@@ -551,7 +551,7 @@ flowchart TD
 
 #### installsPackages
 
-*Internal Helper* · [prepare.ts:232–237](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L232-L237)
+*Internal Helper* · [prepare.ts:232–237](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L232-L237)
 
 A setup step that only installs packages (`pnpm --dir tools install --frozen-lockfile`). Followed by a step that does more, it runs again when what it installs changes, not on every edit of a setup input: the steps after it answer for the rest, so what an install's lifecycle scripts make from other inputs belongs in such a step.
 
@@ -561,7 +561,7 @@ Returns false if `/[;&|<>`$()]/.test(command)`, splits `command.trim()` on /\s+/
 
 #### isInstall
 
-*Internal Helper* · [prepare.ts:239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L239)
+*Internal Helper* · [prepare.ts:239](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L239)
 
 Takes `argv` (list of text); returns yes/no flag.
 
@@ -569,7 +569,7 @@ Returns whether `/^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "")` and `["install", "i"
 
 #### provisionIfDue
 
-*Internal Helper* · [prepare.ts:310–333](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L310-L333)
+*Internal Helper* · [prepare.ts:310–333](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L310-L333)
 
 Provision when it is due. When it is not, the worktree's first run on each boot hears so once, and, with no start commands, that provision does not run again after a restart: what it used to start on every boot is not running.
 
@@ -585,7 +585,7 @@ Takes `want` ([`PrepareWant`](#preparewant)) and `inputs` (text); asynchronously
 
 #### startIfDue
 
-*Internal Helper* · [prepare.ts:336–349](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L336-L349)
+*Internal Helper* · [prepare.ts:336–349](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L336-L349)
 
 The start commands, when this worktree has not run exactly them since the box booted: what they started does not outlive a stop.
 
@@ -630,7 +630,7 @@ flowchart TD
 
 #### patiently
 
-*Internal Helper* · [prepare.ts:352–365](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L352-L365)
+*Internal Helper* · [prepare.ts:352–365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/prepare.ts#L352-L365)
 
 A provision or start command that fails on a box up for under 15 minutes is retried up to 3 times 20 s apart: that disk is slow, not broken.
 

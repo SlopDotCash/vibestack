@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # box.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/box.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts","kind":"TypeScript","revision":"e7013be00c11","exportedCount":5,"internalCount":115,"uiCount":0,"testCount":24,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/box.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts","kind":"TypeScript","revision":"e7013be00c11","exportedCount":5,"internalCount":115,"uiCount":0,"testCount":24,"usedBy":[]}} />
 
 ## Architecture
 
@@ -70,7 +70,7 @@ classDiagram
 
 ### stopLine
 
-*Exported Function* · [box.ts:110–126](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L110-L126)
+*Exported Function* · [box.ts:110–126](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L110-L126)
 
 The line a stopped run prints, for each reason the box stops one.
 
@@ -105,7 +105,7 @@ When the reason is `"orphaned"`, returns whether the lifetime's kind is `"servic
 
 ### githubCredConfig
 
-*Exported Function* · [box.ts:777–784](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L777-L784)
+*Exported Function* · [box.ts:777–784](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L777-L784)
 
 Scopes the client's GitHub token strictly to https\://github.com via an atomically-installed credential helper.
 
@@ -126,7 +126,7 @@ Takes `token` (text or none) and optional [`rootDir`](/template/packages/cli/src
 
 ### capacity
 
-*Exported Function* · [box.ts:812–814](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L812-L814)
+*Exported Function* · [box.ts:812–814](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L812-L814)
 
 Total memory this box may use: RAM, or the box's own cgroup limit when lower.
 
@@ -136,7 +136,7 @@ Takes the smaller of `os.totalmem()` and `readNumber("/sys/fs/cgroup/memory.max"
 
 ### scopeMemory
 
-*Exported Function* · [box.ts:1042–1045](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1042-L1045)
+*Exported Function* · [box.ts:1042–1045](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1042-L1045)
 
 Pure. A cgroup's memory.peak, memory.events and memory.swap.peak as numbers (ScopeMemory).
 
@@ -148,7 +148,7 @@ Sets the swapped to whether `Number(swapPeak.trim())` or `0`, then returns an ob
 
 ### sandboxOf
 
-*Exported Function* · [box.ts:1099–1102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1099-L1102)
+*Exported Function* · [box.ts:1099–1102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1099-L1102)
 
 Pure. The sandbox a stay-on command renews by name (`boat extend <id>`), if it names one.
 
@@ -166,7 +166,7 @@ Sets `[command, verb, sandbox]` to its argv, then returns the sandbox if the com
 
 #### FollowerLink
 
-*Data Shape* · [box.ts:129–138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L129-L138)
+*Data Shape* · [box.ts:129–138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L129-L138)
 
 One ssh link of a client: where it is in the journal, and whether it takes what it is sent.
 
@@ -180,7 +180,7 @@ One ssh link of a client: where it is in the journal, and whether it takes what 
 
 #### Follower
 
-*Data Shape* · [box.ts:141–156](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L141-L156)
+*Data Shape* · [box.ts:141–156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L141-L156)
 
 One client of a job, across its links. Several follow one job, each from its own place in the journal.
 
@@ -197,7 +197,7 @@ One client of a job, across its links. Several follow one job, each from its own
 
 #### Session
 
-*Class* · [box.ts:167–610](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L167-L610)
+*Class* · [box.ts:167–610](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L167-L610)
 
 One job, whichever clients and ssh links currently carry it. A signal or a cancel that arrives during seeding, setup or admission is never lost, and nothing that runs the user's commands starts before a client has acknowledged the job. Only a client that has acknowledged the job stops it, and only when no other client follows it: one that joined another client's job and left before it heard so changes nothing. Its frames go to the journal; each linked client reads them from its own cursor.
 
@@ -249,7 +249,7 @@ One job, whichever clients and ssh links currently carry it. A signal or a cance
 
 #### Reservation
 
-*Data Shape* · [box.ts:817](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L817)
+*Data Shape* · [box.ts:817](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L817)
 
 A run admitted on the box: what it reserved (`bytes`) and, from newer boxes, the limit it asked for (`asked`).
 
@@ -266,7 +266,7 @@ A run admitted on the box: what it reserved (`bytes`) and, from newer boxes, the
 
 #### ProcessInfo
 
-*Data Shape* · [box.ts:958](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L958)
+*Data Shape* · [box.ts:958](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L958)
 
 `cpu`: clock ticks the process and its reaped children used.
 
@@ -280,7 +280,7 @@ A run admitted on the box: what it reserved (`bytes`) and, from newer boxes, the
 
 #### ScopeMemory
 
-*Data Shape* · [box.ts:1031](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1031)
+*Data Shape* · [box.ts:1031](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1031)
 
 `peak`: the most the run wanted, what it held in RAM at most and what it had swapped (compressed) at most, which may count a little twice; `swapped` that second part alone. `maxHits`: times the cgroup's use reached its own limit and was pressed back under it, into swap when there is swap. `limitHits`: times that failed and the cgroup's own limit killed; kills beyond those came from the slice above it filling.
 
@@ -298,19 +298,19 @@ A run admitted on the box: what it reserved (`bytes`) and, from newer boxes, the
 
 #### HOME
 
-*Internal Helper* · [box.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L41)
+*Internal Helper* · [box.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L41)
 
 Calls `os.homedir()`.
 
 #### ROOT
 
-*Internal Helper* · [box.ts:42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L42)
+*Internal Helper* · [box.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L42)
 
 Builds a temporary path alongside the destination.
 
 #### MEMORY_WAIT_MS
 
-*Internal Helper* · [box.ts:44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L44)
+*Internal Helper* · [box.ts:44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L44)
 
 Returns number.
 
@@ -318,7 +318,7 @@ Parses `process.env.VS_MEMORY_WAIT_MS ?? 10 * 60_000` as a number.
 
 #### PATH
 
-*Internal Helper* · [box.ts:46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L46)
+*Internal Helper* · [box.ts:46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L46)
 
 Returns text.
 
@@ -326,7 +326,7 @@ Joins `[path.join(ROOT, "node", "bin"), path.join(HOME, ".local", "bin"), proces
 
 #### lingering
 
-*Internal Helper* · [box.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L52)
+*Internal Helper* · [box.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L52)
 
 What a finished run still does for later ones (sharing spec results, trimming the depot); the owner outlives its client by this.
 
@@ -336,7 +336,7 @@ Calls `Promise.resolve()`.
 
 #### send
 
-*Internal Helper* · [box.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L53)
+*Internal Helper* · [box.ts:53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L53)
 
 Takes `frame` ([`FromBox`](/packages/vibestack/src/remote/wire#frombox)).
 
@@ -344,7 +344,7 @@ Calls `active?.send(frame)`.
 
 #### say
 
-*Internal Helper* · [box.ts:54](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L54)
+*Internal Helper* · [box.ts:54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L54)
 
 Takes `text` (text).
 
@@ -352,7 +352,7 @@ Calls `active?.say(text)`.
 
 #### sleep
 
-*Internal Helper* · [box.ts:55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L55)
+*Internal Helper* · [box.ts:55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L55)
 
 Takes `ms` (number); asynchronously returns any value.
 
@@ -360,7 +360,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 #### readTrimmed
 
-*Internal Helper* · [box.ts:56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L56)
+*Internal Helper* · [box.ts:56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L56)
 
 Takes `file` (text).
 
@@ -368,7 +368,7 @@ Takes `file` (text).
 
 #### members
 
-*Internal Helper* · [box.ts:62–69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L62-L69)
+*Internal Helper* · [box.ts:62–69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L62-L69)
 
 Everything a command started, by the session the box gave it: its session, which spans the process groups task runners such as turbo give each task, plus descendants that started sessions of their own (detached servers).
 
@@ -396,7 +396,7 @@ flowchart TD
 
 #### killGroup
 
-*Internal Helper* · [box.ts:71–74](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L71-L74)
+*Internal Helper* · [box.ts:71–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L71-L74)
 
 Takes `sid` (number) and `signal` (`NodeJS.Signals`).
 
@@ -406,7 +406,7 @@ Takes `sid` (number) and `signal` (`NodeJS.Signals`).
 
 #### CHECK_MS
 
-*Internal Helper* · [box.ts:91](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L91)
+*Internal Helper* · [box.ts:91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L91)
 
 How often an owner judges its job.
 
@@ -416,7 +416,7 @@ Takes the smaller of `5000` and `Math.max(50, LEASE_MS / 4)`.
 
 #### STARTING
 
-*Configuration Table* · [box.ts:97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L97)
+*Configuration Table* · [box.ts:97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L97)
 
 Until the start frame arrives only the unconfirmed rule and the bound on preparing apply.
 
@@ -428,7 +428,7 @@ Until the start frame arrives only the unconfirmed rule and the bound on prepari
 
 #### minutes
 
-*Internal Helper* · [box.ts:99](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L99)
+*Internal Helper* · [box.ts:99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L99)
 
 Takes `ms` (number); returns number.
 
@@ -436,7 +436,7 @@ Delegates to `Math.round(ms / 60_000)`.
 
 #### settingOf
 
-*Internal Helper* · [box.ts:102–103](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L102-L103)
+*Internal Helper* · [box.ts:102–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L102-L103)
 
 The vibestack.json key that sets `name` for this run's command, and the one for every command.
 
@@ -446,7 +446,7 @@ Returns `run?.script ? `remote.commands.$\{run.script\}.$\{name\}, or remote.$\{
 
 #### oomNote
 
-*Internal Helper* · [box.ts:106–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L106-L107)
+*Internal Helper* · [box.ts:106–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L106-L107)
 
 What to say when the kernel killed a process of `run` for memory, at its own `limit` or because the slice filled.
 
@@ -456,7 +456,7 @@ Delegates to `oomAdvice({ command: `\`$\{run.argv.join(" ")\}\``, cause, limitBy
 
 #### Session.send
 
-*Internal Helper* · [box.ts:241–249](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L241-L249)
+*Internal Helper* · [box.ts:241–249](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L241-L249)
 
 Takes `frame` ([`FromBox`](/packages/vibestack/src/remote/wire#frombox)).
 
@@ -487,7 +487,7 @@ flowchart TD
 
 #### Session.say
 
-*Internal Helper* · [box.ts:252](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L252)
+*Internal Helper* · [box.ts:252](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L252)
 
 A line of the runner's own: never the job's progress.
 
@@ -497,7 +497,7 @@ Calls `this.send({ t: "err", data: Buffer.from(text).toString("base64") })`.
 
 #### Session.output
 
-*Internal Helper* · [box.ts:255–258](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L255-L258)
+*Internal Helper* · [box.ts:255–258](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L255-L258)
 
 What the job's own processes wrote, on either stream: with CPU time, its only progress.
 
@@ -507,7 +507,7 @@ Calls `this.progressed()`, then calls `this.send({ t: stream, data: chunk.toStri
 
 #### Session.attach
 
-*Internal Helper* · [box.ts:261–296](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L261-L296)
+*Internal Helper* · [box.ts:261–296](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L261-L296)
 
 Takes a new connection from a relay; it carries the job for the client that says hello on it.
 
@@ -521,7 +521,7 @@ Takes `socket` (`net.Socket`).
 
 #### Session.askToken
 
-*Internal Helper* · [box.ts:299–303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L299-L303)
+*Internal Helper* · [box.ts:299–303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L299-L303)
 
 Asks the client for a token to fetch origin with; null when it has none, or says nothing for TOKEN_WAIT_MS.
 
@@ -531,7 +531,7 @@ Sets the answered to `new Promise<string | null>((resolve) => { this.onToken = r
 
 #### Session.firstRun
 
-*Internal Helper* · [box.ts:305–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L305-L308)
+*Internal Helper* · [box.ts:305–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L305-L308)
 
 Asynchronously returns [`RunRequest`](/packages/vibestack/src/remote/wire#runrequest) or none.
 
@@ -539,7 +539,7 @@ If `this.run` or `this.cancelled`, delegates to `Promise.resolve(this.run)`, the
 
 #### Session.stop
 
-*Internal Helper* · [box.ts:315–324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L315-L324)
+*Internal Helper* · [box.ts:315–324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L315-L324)
 
 Stops the job by its Lifetime, a cancel or a newer start, saying why. A check stopped for what it did itself (too long, nothing, a server nobody reaches) is kept for the next client: that explains why there is no result. Any other is forgotten, and its line left for a client that comes back for it.
 
@@ -555,7 +555,7 @@ Takes `reason` ([`StopReason`](/packages/vibestack/src/remote/job) or `Exclude<S
 
 #### Session.moved
 
-*Internal Helper* · [box.ts:327–331](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L327-L331)
+*Internal Helper* · [box.ts:327–331](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L327-L331)
 
 Another command moved the worktree to other files: the job says so once and goes on, followed or not.
 
@@ -563,7 +563,7 @@ Returns if `this.movedTold` or `this.cancelled` or its served at is set, updates
 
 #### Session.down
 
-*Internal Helper* · [box.ts:334–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L334-L338)
+*Internal Helper* · [box.ts:334–338](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L334-L338)
 
 The box is shutting down under the job: every client is told so, in place of a result, and nothing is kept.
 
@@ -576,7 +576,7 @@ Takes `detail` (text).
 
 #### Session.cancel
 
-*Internal Helper* · [box.ts:341–350](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L341-L350)
+*Internal Helper* · [box.ts:341–350](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L341-L350)
 
 Stops whatever runs for this session; later steps see `cancelled` and do not start.
 
@@ -591,7 +591,7 @@ Stops whatever runs for this session; later steps see `cancelled` and do not sta
 
 #### Session.signal
 
-*Internal Helper* · [box.ts:352–355](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L352-L355)
+*Internal Helper* · [box.ts:352–355](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L352-L355)
 
 Takes `name` (`NodeJS.Signals`).
 
@@ -604,7 +604,7 @@ Takes `name` (`NodeJS.Signals`).
 
 #### Session.running
 
-*Internal Helper* · [box.ts:358–363](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L358-L363)
+*Internal Helper* · [box.ts:358–363](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L358-L363)
 
 The command runs: what `vibestack-remote runs` and an attaching client are told, and where its `timeoutMinutes` start.
 
@@ -612,7 +612,7 @@ Updates `this.phase = "running"`, updates `this.commandAt = Date.now()`, calls `
 
 #### Session.finished
 
-*Internal Helper* · [box.ts:369–374](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L369-L374)
+*Internal Helper* · [box.ts:369–374](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L369-L374)
 
 The job is over on this side; the owner leaves once its clients are done or gone, keeping a check's result on disk. A dev server that ended leaves nothing to collect: the next start runs it.
 
@@ -620,7 +620,7 @@ Updates `this.servedAt = Date.now()`, updates `this.discard ||= this.run?.needs.
 
 #### Session.close
 
-*Internal Helper* · [box.ts:377–382](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L377-L382)
+*Internal Helper* · [box.ts:377–382](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L377-L382)
 
 Flushes the last frames to every link, then closes them.
 
@@ -628,7 +628,7 @@ Calls `clearInterval(this.tick)`, updates `this.closed = true`, calls `[...this.
 
 #### Session.spawnTracked
 
-*Internal Helper* · [box.ts:385–401](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L385-L401)
+*Internal Helper* · [box.ts:385–401](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L385-L401)
 
 Spawns in its own process group, tracked so cancel reaches it.
 
@@ -671,7 +671,7 @@ flowchart TD
 
 #### Session.hello
 
-*Internal Helper* · [box.ts:407–426](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L407-L426)
+*Internal Helper* · [box.ts:407–426](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L407-L426)
 
 A client opens a link: its newer link retires its older one, and a client that did not start the job joins it beside the others, from the frame it saw last, or from the newest `tail` lines of what was written before it came.
 
@@ -738,7 +738,7 @@ flowchart TD
 
 #### Session.apply
 
-*Internal Helper* · [box.ts:428–476](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L428-L476)
+*Internal Helper* · [box.ts:428–476](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L428-L476)
 
 Takes `follower` ([`Follower`](#follower)) and `frame` ([`ToBox`](/packages/vibestack/src/remote/wire#tobox)).
 
@@ -788,7 +788,7 @@ Takes `follower` ([`Follower`](#follower)) and `frame` ([`ToBox`](/packages/vibe
 
 #### Session.followedBeside
 
-*Internal Helper* · [box.ts:479–481](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L479-L481)
+*Internal Helper* · [box.ts:479–481](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L479-L481)
 
 How many other clients are linked to the job and mean to stay.
 
@@ -798,7 +798,7 @@ Returns `[...this.followers.values()].filter((other) => other !== follower && ot
 
 #### Session.leave
 
-*Internal Helper* · [box.ts:484–487](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L484-L487)
+*Internal Helper* · [box.ts:484–487](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L484-L487)
 
 A client that cancels a job others follow only leaves it.
 
@@ -808,7 +808,7 @@ Updates `follower.done = "cancel"`, then calls `follower.link?.socket.end(encode
 
 #### Session.check
 
-*Internal Helper* · [box.ts:489–510](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L489-L510)
+*Internal Helper* · [box.ts:489–510](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L489-L510)
 
 ```mermaid
 flowchart TD
@@ -862,7 +862,7 @@ flowchart TD
 
 #### Session.resumed
 
-*Internal Helper* · [box.ts:513–518](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L513-L518)
+*Internal Helper* · [box.ts:513–518](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L513-L518)
 
 The box was suspended for `ms`: the job's clocks skip that time, so the first check after a resume finds it neither idle, stalled nor over its ceiling for it.
 
@@ -876,13 +876,13 @@ Takes `ms` (number).
 
 #### Session.progressed
 
-*Internal Helper* · [box.ts:520–523](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L520-L523)
+*Internal Helper* · [box.ts:520–523](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L520-L523)
 
 Updates `this.lastProgressAt = Date.now()`, then updates `this.cpuGained = 0`.
 
 #### Session.sampleProgress
 
-*Internal Helper* · [box.ts:530–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L530-L538)
+*Internal Helper* · [box.ts:530–538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L530-L538)
 
 Progress is what the job's own processes write (see output) and the CPU time they use, once it adds up to [`stallCpuMs`](/packages/vibestack/src/remote/job#stallcpums) of the stall window: a hung process still ticks. A job with no process of its own waits on the box or on its client, which is not a stall.
 
@@ -919,7 +919,7 @@ flowchart TD
 
 #### Session.unlink
 
-*Internal Helper* · [box.ts:540–549](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L540-L549)
+*Internal Helper* · [box.ts:540–549](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L540-L549)
 
 Takes `follower` ([`Follower`](#follower)).
 
@@ -933,7 +933,7 @@ Takes `follower` ([`Follower`](#follower)).
 
 #### Session.maybeRelease
 
-*Internal Helper* · [box.ts:556–564](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L556-L564)
+*Internal Helper* · [box.ts:556–564](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L556-L564)
 
 The owner leaves a finished job once no linked client still waits for its exit. The job is forgotten when a client took the exit and no other is owed it: one whose link dropped, or that detached, less than OWED_MS ago comes back for it by its id and finds it on disk; the same command run again runs anew.
 
@@ -947,7 +947,7 @@ The owner leaves a finished job once no linked client still waits for its exit. 
 
 #### Session.save
 
-*Internal Helper* · [box.ts:567–576](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L567-L576)
+*Internal Helper* · [box.ts:567–576](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L567-L576)
 
 Records the job for other processes, unless one of them has forgotten it (`vibestack-remote cancel` of a finished job).
 
@@ -955,7 +955,7 @@ Returns if `this.closed` or `!fs.existsSync(jobDir(this.runId))`, sets the run t
 
 #### Session.pump
 
-*Internal Helper* · [box.ts:579–599](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L579-L599)
+*Internal Helper* · [box.ts:579–599](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L579-L599)
 
 Hands a client's link the journal frames after its cursor, as fast as it takes them.
 
@@ -998,7 +998,7 @@ flowchart TD
 
 #### Session.toChild
 
-*Internal Helper* · [box.ts:601–604](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L601-L604)
+*Internal Helper* · [box.ts:601–604](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L601-L604)
 
 Takes `data` (`Buffer`).
 
@@ -1009,13 +1009,13 @@ Takes `data` (`Buffer`).
 
 #### Session.endStdin
 
-*Internal Helper* · [box.ts:606–609](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L606-L609)
+*Internal Helper* · [box.ts:606–609](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L606-L609)
 
 Updates `this.stdinEnded = true`, then if `this.child?.stdin` and the this's child stdin destroyed is missing, calls `this.child.stdin.end()`.
 
 #### withLock
 
-*Internal Helper* · [box.ts:615](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L615)
+*Internal Helper* · [box.ts:615](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L615)
 
 Locks `<dir>/lock` for one machine's processes.
 
@@ -1025,7 +1025,7 @@ Delegates to `lockAt(path.join(dir, "lock"), body)`.
 
 #### hasCommit
 
-*Internal Helper* · [box.ts:619](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L619)
+*Internal Helper* · [box.ts:619](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L619)
 
 ------------------------------------------------------------- repository
 
@@ -1035,7 +1035,7 @@ Returns whether `spawnSync("git", ["cat-file", "-e", `$\{sha\}^\{commit\}`], { c
 
 #### refValue
 
-*Internal Helper* · [box.ts:620–623](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L620-L623)
+*Internal Helper* · [box.ts:620–623](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L620-L623)
 
 Takes `cwd` (text) and `ref` (text).
 
@@ -1043,7 +1043,7 @@ Calls `spawnSync("git", ["rev-parse", "--verify", "-q", ref], { cwd, encoding: "
 
 #### ensureRepo
 
-*Internal Helper* · [box.ts:629–650](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L629-L650)
+*Internal Helper* · [box.ts:629–650](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L629-L650)
 
 Makes the box's repository for `run` when it has none; true when this process did. It is made aside and renamed into place, so two first runs at once never both write its config, and none sees it half made.
 
@@ -1085,7 +1085,7 @@ flowchart TD
 
 #### fetchOrigin
 
-*Internal Helper* · [box.ts:659–677](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L659-L677)
+*Internal Helper* · [box.ts:659–677](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L659-L677)
 
 Fetches origin's branches into the box's repository with a token the client sends for it, so history that origin has reaches the box from origin and never over the laptop's link.
 
@@ -1128,7 +1128,7 @@ flowchart TD
 
 #### worktreeDir
 
-*Internal Helper* · [box.ts:683–698](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L683-L698)
+*Internal Helper* · [box.ts:683–698](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L683-L698)
 
 The laptop's path when the box can host it, so error output names real local files. A directory the agent did not create is never taken over.
 
@@ -1177,7 +1177,7 @@ flowchart TD
 
 #### bootedAt
 
-*Internal Helper* · [box.ts:704](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L704)
+*Internal Helper* · [box.ts:704](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L704)
 
 When this boot of the box began (epoch ms); 0 where the kernel does not say.
 
@@ -1187,7 +1187,7 @@ Returns `Number(/^btime (\d+)$/m.exec(readText("/proc/stat"))?.[1] ?? 0) * 1000`
 
 #### heldOpen
 
-*Internal Helper* · [box.ts:707–713](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L707-L713)
+*Internal Helper* · [box.ts:707–713](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L707-L713)
 
 Whether a process has `file` open; false where there is no /proc to ask.
 
@@ -1199,7 +1199,7 @@ Takes `file` (text); returns yes/no flag.
 
 #### clearStaleGitLocks
 
-*Internal Helper* · [box.ts:721–736](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L721-L736)
+*Internal Helper* · [box.ts:721–736](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L721-L736)
 
 Removes the git locks a run of this worktree could trip on, when they are stale: the box worktree's index.lock, and the ref locks of its refs and packed-refs in the repository. A lock from before this boot is stale; a newer one only when it is old and no process has it open, as a git that a stop and resume kept alive still has. Called under the worktree's lock, so no git of the runner's for this worktree holds one.
 
@@ -1237,7 +1237,7 @@ flowchart TD
 
 #### materialize
 
-*Internal Helper* · [box.ts:739–772](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L739-L772)
+*Internal Helper* · [box.ts:739–772](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L739-L772)
 
 Moves the box worktree to `state`, rewriting only the laptop's news.
 
@@ -1295,7 +1295,7 @@ flowchart TD
 
 #### runShell
 
-*Internal Helper* · [box.ts:789–800](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L789-L800)
+*Internal Helper* · [box.ts:789–800](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L789-L800)
 
 Setup, provision and start commands get the run's limit, so an install cannot take the box down either.
 
@@ -1305,7 +1305,7 @@ Returns `new Promise((resolve) => { if (session.cancelled) { resolve(130); retur
 
 #### readNumber
 
-*Internal Helper* · [box.ts:804–809](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L804-L809)
+*Internal Helper* · [box.ts:804–809](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L804-L809)
 
 ------------------------------------------------------------- memory
 
@@ -1319,13 +1319,13 @@ Takes `file` (text); returns number or none.
 
 #### reservations
 
-*Internal Helper* · [box.ts:819](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L819)
+*Internal Helper* · [box.ts:819](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L819)
 
 Builds a temporary path alongside the destination.
 
 #### waitingRuns
 
-*Internal Helper* · [box.ts:821](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L821)
+*Internal Helper* · [box.ts:821](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L821)
 
 Runs waiting to be admitted, each `<run>.json` with what it would reserve and when it asked.
 
@@ -1333,7 +1333,7 @@ Builds a temporary path alongside the destination.
 
 #### liveWaiters
 
-*Internal Helper* · [box.ts:824–836](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L824-L836)
+*Internal Helper* · [box.ts:824–836](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L824-L836)
 
 The runs still waiting whose agents still run, oldest first; the others' files are removed.
 
@@ -1343,7 +1343,7 @@ Creates directory `waitingRuns()`, then sorts `fs.readdirSync(waitingRuns()).fla
 
 #### liveReservations
 
-*Internal Helper* · [box.ts:838–851](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L838-L851)
+*Internal Helper* · [box.ts:838–851](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L838-L851)
 
 Returns list of `(Reservation & { runId: string; })`.
 
@@ -1351,7 +1351,7 @@ Creates directory `reservations()`, then delegates to `fs.readdirSync(reservatio
 
 #### gb
 
-*Internal Helper* · [box.ts:853](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L853)
+*Internal Helper* · [box.ts:853](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L853)
 
 Takes `bytes` (number); returns text.
 
@@ -1359,7 +1359,7 @@ Delegates to `(bytes / 1024 ** 3).toFixed(1)`.
 
 #### sliceDir
 
-*Internal Helper* · [box.ts:856–859](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L856-L859)
+*Internal Helper* · [box.ts:856–859](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L856-L859)
 
 The cgroup every run's scope sits in, and one run's scope.
 
@@ -1367,7 +1367,7 @@ Calls `os.userInfo()`, then builds a temporary path alongside the destination.
 
 #### scopeDirOf
 
-*Internal Helper* · [box.ts:860](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L860)
+*Internal Helper* · [box.ts:860](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L860)
 
 Takes `runId` (text).
 
@@ -1375,7 +1375,7 @@ Builds a temporary path alongside the destination.
 
 #### othersInSlice
 
-*Internal Helper* · [box.ts:863–876](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L863-L876)
+*Internal Helper* · [box.ts:863–876](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L863-L876)
 
 Whether anything but the cgroup at [`own`](#own) has processes in the slice the runs share: another run, a setup, a test's agent.
 
@@ -1390,7 +1390,7 @@ Takes [`own`](#own) (text); returns yes/no flag.
 
 #### holdsIn
 
-*Internal Helper* · [box.ts:879–882](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L879-L882)
+*Internal Helper* · [box.ts:879–882](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L879-L882)
 
 What a cgroup holds that the kernel cannot take back; 0 where there is no such cgroup.
 
@@ -1400,7 +1400,7 @@ Calls `readNumber(path.join(dir, "memory.current"))` (--------------------------
 
 #### heldBy
 
-*Internal Helper* · [box.ts:885–886](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L885-L886)
+*Internal Helper* · [box.ts:885–886](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L885-L886)
 
 What `live` runs take of the share runs have, each its reservation or what its scope holds, with the slice's holding when `slice`.
 
@@ -1410,7 +1410,7 @@ Delegates to `heldByRuns(live.map((r) => ({ reserved: r.bytes, holds: holdsIn(sc
 
 #### raiseLimits
 
-*Internal Helper* · [box.ts:892–904](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L892-L904)
+*Internal Helper* · [box.ts:892–904](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L892-L904)
 
 Once a run ended, gives each run still going what the box can now spare it. Limits only rise here, so no run is cut below what it holds; a run's own monitor sees its new limit.
 
@@ -1418,7 +1418,7 @@ Returns if `!canScope()`, then awaits `withLock(ROOT, () => { const live = liveR
 
 #### admit
 
-*Internal Helper* · [box.ts:913–949](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L913-L949)
+*Internal Helper* · [box.ts:913–949](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L913-L949)
 
 Waits its turn, until what the live runs take (each its reservation or what it holds, whichever is more) plus this reservation, and that of the run that has waited longest, fits. A run alone with none ahead of it always starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left (at least 1 GB), so it cannot push the runs already going out of memory. Resolves with the time waited and the limit the run starts with.
 
@@ -1456,7 +1456,7 @@ flowchart TD
 
 #### PAGE
 
-*Internal Helper* · [box.ts:951–955](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L951-L955)
+*Internal Helper* · [box.ts:951–955](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L951-L955)
 
 Returns number.
 
@@ -1464,7 +1464,7 @@ Calls `(() => { const out = spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8
 
 #### processes
 
-*Internal Helper* · [box.ts:961–975](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L961-L975)
+*Internal Helper* · [box.ts:961–975](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L961-L975)
 
 Every process by pid.
 
@@ -1500,7 +1500,7 @@ flowchart TD
 
 #### listeningPorts
 
-*Internal Helper* · [box.ts:978–1001](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L978-L1001)
+*Internal Helper* · [box.ts:978–1001](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L978-L1001)
 
 TCP ports in LISTEN state owned by processes of the group.
 
@@ -1541,7 +1541,7 @@ flowchart TD
 
 #### readProcRss
 
-*Internal Helper* · [box.ts:1003–1009](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1003-L1009)
+*Internal Helper* · [box.ts:1003–1009](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1003-L1009)
 
 Takes `pid` (number); returns number.
 
@@ -1554,7 +1554,7 @@ Takes `pid` (number); returns number.
 
 #### cgroupSample
 
-*Internal Helper* · [box.ts:1011–1018](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1011-L1018)
+*Internal Helper* · [box.ts:1011–1018](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1011-L1018)
 
 Takes `cgDir` (text); returns `{ pids: number[]; rss: number; }` or none.
 
@@ -1568,7 +1568,7 @@ Takes `cgDir` (text); returns `{ pids: number[]; rss: number; }` or none.
 
 #### mostOf
 
-*Internal Helper* · [box.ts:1034–1037](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1034-L1037)
+*Internal Helper* · [box.ts:1034–1037](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1034-L1037)
 
 Each count at the most any of `seen` read.
 
@@ -1578,7 +1578,7 @@ Returns an object containing `peak` and `swapped`.
 
 #### readText
 
-*Internal Helper* · [box.ts:1039](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1039)
+*Internal Helper* · [box.ts:1039](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1039)
 
 Takes `file` (text).
 
@@ -1586,7 +1586,7 @@ Takes `file` (text).
 
 #### readScopeMemory
 
-*Internal Helper* · [box.ts:1047](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1047)
+*Internal Helper* · [box.ts:1047](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1047)
 
 Takes `dir` (text); returns [`ScopeMemory`](#scopememory).
 
@@ -1594,7 +1594,7 @@ Delegates to `scopeMemory(readText(path.join(dir, "memory.peak")), readText(path
 
 #### readAccounting
 
-*Internal Helper* · [box.ts:1049–1056](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1049-L1056)
+*Internal Helper* · [box.ts:1049–1056](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1049-L1056)
 
 Takes `prefix` (text); returns [`ScopeMemory`](#scopememory).
 
@@ -1607,7 +1607,7 @@ Takes `prefix` (text); returns [`ScopeMemory`](#scopememory).
 
 #### freshSelfInfo
 
-*Internal Helper* · [box.ts:1072](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1072)
+*Internal Helper* · [box.ts:1072](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1072)
 
 Returns text or none.
 
@@ -1615,7 +1615,7 @@ Returns whether the self info exists and the current time minus the self info's 
 
 #### shuttingDown
 
-*Internal Helper* · [box.ts:1074–1089](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1074-L1089)
+*Internal Helper* · [box.ts:1074–1089](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1074-L1089)
 
 Returns text or none.
 
@@ -1668,7 +1668,7 @@ flowchart TD
 
 #### sliceOomKills
 
-*Internal Helper* · [box.ts:1104–1108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1104-L1108)
+*Internal Helper* · [box.ts:1104–1108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1104-L1108)
 
 Processes the kernel has killed for memory in the slice every run's scope sits in; 0 where there is no slice.
 
@@ -1678,7 +1678,7 @@ Calls `os.userInfo()`, builds a temporary path alongside the destination, and pa
 
 #### ceiling
 
-*Internal Helper* · [box.ts:1110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1110)
+*Internal Helper* · [box.ts:1110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1110)
 
 Most a single run may use, and all runs together: the rest stays for sshd and the agent.
 
@@ -1688,7 +1688,7 @@ Delegates to `Math.floor(capacity() * BOX_SHARE)`.
 
 #### canScope
 
-*Internal Helper* · [box.ts:1121–1146](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1121-L1146)
+*Internal Helper* · [box.ts:1121–1146](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1121-L1146)
 
 Returns yes/no flag.
 
@@ -1744,7 +1744,7 @@ flowchart TD
 
 #### appendRunsLog
 
-*Internal Helper* · [box.ts:1148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1148)
+*Internal Helper* · [box.ts:1148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1148)
 
 Takes `file` (text) and `entry`.
 
@@ -1752,7 +1752,7 @@ Delegates to `appendJsonlRotated(file, entry, path.join(path.dirname(file), "run
 
 #### runBoxMaintenance
 
-*Internal Helper* · [box.ts:1153–1223](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1153-L1223)
+*Internal Helper* · [box.ts:1153–1223](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1153-L1223)
 
 Takes `bare` (text) and `currentRunId` (text).
 
@@ -1818,7 +1818,7 @@ Takes `bare` (text) and `currentRunId` (text).
 
 #### keepZswap
 
-*Internal Helper* · [box.ts:1241–1244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1241-L1244)
+*Internal Helper* · [box.ts:1241–1244](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1241-L1244)
 
 Turns zswap on again where bootstrap set it up and the box came up without it. Boat boxes resumed from a stop came up with zswap off though systemd-tmpfiles-setup had run, and their runs past a limit were killed rather than compressed.
 
@@ -1826,7 +1826,7 @@ Returns if `readTrimmed("/sys/module/zswap/parameters/enabled")` is "Y" or `!fs.
 
 #### inScope
 
-*Internal Helper* · [box.ts:1247–1259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1247-L1259)
+*Internal Helper* · [box.ts:1247–1259](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1247-L1259)
 
 OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process.
 
@@ -1836,7 +1836,7 @@ Calls `keepZswap()` (Turns zswap on again where bootstrap set it up and the box 
 
 #### pruneRefs
 
-*Internal Helper* · [box.ts:1262–1267](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1262-L1267)
+*Internal Helper* · [box.ts:1262–1267](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1262-L1267)
 
 Keeps `current` and the newest refs under a prefix, `keep` in all: ref names lead with their run's time, and snapshot commits all share one date.
 
@@ -1846,7 +1846,7 @@ Filters `(await git(bare, ["for-each-ref", "--sort=-refname", "--format=%(refnam
 
 #### sharedCache
 
-*Internal Helper* · [box.ts:1278–1284](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1278-L1284)
+*Internal Helper* · [box.ts:1278–1284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1278-L1284)
 
 What a run uses of the machine's shared cache. `turbo`: the credentials for every turbo run on the box, not only the ones vibestack's task runner wraps (`turbo run dev` directly), when any turbo.json in the worktree names the same cache; the box token, when the machine has one, so box artifacts stay in the box namespace. `packs`: the shared spec results the client granted. A box token the cache worker turns away (asked once per run) is one line and neither, so nothing fails against it all run long.
 
@@ -1860,7 +1860,7 @@ Takes `run` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)) and
 
 #### cannotStart
 
-*Internal Helper* · [box.ts:1290–1298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1290-L1298)
+*Internal Helper* · [box.ts:1290–1298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1290-L1298)
 
 Why a command cannot start (missing directory or program), checked before spawning, so a scope wrapper's shell cannot turn it into an ordinary exit.
 
@@ -1879,7 +1879,7 @@ Takes `program` (text), `cwd` (text), and `searchPath` (text).
 
 #### systemChrome
 
-*Internal Helper* · [box.ts:1305–1309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1305-L1309)
+*Internal Helper* · [box.ts:1305–1309](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1305-L1309)
 
 The box's own Chrome for Bombadil (CHROME), when the box ships one: on boat sandboxes Bombadil's navigations time out in Playwright's Chromium and pass in the system Chrome. Playwright's browser tests keep their own Chromium.
 
@@ -1889,7 +1889,7 @@ Returns an empty object if `process.env.CHROME`, finds the entry in `["/usr/bin/
 
 #### size
 
-*Internal Helper* · [box.ts:1313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1313)
+*Internal Helper* · [box.ts:1313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1313)
 
 ------------------------------------------------------------- lazy outputs
 
@@ -1899,7 +1899,7 @@ Returns whether `bytes >= 1024 ** 3 ? `$\{gb(bytes)\} GB` : bytes >= 1024 ** 2 ?
 
 #### bytesOf
 
-*Internal Helper* · [box.ts:1314](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1314)
+*Internal Helper* · [box.ts:1314](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1314)
 
 Takes `wt` (text) and `files` (list of [`PathDelta`](/packages/vibestack/src/remote/tree#pathdelta)); returns number.
 
@@ -1907,7 +1907,7 @@ Delegates to `files.reduce((sum, file) => sum + (fs.lstatSync(path.join(wt, file
 
 #### sayStayed
 
-*Internal Helper* · [box.ts:1320–1329](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1320-L1329)
+*Internal Helper* · [box.ts:1320–1329](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1320-L1329)
 
 Says in one line what a run left on the box (`left`: the lazy outputs that differ from what the laptop holds) and how to get it, when that changed since the worktree's last run said so.
 
@@ -1924,7 +1924,7 @@ Takes `needs` ([`Requirements`](/packages/vibestack/src/remote/project#requireme
 
 #### pull
 
-*Internal Helper* · [box.ts:1335–1355](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1335-L1355)
+*Internal Helper* · [box.ts:1335–1355](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1335-L1355)
 
 `box.ts pull <repoKey> <worktreeKey>`, with `{ globs, needs }` on stdin: commits the lazy outputs the worktree holds now (those matching `globs`, when there are any) on an empty commit and prints the pair for the client to fetch.
 
@@ -1942,7 +1942,7 @@ Takes `repoKey` (text) and `key` (text).
 
 #### attachStreamCoalescer
 
-*Internal Helper* · [box.ts:1359–1393](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1359-L1393)
+*Internal Helper* · [box.ts:1359–1393](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1359-L1393)
 
 Takes `session` ([`Session`](#session)) and `child` (`ChildProcess`); returns function returning nothing.
 
@@ -2010,7 +2010,7 @@ flowchart TD
 
 #### serve
 
-*Internal Helper* · [box.ts:1397–1677](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1397-L1677)
+*Internal Helper* · [box.ts:1397–1677](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1397-L1677)
 
 ------------------------------------------------------------- serve
 
@@ -2179,7 +2179,7 @@ Takes `session` ([`Session`](#session)).
 
 #### status
 
-*Internal Helper* · [box.ts:1680–1693](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1680-L1693)
+*Internal Helper* · [box.ts:1680–1693](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1680-L1693)
 
 `box.ts status`: one JSON object about the box, for `vibestack remote status`.
 
@@ -2195,7 +2195,7 @@ Takes `session` ([`Session`](#session)).
 
 #### socketOf
 
-*Internal Helper* · [box.ts:1695](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1695)
+*Internal Helper* · [box.ts:1695](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1695)
 
 Takes `runId` (text).
 
@@ -2203,7 +2203,7 @@ Builds a temporary path alongside the destination.
 
 #### logOf
 
-*Internal Helper* · [box.ts:1696](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1696)
+*Internal Helper* · [box.ts:1696](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1696)
 
 Takes `runId` (text).
 
@@ -2211,7 +2211,7 @@ Builds a temporary path alongside the destination.
 
 #### connectTo
 
-*Internal Helper* · [box.ts:1698–1702](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1698-L1702)
+*Internal Helper* · [box.ts:1698–1702](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1698-L1702)
 
 Takes `file` (text); asynchronously returns any value.
 
@@ -2219,7 +2219,7 @@ Returns `new Promise<net.Socket | null>((resolve) => { const socket = net.connec
 
 #### listen
 
-*Internal Helper* · [box.ts:1705–1718](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1705-L1718)
+*Internal Helper* · [box.ts:1705–1718](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1705-L1718)
 
 Listens on the run's socket; false when a live owner already holds it.
 
@@ -2238,7 +2238,7 @@ Takes `server` (`net.Server`) and `file` (text); asynchronously returns yes/no f
 
 #### own
 
-*Internal Helper* · [box.ts:1721–1770](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1721-L1770)
+*Internal Helper* · [box.ts:1721–1770](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1721-L1770)
 
 `box.ts own <runId>`: owns one job from start to release, detached from every ssh link and client.
 
@@ -2343,7 +2343,7 @@ flowchart TD
 
 #### join
 
-*Internal Helper* · [box.ts:1777–1785](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1777-L1785)
+*Internal Helper* · [box.ts:1777–1785](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1777-L1785)
 
 The job a fresh start runs as: the live or uncollected job with the same key when there is one, else `runId`, claimed for the key so that two starts at once make one job. Null: start `runId`'s owner.
 
@@ -2358,7 +2358,7 @@ Takes `runId` (text) and `job` ([`JobKey`](/packages/vibestack/src/remote/wire) 
 
 #### collect
 
-*Internal Helper* · [box.ts:1792–1820](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1792-L1820)
+*Internal Helper* · [box.ts:1792–1820](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1792-L1820)
 
 Serves a finished job whose owner has left, from its journal: the client gets what it missed, then says bye (the job is forgotten once no other client that followed it may come back for it) or leaves.
 
@@ -2374,7 +2374,7 @@ Takes `runId` (text), `startedAt` (number), and `info` ([`JobInfo`](/packages/vi
 
 #### relay
 
-*Internal Helper* · [box.ts:1828–1875](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1828-L1875)
+*Internal Helper* · [box.ts:1828–1875](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1828-L1875)
 
 `box.ts run <runId> [new [jobKey]]`: what each ssh link runs. Relays bytes between its stdio and the job's owner. `new` starts the job, or joins the live or uncollected job with the same key; a finished job whose owner has left is served from its journal.
 
@@ -2465,7 +2465,7 @@ flowchart TD
 
 #### answer
 
-*Internal Helper* · [box.ts:1878–1881](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1878-L1881)
+*Internal Helper* · [box.ts:1878–1881](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1878-L1881)
 
 Prints what a one-shot command found as one JSON line; a failure is its message and exit 1.
 
@@ -2475,7 +2475,7 @@ Delegates to `result.then( (value) => { process.stdout.write(JSON.stringify(valu
 
 #### unlessDown
 
-*Internal Helper* · [box.ts:1887–1890](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1887-L1890)
+*Internal Helper* · [box.ts:1887–1890](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1887-L1890)
 
 A one-shot command that writes what a snapshot or the next run keeps (adopt, seal): refused on a box that is shutting down, where it would be lost at the next resume, so the client wakes the box (or saves later) instead.
 
@@ -2485,7 +2485,7 @@ Calls `shuttingDown()`, then delegates to `answer(down ? Promise.reject(new Erro
 
 #### Module Initialization
 
-*Module Entrypoint* · [box.ts:1892–1907](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/box.ts#L1892-L1907)
+*Module Entrypoint* · [box.ts:1892–1907](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/box.ts#L1892-L1907)
 
 - When `import.meta.main`:
   - Calls `process.argv.slice(2)`.

@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Implements the TodoRoom Durable Object worker that stores todos, handles events, and broadcasts realtime updates to subscribers.
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts","kind":"TypeScript","revision":"2de9754960c8","exportedCount":8,"internalCount":7,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts","kind":"TypeScript","revision":"2de9754960c8","exportedCount":8,"internalCount":7,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -35,7 +35,7 @@ flowchart LR
 
 ### TodoRoom
 
-*Class* · [worker.ts:105–338](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L105-L338)
+*Class* · [worker.ts:105–338](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L105-L338)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -47,7 +47,7 @@ flowchart LR
 
 ### TodoRoom.hasTables
 
-*Exported Function* · [worker.ts:110–120](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L110-L120)
+*Exported Function* · [worker.ts:110–120](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L110-L120)
 
 Returns yes/no flag.
 
@@ -81,7 +81,7 @@ Returns false.
 
 ### TodoRoom.ensureTables
 
-*Exported Function* · [worker.ts:122–131](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L122-L131)
+*Exported Function* · [worker.ts:122–131](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L122-L131)
 
 Validates conditions across 4 steps.
 
@@ -96,7 +96,7 @@ Validates conditions across 4 steps.
 
 ### TodoRoom.ensureLoaded
 
-*Exported Function* · [worker.ts:133–185](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L133-L185)
+*Exported Function* · [worker.ts:133–185](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L133-L185)
 
 Takes `createIfMissing` (yes/no flag); returns `Server`.
 
@@ -164,7 +164,7 @@ Validates conditions across 11 steps.
 
 ### TodoRoom.broadcast
 
-*Exported Function* · [worker.ts:187–199](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L187-L199)
+*Exported Function* · [worker.ts:187–199](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L187-L199)
 
 Takes `snapshot` ([`Snapshot`](#snapshot)).
 
@@ -184,7 +184,7 @@ Iterates over entries across 2 steps.
 
 ### TodoRoom.alarm
 
-*Exported Function* · [worker.ts:201–209](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L201-L209)
+*Exported Function* · [worker.ts:201–209](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L201-L209)
 
 Iterates over entries across 4 steps.
 
@@ -216,7 +216,7 @@ Awaits `this.ctx.storage.deleteAll()`.
 
 ### TodoRoom.handleEvent
 
-*Exported Function* · [worker.ts:211–255](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L211-L255)
+*Exported Function* · [worker.ts:211–255](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L211-L255)
 
 Takes `room` (text) and `event` (`Event`); asynchronously returns [`Answer`](#answer).
 
@@ -286,7 +286,7 @@ Returns an object containing `ok`, `seq`, and `version`.
 
 ### TodoRoom.fetch
 
-*Exported Function* · [worker.ts:257–337](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L257-L337)
+*Exported Function* · [worker.ts:257–337](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L257-L337)
 
 Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously returns `Response`.
 
@@ -329,7 +329,7 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously 
 
 #### Snapshot
 
-*Data Shape* · [worker.ts:29–32](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L29-L32)
+*Data Shape* · [worker.ts:29–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L29-L32)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -338,7 +338,7 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously 
 
 #### Answer
 
-*Data Shape* · [worker.ts:34–39](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L34-L39)
+*Data Shape* · [worker.ts:34–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L34-L39)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -353,7 +353,7 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously 
 
 #### securityHeaders
 
-*Configuration Table* · [worker.ts:44–48](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L44-L48)
+*Configuration Table* · [worker.ts:44–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L44-L48)
 
 | Key | Value |
 | :--- | :--- |
@@ -363,7 +363,7 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously 
 
 #### jsonResponse
 
-*Internal Helper* · [worker.ts:56–57](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L56-L57)
+*Internal Helper* · [worker.ts:56–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L56-L57)
 
 Takes `body` and optional `status` (number); returns `Response`.
 
@@ -371,7 +371,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 #### snapshotOf
 
-*Internal Helper* · [worker.ts:59–62](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L59-L62)
+*Internal Helper* · [worker.ts:59–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L59-L62)
 
 Takes `state` (`Server`); returns [`Snapshot`](#snapshot).
 
@@ -379,7 +379,7 @@ Returns `{ version: state.version, todos: state.todos, }`.
 
 #### sseFrame
 
-*Internal Helper* · [worker.ts:64–65](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L64-L65)
+*Internal Helper* · [worker.ts:64–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L64-L65)
 
 Takes `snapshot` ([`Snapshot`](#snapshot)); returns `Uint8Array<ArrayBufferLike>`.
 
@@ -387,7 +387,7 @@ Delegates to `encoder.encode(`data: $\{JSON.stringify(snapshot)\}\n\n`)`.
 
 #### readTextBounded
 
-*Internal Helper* · [worker.ts:67–103](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L67-L103)
+*Internal Helper* · [worker.ts:67–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/worker.ts#L67-L103)
 
 Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly text: string; } | { readonly ok: false; readonly status: 400 | 413; }`.
 

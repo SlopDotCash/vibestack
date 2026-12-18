@@ -8,13 +8,13 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # componentsModel.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/componentsModel.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts","kind":"TypeScript","revision":"d6aa41928fde","exportedCount":18,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Arg","Hierarchy","breadcrumbOf","descendantsOf","dispatchPreviewAction"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["ROLE_GLYPH_META"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["Hierarchy","dispatchPreviewAction","useModelSim","usePreviewHost"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["formatStateValue","transitionNameFromGuard","useModelSim"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/componentsModel.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts","kind":"TypeScript","revision":"d6aa41928fde","exportedCount":18,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Arg","Hierarchy","breadcrumbOf","descendantsOf","dispatchPreviewAction"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["ROLE_GLYPH_META"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["Hierarchy","dispatchPreviewAction","useModelSim","usePreviewHost"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["formatStateValue","transitionNameFromGuard","useModelSim"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### Hierarchy
 
-*Data Shape* · [componentsModel.ts:11–16](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L11-L16)
+*Data Shape* · [componentsModel.ts:11–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L11-L16)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -25,7 +25,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 ### LayoutRow
 
-*Data Shape* · [componentsModel.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L17)
+*Data Shape* · [componentsModel.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L17)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -36,14 +36,14 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Arg`** | type | text or number or yes/no flag | [componentsModel.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L9) |
-| **`PreviewInfo`** | type | [`PreviewHostInfo`](/packages/studio/src/page/studio#previewhostinfo) | [componentsModel.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L10) |
+| **`Arg`** | type | text or number or yes/no flag | [componentsModel.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L9) |
+| **`PreviewInfo`** | type | [`PreviewHostInfo`](/packages/studio/src/page/studio#previewhostinfo) | [componentsModel.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L10) |
 
 ## Public API
 
 ### ROLE_GLYPH_META
 
-*Configuration Table* · [componentsModel.ts:19–29](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L19-L29)
+*Configuration Table* · [componentsModel.ts:19–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L19-L29)
 
 | Key | Value |
 | :--- | :--- |
@@ -59,7 +59,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 ### cap
 
-*Exported Function* · [componentsModel.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L31)
+*Exported Function* · [componentsModel.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L31)
 
 Takes `s` (text); returns text.
 
@@ -67,7 +67,7 @@ Returns `s ? s[0].toUpperCase() + s.slice(1) : s`.
 
 ### transitionNameFromGuard
 
-*Exported Function* · [componentsModel.ts:33–36](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L33-L36)
+*Exported Function* · [componentsModel.ts:33–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L33-L36)
 
 Takes `symbol` (text); returns text.
 
@@ -75,7 +75,7 @@ Calls `/^can([A-Z]\w*)$/.exec(symbol)`, then returns `m ? m[1][0].toLowerCase() 
 
 ### formatStateValue
 
-*Exported Function* · [componentsModel.ts:38–45](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L38-L45)
+*Exported Function* · [componentsModel.ts:38–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L38-L45)
 
 Takes `value` and optional `compact` (yes/no flag); returns text.
 
@@ -120,7 +120,7 @@ Validates conditions across 5 steps.
 
 ### splitComponents
 
-*Exported Function* · [componentsModel.ts:47–79](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L47-L79)
+*Exported Function* · [componentsModel.ts:47–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L47-L79)
 
 Takes `index` ([`ComponentIndex`](/packages/vibestack/src/stories/emit#componentindex)); returns `{ layouts: LayoutRow[]; primitives: { component: Component; parts: number; }[]; }`.
 
@@ -199,7 +199,7 @@ Iterates over entries across 16 steps.
 
 ### getCatalog
 
-*Exported Function* · [componentsModel.ts:87–89](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L87-L89)
+*Exported Function* · [componentsModel.ts:87–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L87-L89)
 
 Which component and story the view shows, lazily created on first Components view mount.
 
@@ -207,7 +207,7 @@ Returns the catalog runtime (falling back to `= createCatalogRuntime()`).
 
 ### buildHierarchy
 
-*Exported Function* · [componentsModel.ts:106–127](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L106-L127)
+*Exported Function* · [componentsModel.ts:106–127](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L106-L127)
 
 Takes `index` ([`ComponentIndex`](/packages/vibestack/src/stories/emit#componentindex)); returns [`Hierarchy`](#hierarchy).
 
@@ -279,7 +279,7 @@ Returns `byId`, `byName`, `parentOf`, and [`partsOf`](/apps/site/src/docs/DocsPa
 
 ### breadcrumbOf
 
-*Exported Function* · [componentsModel.ts:129–139](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L129-L139)
+*Exported Function* · [componentsModel.ts:129–139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L129-L139)
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)) and `hierarchy` ([`Hierarchy`](#hierarchy)); returns list of [`Component`](/packages/vibestack/src/stories/emit#component).
 
@@ -318,7 +318,7 @@ Returns the chain.
 
 ### descendantsOf
 
-*Exported Function* · [componentsModel.ts:141–157](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L141-L157)
+*Exported Function* · [componentsModel.ts:141–157](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L141-L157)
 
 Takes `root` ([`Component`](/packages/vibestack/src/stories/emit#component)) and `hierarchy` ([`Hierarchy`](#hierarchy)); returns list of [`Component`](/packages/vibestack/src/stories/emit#component).
 
@@ -374,7 +374,7 @@ Returns the out.
 
 ### isLayoutComponent
 
-*Exported Function* · [componentsModel.ts:159–161](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L159-L161)
+*Exported Function* · [componentsModel.ts:159–161](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L159-L161)
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)) and `hierarchy` ([`Hierarchy`](#hierarchy)); returns yes/no flag.
 
@@ -382,7 +382,7 @@ Returns whether `isLayoutContainer(component, hierarchy.byName)` or the hierarch
 
 ### buildStageArgs
 
-*Exported Function* · [componentsModel.ts:177–193](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L177-L193)
+*Exported Function* · [componentsModel.ts:177–193](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L177-L193)
 
 Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `simState`, and optional `edits` (map from text to `Arg`); returns map from text to any value.
 
@@ -425,7 +425,7 @@ Returns `{ ...base, ...edits }`.
 
 ### usePreviewHost
 
-*Exported Function* · [componentsModel.ts:195–206](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L195-L206)
+*Exported Function* · [componentsModel.ts:195–206](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L195-L206)
 
 Returns [`PreviewHostInfo`](/packages/studio/src/page/studio#previewhostinfo).
 
@@ -456,7 +456,7 @@ Returns the info.
 
 ### useModelSim
 
-*Exported Function* · [componentsModel.ts:208–263](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L208-L263)
+*Exported Function* · [componentsModel.ts:208–263](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L208-L263)
 
 Takes `moduleName` (optional text) and optional `active` (yes/no flag); returns `{ sim: any; loading: boolean; busy: boolean; stepCount: any; step: (event: unknown, by?: unknown) => Promise<void>; reset: () => Promise<void>; }`.
 
@@ -534,7 +534,7 @@ Manages scoped resources across 14 steps.
 
 ### dispatchPreviewAction
 
-*Exported Function* · [componentsModel.ts:265–283](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L265-L283)
+*Exported Function* · [componentsModel.ts:265–283](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L265-L283)
 
 Takes `prop` (text), `actionArgs` (list of any value), `sim` (optional [`SimResult`](/packages/studio/src/graph#simresult)), `step` (function returning async completion), and optional `busy` (yes/no flag); returns text.
 
@@ -589,7 +589,7 @@ Validates conditions across 9 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CatalogRuntime`** | type | `ReturnType<typeof createCatalogRuntime>` | [componentsModel.ts:82](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L82) |
+| **`CatalogRuntime`** | type | `ReturnType<typeof createCatalogRuntime>` | [componentsModel.ts:82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L82) |
 
 :::
 
@@ -597,19 +597,19 @@ Validates conditions across 9 steps.
 
 #### createCatalogRuntime
 
-*Internal Helper* · [componentsModel.ts:81](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L81)
+*Internal Helper* · [componentsModel.ts:81](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L81)
 
 Delegates to `ManagedRuntime.make(machine())`.
 
 #### Module Initialization
 
-*Module Entrypoint* · [componentsModel.ts:91–98](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L91-L98)
+*Module Entrypoint* · [componentsModel.ts:91–98](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L91-L98)
 
 If `import.meta.hot`, calls `import.meta.hot.dispose(() => { if (catalogRuntime) { void catalogRuntime.dispose(); ca…`.
 
 #### isLayoutContainer
 
-*Internal Helper* · [componentsModel.ts:100–104](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L100-L104)
+*Internal Helper* · [componentsModel.ts:100–104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L100-L104)
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)) and `byName` (map from text to [`Component`](/packages/vibestack/src/stories/emit#component)); returns yes/no flag.
 
@@ -617,7 +617,7 @@ Returns true if `component.model`, filters `(component.children ?? [])` to items
 
 #### modelPropName
 
-*Internal Helper* · [componentsModel.ts:163–175](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/componentsModel.ts#L163-L175)
+*Internal Helper* · [componentsModel.ts:163–175](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/componentsModel.ts#L163-L175)
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)); returns optional text.
 

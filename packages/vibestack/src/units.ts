@@ -774,22 +774,29 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
 const proofFileOf = (m: Model) => m.source.replace(/\.md$/, ".proof.dfy");
 const definesAnything = (m: Model) => m.exports.types.length > 0 || m.exports.values.length > 0;
 
-function checkedExecution(file: string, code: string, declarations: () => string) {
+function checkedExecution(file: string, code: string, generated: readonly Model[]) {
   const ts = tsApi();
   const source = ts.createSourceFile("/verified.ts", code, ts.ScriptTarget.Latest, true);
   let program: TS.Program | undefined;
   const authored = () => {
     if (!program) {
-      const generated = ts.createSourceFile("/generated.ts", declarations(), ts.ScriptTarget.Latest, true);
+      const files = new Map([[source.fileName, source]]);
+      for (const model of generated) {
+        const name = "/gen/" + model.name + ".ts";
+        files.set(name, ts.createSourceFile(name, model.ts, ts.ScriptTarget.Latest, true));
+      }
       const options = {
         target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true, allowImportingTsExtensions: true,
         strict: true, noResolve: true, noEmit: true, types: [], lib: ["lib.es2023.d.ts"],
       };
       const host = ts.createCompilerHost(options);
       const read = host.getSourceFile;
-      host.getSourceFile = (name, ...args) => name === source.fileName ? source : name === generated.fileName ? generated : read(name, ...args);
-      host.resolveModuleNameLiterals = (names) => names.map(() => ({ resolvedModule: { resolvedFileName: generated.fileName, extension: ts.Extension.Ts } }));
-      program = ts.createProgram([source.fileName, generated.fileName], options, host);
+      host.getSourceFile = (name, ...args) => files.get(name) ?? read(name, ...args);
+      host.resolveModuleNameLiterals = (names) => names.map(({ text }) => {
+        const resolvedFileName = "/gen/" + path.posix.basename(text);
+        return { resolvedModule: files.has(resolvedFileName) ? { resolvedFileName, extension: ts.Extension.Ts } : undefined };
+      });
+      program = ts.createProgram([...files.keys()], options, host);
     }
     return program;
   };
@@ -1014,7 +1021,7 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
     const depModel = d ? byName.get(d)! : undefined;
     const depNeeds = depModel ? needs(depModel) : [];
     const imp = imported(d ? [...prefixed(depNeeds), [d, ""]] : []);
-    const arithmetic = checkedExecution(f, code, () => depModel ? [...depNeeds.map(asDependency), rendered(depModel.name, "")].join("\n") : "");
+    const arithmetic = checkedExecution(f, code, depModel ? [depModel, ...depNeeds.map((name) => byName.get(name)!)] : []);
     let checked: ReturnType<typeof arithmetic> | null;
     const exact = () => {
       if (checked === undefined) {

@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # simulator.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/simulator.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts","kind":"TypeScript","revision":"2018b1afdaf7","exportedCount":5,"internalCount":14,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["TABLE"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TABLE","VALUES"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["TABLE"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["TABLE","VALUES"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Job"]},{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["TABLE"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["VALUES"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["VALUES"]},{"relFile":"packages/vibestack/src/run.ts","route":"/packages/vibestack/src/run","symbols":["Job"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["TABLE","compiledAs"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Job"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/simulator.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts","kind":"TypeScript","revision":"2018b1afdaf7","exportedCount":5,"internalCount":14,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["TABLE"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TABLE","VALUES"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["TABLE"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["TABLE","VALUES"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Job"]},{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["TABLE"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["VALUES"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["VALUES"]},{"relFile":"packages/vibestack/src/run.ts","route":"/packages/vibestack/src/run","symbols":["Job"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["TABLE","compiledAs"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Job"]}]}} />
 
 ## Architecture
 
@@ -48,7 +48,7 @@ flowchart LR
 
 ### Job
 
-*Data Shape* · [simulator.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L17)
+*Data Shape* · [simulator.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L17)
 
 What a job is asked of this process (run.ts, `serve`): a command and its arguments, in a directory that holds its files.
 
@@ -61,11 +61,11 @@ What a job is asked of this process (run.ts, `serve`): a command and its argumen
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Said`** | type | What this process says while it runs: that it is ready, what a job writes, and how the job ended. (`{ ready: true } \| { stream: "stdout" \| "stderr"; chunk: string } \| { status: number; retire?: true }`) | [simulator.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L19) |
+| **`Said`** | type | What this process says while it runs: that it is ready, what a job writes, and how the job ended. (`{ ready: true } \| { stream: "stdout" \| "stderr"; chunk: string } \| { status: number; retire?: true }`) | [simulator.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L19) |
 
 ### TABLE
 
-*Exported Function* · [simulator.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L13)
+*Exported Function* · [simulator.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L13)
 
 Returns `"table.json"`.
 
@@ -73,7 +73,7 @@ Sets the table (`TABLE`) to "table.json".
 
 ### compiledAs
 
-*Exported Function* · [simulator.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L14)
+*Exported Function* · [simulator.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L14)
 
 Takes `name` (text); returns text.
 
@@ -81,7 +81,7 @@ Returns ``${name}.expr.json``.
 
 ### VALUES
 
-*Exported Function* · [simulator.ts:117](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L117)
+*Exported Function* · [simulator.ts:117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L117)
 
 The file an [`evaluate`](#evaluate) writes: one state, whose fields are the values asked for.
 
@@ -93,7 +93,7 @@ Sets the values (`VALUES`) to "values.itf.json".
 
 #### loadParser
 
-*Internal Helper* · [simulator.ts:55–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L55-L79)
+*Internal Helper* · [simulator.ts:55–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L55-L79)
 
 Returns function returning `Promise<{ load: typeof CliCommands.load; parse: typeof CliCommands.parse; typecheck: typeof CliCommands.typecheck; toExpr: typeof CliHelpers.toExpr; writeOutputToJson: typeo…`.
 
@@ -101,7 +101,7 @@ Calls `(() => { let pending: Promise<{ load: typeof CliCommands.load; parse: typ
 
 #### typecheck
 
-*Internal Helper* · [simulator.ts:99–104](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L99-L104)
+*Internal Helper* · [simulator.ts:99–104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L99-L104)
 
 `quint typecheck --out <out> <input>`: the IR, or the errors, written where the CLI writes them.
 
@@ -111,7 +111,7 @@ Awaits `loadParser()`, awaits `(await (await quint.load({ input, out })).asyncCh
 
 #### compile
 
-*Internal Helper* · [simulator.ts:106–114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L106-L114)
+*Internal Helper* · [simulator.ts:106–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L106-L114)
 
 Takes `input` (text) and `main` (text); asynchronously returns number.
 
@@ -125,7 +125,7 @@ Takes `input` (text) and `main` (text); asynchronously returns number.
 
 #### evaluate
 
-*Internal Helper* · [simulator.ts:124–164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L124-L164)
+*Internal Helper* · [simulator.ts:124–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L124-L164)
 
 `evaluate <input> --main <module> --out <ir>`: the IR of a typecheck, or its errors, where a typecheck writes them; and, where there is no error, the value of every `pure val` of the module named `eval_…`, as one state of a trace. Quint evaluates them here, in this process: nothing is simulated.
 
@@ -213,7 +213,7 @@ flowchart TD
 
 #### expandOutItf
 
-*Internal Helper* · [simulator.ts:166–174](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L166-L174)
+*Internal Helper* · [simulator.ts:166–174](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L166-L174)
 
 Takes `template` (text), `index` (number), and `autoAppend` (yes/no flag); returns text.
 
@@ -226,13 +226,13 @@ Takes `template` (text), `index` (number), and `autoAppend` (yes/no flag); retur
 
 #### run
 
-*Internal Helper* · [simulator.ts:272–387](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L272-L387)
+*Internal Helper* · [simulator.ts:272–387](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L272-L387)
 
 The simulator uses Quint’s TypeScript runtime to evaluate the model. The retained traces are samples of the executions it explores.
 
 #### answer
 
-*Internal Helper* · [simulator.ts:389–396](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L389-L396)
+*Internal Helper* · [simulator.ts:389–396](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L389-L396)
 
 Takes `args` (list of text); asynchronously returns number.
 
@@ -268,7 +268,7 @@ flowchart TD
 
 #### Module Initialization
 
-*Module Entrypoint* · [simulator.ts:398–427](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/simulator.ts#L398-L427)
+*Module Entrypoint* · [simulator.ts:398–427](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L398-L427)
 
 - When `import.meta.main`:
   - Helper **`say(said)`** — Delegates to `process.send!(said)`.

@@ -145,6 +145,22 @@ describe("bidirectional checked contracts", () => {
     expect(unit(guard.replace("step, canPay", "step, canPay as allowed"))).toThrow(/may not rename/);
     expect(unit(guard.replace("return canPay", "const canPay = order; return canPay"))).toThrow(/not callable/);
     expect(unit(guard.replace("step, canPay", "step, inv, canPay").replace("return canPay", "return inv(order) && canPay"))).not.toThrow();
+    const root = fs.mkdtempSync(path.join(scratch, "modules-"));
+    fs.mkdirSync(path.join(root, "spec"));
+    for (const [name, text] of [
+      ["limits", "pure def positive(amount: int): bool = amount > 0"],
+      ["quote", 'import limits.* from "./limits"\npure def chargeable(amount: int): bool = positive(amount)'],
+    ]) {
+      fs.writeFileSync(path.join(root, "spec", name + ".md"), ["# Charges", "", "### Only positive charges", "", "```quint", text, "```"].join("\n"));
+    }
+    const { models } = await compileScratchSpecs(root);
+    const check = (name: string, symbol: string) => () => {
+      const code = `import { ${symbol} } from "../gen/${name}.ts";\nexport function valid(amount: number): boolean {\n  //@ ensures \\result === (amount > 0)\n  return ${symbol}(amount);\n}`;
+      proofUnits(root, [...models.values()], [source(current, code).src]);
+    };
+    expect(check("quote", "limits_positive")).toThrow(/limits_positive.*not exported|no exported member.*limits_positive/);
+    expect(check("limits", "positive")).not.toThrow();
+    expect(check("quote", "chargeable")).not.toThrow();
   }, 120_000);
 
   it("refuses a stale checked rule body even when the copied sentences have the original IDs", async () => {

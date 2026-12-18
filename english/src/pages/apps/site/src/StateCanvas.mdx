@@ -11,7 +11,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Draws the interactive state graph with nodes and transition edges used to demonstrate VibeStack's state model.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/StateCanvas.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx","kind":"React UI","revision":"6669ea7dd44e","exportedCount":4,"internalCount":4,"uiCount":3,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/StatesFigure.tsx","route":"/apps/site/src/docs/StatesFigure","symbols":["StateCanvas"]},{"relFile":"apps/site/src/StudioWindow.tsx","route":"/apps/site/src/StudioWindow","symbols":["StateCanvas"]}]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/StateCanvas.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx","kind":"React UI","revision":"6669ea7dd44e","exportedCount":4,"internalCount":4,"uiCount":3,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/StatesFigure.tsx","route":"/apps/site/src/docs/StatesFigure","symbols":["StateCanvas"]},{"relFile":"apps/site/src/StudioWindow.tsx","route":"/apps/site/src/StudioWindow","symbols":["StateCanvas"]}]}} />
 
 ## Architecture
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ### GraphStateNode
 
-*UI Component* · [StateCanvas.tsx:76–183](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L76-L183)
+*UI Component* · [StateCanvas.tsx:76–183](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L76-L183)
 
 <ComponentPreview spec={{"name":"GraphStateNode","props":[{"name":"box","type":"NodeBox","optional":false,"humanType":"`NodeBox`"},{"name":"stateSpec","type":"StateSpec","optional":false,"humanType":"`StateSpec`"},{"name":"isActive","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"isHighlighted","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onSelect","type":"(id: StateId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"isActive=true","props":{"isActive":true}},{"label":"isActive=false","props":{"isActive":false}},{"label":"isHighlighted=true","props":{"isHighlighted":true}},{"label":"isHighlighted=false","props":{"isHighlighted":false}}],"tree":{"role":"box","tag":"g","label":"`State ${stateSpec.label}`","children":[{"role":"box","tag":"text","text":"{stateSpec.label}"},{"role":"repeat","collection":"stateSpec.invariantLines","sample":{"role":"box","tag":"text","text":"{line}"}}]}}} />
 
@@ -48,7 +48,7 @@ Renders a layout, iterating over `stateSpec.invariantLines`.
 
 ### GraphEdgePill
 
-*UI Component* · [StateCanvas.tsx:185–248](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L185-L248)
+*UI Component* · [StateCanvas.tsx:185–248](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L185-L248)
 
 <ComponentPreview spec={{"name":"GraphEdgePill","props":[{"name":"route","type":"EdgeRoute","optional":false,"humanType":"`EdgeRoute`"},{"name":"edge","type":"TransitionSpec","optional":false,"humanType":"`TransitionSpec`"},{"name":"highlighted","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"enabled","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onTrigger","type":"(id: TransitionId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"highlighted=true","props":{"highlighted":true}},{"label":"highlighted=false","props":{"highlighted":false}},{"label":"enabled=true","props":{"enabled":true}},{"label":"enabled=false","props":{"enabled":false}}],"tree":{"role":"box","tag":"g","label":"`${edge.label} (${edge.sender})`","children":[{"role":"box","tag":"text","text":"{edge.label}"}]}}} />
 
@@ -67,7 +67,7 @@ Renders a layout.
 
 ### StateCanvas
 
-*UI Component* · [StateCanvas.tsx:257–384](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L257-L384)
+*UI Component* · [StateCanvas.tsx:257–384](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L257-L384)
 
 <ComponentPreview spec={{"name":"StateCanvas","props":[{"name":"spec","type":"unknown","optional":false,"humanType":"any value"},{"name":"view","type":"unknown","optional":false,"humanType":"any value"},{"name":"onSelectState","type":"unknown","optional":false,"humanType":"any value"},{"name":"onTriggerTransition","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"box","tag":"svg","label":"`${spec.stateType} state graph`","children":[{"role":"box","tag":"g","label":"Initial state"},{"role":"repeat","collection":"EDGE_ROUTES","sample":null},{"role":"repeat","collection":"spec.stateOrder","sample":{"role":"component","tag":"GraphStateNode","href":"#graphstatenode"}},{"role":"repeat","collection":"EDGE_ROUTES","sample":{"role":"component","tag":"GraphEdgePill","href":"#graphedgepill"}}]}}} />
 
@@ -87,7 +87,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 ### StateCanvasProps
 
-*Data Shape* · [StateCanvas.tsx:250–255](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L250-L255)
+*Data Shape* · [StateCanvas.tsx:250–255](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L250-L255)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -100,7 +100,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 #### NodeBox
 
-*Data Shape* · [StateCanvas.tsx:12–18](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L12-L18)
+*Data Shape* · [StateCanvas.tsx:12–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L12-L18)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -112,7 +112,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 #### EdgeRoute
 
-*Data Shape* · [StateCanvas.tsx:20–26](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L20-L26)
+*Data Shape* · [StateCanvas.tsx:20–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L20-L26)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -128,7 +128,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 #### NODE_POSITIONS
 
-*Configuration Table* · [StateCanvas.tsx:31–36](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L31-L36)
+*Configuration Table* · [StateCanvas.tsx:31–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L31-L36)
 
 | Key | Value |
 | :--- | :--- |
@@ -139,7 +139,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 #### EDGE_ROUTES
 
-*Configuration Table* · [StateCanvas.tsx:38–74](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StateCanvas.tsx#L38-L74)
+*Configuration Table* · [StateCanvas.tsx:38–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/StateCanvas.tsx#L38-L74)
 
 | ID | path | pill x | pill y | pill w |
 | :--- | :--- | :--- | :--- | :--- |

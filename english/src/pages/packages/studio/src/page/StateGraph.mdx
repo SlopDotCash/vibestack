@@ -9,7 +9,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # StateGraph.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/StateGraph.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx","kind":"React UI","revision":"ea64e09fe9f1","exportedCount":13,"internalCount":31,"uiCount":13,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["StateGraph"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["StateGraphCanvas"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/StateGraph.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx","kind":"React UI","revision":"ea64e09fe9f1","exportedCount":13,"internalCount":31,"uiCount":13,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["StateGraph"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["StateGraphCanvas"]}]}} />
 
 ## Architecture
 
@@ -132,7 +132,7 @@ classDiagram
 
 ### StateGraphCanvas
 
-*UI Component* · [StateGraph.tsx:576–786](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L576-L786)
+*UI Component* · [StateGraph.tsx:576–786](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L576-L786)
 
 Deterministic interactive SVG state machine diagram reusable in StateGraph and SplitView.
 
@@ -163,7 +163,7 @@ Takes `graph`, `activeNode`, `selectedNode`, `selectedEdge`, `highlightTransitio
 
 ### InspectorSection
 
-*UI Component* · [StateGraph.tsx:871–873](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L871-L873)
+*UI Component* · [StateGraph.tsx:871–873](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L871-L873)
 
 --- Inspector Sub-Panels ---------------------------------------------------------------------------------------
 
@@ -175,7 +175,7 @@ Renders a [`CollapsibleSection`](/packages/studio/src/page/text#collapsiblesecti
 
 ### RuleLinkList
 
-*UI Component* · [StateGraph.tsx:875–903](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L875-L903)
+*UI Component* · [StateGraph.tsx:875–903](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L875-L903)
 
 <ComponentPreview spec={{"name":"RuleLinkList","props":[{"name":"file","type":"string","optional":false,"humanType":"text"},{"name":"items","type":"{ name: string; ruleKey: string }[]","optional":false,"humanType":"list of `{ name: string; ruleKey: string }`"},{"name":"glyph","type":"string","optional":false,"humanType":"text"},{"name":"tone","type":"string","optional":true,"humanType":"text"},{"name":"showCheck","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"showCheck=true","props":{"showCheck":true}},{"label":"showCheck=false","props":{"showCheck":false}}],"tree":{"role":"group","tag":"fragment","children":[{"role":"repeat","collection":"items","sample":{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","text":"{glyph} {item.name}"},{"role":"conditional","condition":"showCheck","whenTrue":{"role":"text","tag":"span","text":"✓"},"whenFalse":null}]}}]}}} />
 
@@ -185,7 +185,7 @@ Renders a UI section, iterating over `items`.
 
 ### EdgeLinkList
 
-*UI Component* · [StateGraph.tsx:905–932](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L905-L932)
+*UI Component* · [StateGraph.tsx:905–932](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L905-L932)
 
 <ComponentPreview spec={{"name":"EdgeLinkList","props":[{"name":"edges","type":"GraphEdge[]","optional":false,"humanType":"list of `GraphEdge`"},{"name":"onSelectEdge","type":"(edgeId: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"describe","type":"(e: GraphEdge) => string","optional":false,"humanType":"function returning text"},{"name":"empty","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"repeat","collection":"edges","sample":{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","text":"→ {e.name}"},{"role":"text","tag":"span"}]}}}} />
 
@@ -195,7 +195,7 @@ Returns `empty ? <div className="text-xs text-muted-foreground">{empty}</div> : 
 
 ### ComposerField
 
-*UI Component* · [StateGraph.tsx:934–956](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L934-L956)
+*UI Component* · [StateGraph.tsx:934–956](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L934-L956)
 
 <ComponentPreview spec={{"name":"ComposerField","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"label","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"value","type":"string","optional":false,"humanType":"text"},{"name":"onChange","type":"(value: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"mono","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"children","type":"ReactNode","optional":true,"humanType":"`ReactNode`"}],"variants":[{"label":"mono=true","props":{"mono":true}},{"label":"mono=false","props":{"mono":false}}],"tree":{"role":"box","tag":"div","text":"{children}","children":[{"role":"component","tag":"Label","text":"{label}","href":"/template/packages/ui/src/components/Label#label"},{"role":"component","tag":"Input","href":"/packages/vibestack/src/action#input"}]}}} />
 
@@ -205,7 +205,7 @@ Renders a layout, composed of [`Label`](/template/packages/ui/src/components/Lab
 
 ### ComposerShell
 
-*UI Component* · [StateGraph.tsx:958–995](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L958-L995)
+*UI Component* · [StateGraph.tsx:958–995](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L958-L995)
 
 <ComponentPreview spec={{"name":"ComposerShell","props":[{"name":"title","type":"string","optional":false,"humanType":"text"},{"name":"file","type":"string","optional":false,"humanType":"text"},{"name":"diffPreview","type":"string","optional":false,"humanType":"text"},{"name":"canApply","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onApply","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"onClose","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"canApply=true","props":{"canApply":true}},{"label":"canApply=false","props":{"canApply":false}}],"tree":{"role":"box","tag":"div","text":"{children}","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{title}"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]},{"role":"component","tag":"InspectorSection","children":[{"role":"box","tag":"pre","text":"{diffPreview}"}],"href":"#inspectorsection"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Apply to outline","href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Cancel","href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
 
@@ -215,7 +215,7 @@ Renders a layout, composed of [`IconButton`](/packages/studio/src/page/text#icon
 
 ### EdgeInspector
 
-*UI Component* · [StateGraph.tsx:997–1095](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L997-L1095)
+*UI Component* · [StateGraph.tsx:997–1095](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L997-L1095)
 
 <ComponentPreview spec={{"name":"EdgeInspector","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"edge","type":"GraphEdge","optional":false,"humanType":"`GraphEdge`"},{"name":"sim","type":"SimState","optional":false,"humanType":"`SimState`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"→ {edge.name}"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]},{"role":"box","tag":"div","text":"{fromLabel} → {toLabel}"}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","text":"{edge.ruleHeading}"},{"role":"conditional","condition":"prose","whenTrue":{"role":"component","tag":"Markdown","href":"/packages/studio/src/page/text#markdown"},"whenFalse":null}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Story"},{"role":"text","tag":"span","text":"{edge.story}"},{"role":"text","tag":"span","text":"Params"},{"role":"text","tag":"span"}]},{"role":"component","tag":"InspectorSection","children":[{"role":"component","tag":"Quint","href":"/packages/studio/src/page/text#quint"}],"href":"#inspectorsection"}]}}} />
 
@@ -237,7 +237,7 @@ Renders a "→" view, composed of [`IconButton`](/packages/studio/src/page/text#
 
 ### NodeInspector
 
-*UI Component* · [StateGraph.tsx:1097–1200](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1097-L1200)
+*UI Component* · [StateGraph.tsx:1097–1200](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1097-L1200)
 
 <ComponentPreview spec={{"name":"NodeInspector","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"node","type":"GraphNode","optional":false,"humanType":"`GraphNode`"},{"name":"activeNode","type":"string","optional":true,"humanType":"text"},{"name":"onSelectEdge","type":"(edgeId: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"onStartTransition","type":"(from: string) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{node.label}"},{"role":"conditional","condition":"node.predicate","whenTrue":{"role":"box","tag":"div","text":"{node.predicate}"},"whenFalse":null}]},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Invariant","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Goal","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Transition","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"component","tag":"InspectorSection","children":[{"role":"component","tag":"EdgeLinkList","href":"#edgelinklist"}],"href":"#inspectorsection"},{"role":"component","tag":"InspectorSection","children":[{"role":"component","tag":"EdgeLinkList","href":"#edgelinklist"}],"href":"#inspectorsection"},{"role":"component","tag":"InspectorSection","href":"#inspectorsection"}]}}} />
 
@@ -271,7 +271,7 @@ Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Bu
 
 ### TransitionComposer
 
-*UI Component* · [StateGraph.tsx:1202–1365](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1202-L1365)
+*UI Component* · [StateGraph.tsx:1202–1365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1202-L1365)
 
 <ComponentPreview spec={{"name":"TransitionComposer","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"initialFrom","type":"string","optional":false,"humanType":"text"},{"name":"initialTo","type":"string","optional":false,"humanType":"text"},{"name":"onDraftChange","type":"(draft: DraftEdge) => void","optional":false,"humanType":"function returning nothing"},{"name":"onClose","type":"() => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"component","tag":"ComposerShell","children":[{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"}],"href":"#composershell"}}} />
 
@@ -317,7 +317,7 @@ Renders a [`ComposerShell`](#composershell) component, composed of [`ComposerFie
 
 ### StateComposer
 
-*UI Component* · [StateGraph.tsx:1367–1405](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1367-L1405)
+*UI Component* · [StateGraph.tsx:1367–1405](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1367-L1405)
 
 <ComponentPreview spec={{"name":"StateComposer","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"onClose","type":"() => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"component","tag":"ComposerShell","children":[{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"},{"role":"component","tag":"ComposerField","href":"#composerfield"}],"href":"#composershell"}}} />
 
@@ -351,7 +351,7 @@ Renders a [`ComposerShell`](#composershell) component, composed of [`ComposerFie
 
 ### OverviewInspector
 
-*UI Component* · [StateGraph.tsx:1407–1473](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1407-L1473)
+*UI Component* · [StateGraph.tsx:1407–1473](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1407-L1473)
 
 <ComponentPreview spec={{"name":"OverviewInspector","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"onSelectNode","type":"(id: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"onSelectEdge","type":"(id: string) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2"},{"role":"box","tag":"div","text":"{graph.projectionLabel}"}]}}} />
 
@@ -361,7 +361,7 @@ Renders a layout, composed of [`InspectorSection`](#inspectorsection), [`Button`
 
 ### SimulatorDock
 
-*UI Component* · [StateGraph.tsx:1477–1568](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1477-L1568)
+*UI Component* · [StateGraph.tsx:1477–1568](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1477-L1568)
 
 --- Live Simulator Dock ----------------------------------------------------------------------------------------
 
@@ -382,7 +382,7 @@ Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `
 
 ### StateGraph
 
-*UI Component* · [StateGraph.tsx:1589–1785](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1589-L1785)
+*UI Component* · [StateGraph.tsx:1589–1785](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1589-L1785)
 
 Interactive state machine view: toolbar, SVG canvas, live simulator dock, and contextual inspector/composer.
 
@@ -495,7 +495,7 @@ flowchart TD
 
 #### GraphOverlays
 
-*Data Shape* · [StateGraph.tsx:10–14](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L10-L14)
+*Data Shape* · [StateGraph.tsx:10–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L10-L14)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -505,7 +505,7 @@ flowchart TD
 
 #### DraftEdge
 
-*Data Shape* · [StateGraph.tsx:16–21](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L16-L21)
+*Data Shape* · [StateGraph.tsx:16–21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L16-L21)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -516,7 +516,7 @@ flowchart TD
 
 #### StateGraphCanvasProps
 
-*Data Shape* · [StateGraph.tsx:23–34](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L23-L34)
+*Data Shape* · [StateGraph.tsx:23–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L23-L34)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -533,7 +533,7 @@ flowchart TD
 
 #### Box
 
-*Data Shape* · [StateGraph.tsx:36–41](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L36-L41)
+*Data Shape* · [StateGraph.tsx:36–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L36-L41)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -544,7 +544,7 @@ flowchart TD
 
 #### PositionedNode
 
-*Data Shape* · [StateGraph.tsx:43–45](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L43-L45)
+*Data Shape* · [StateGraph.tsx:43–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L43-L45)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -552,7 +552,7 @@ flowchart TD
 
 #### EdgePill
 
-*Data Shape* · [StateGraph.tsx:47–56](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L47-L56)
+*Data Shape* · [StateGraph.tsx:47–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L47-L56)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -567,7 +567,7 @@ flowchart TD
 
 #### PositionedEdge
 
-*Data Shape* · [StateGraph.tsx:58–65](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L58-L65)
+*Data Shape* · [StateGraph.tsx:58–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L58-L65)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -580,7 +580,7 @@ flowchart TD
 
 #### GraphLayout
 
-*Data Shape* · [StateGraph.tsx:67–73](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L67-L73)
+*Data Shape* · [StateGraph.tsx:67–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L67-L73)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -594,8 +594,8 @@ flowchart TD
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`InspectorMode`** | type | `{ kind: "edge"; edgeId: string } \| { kind: "node"; nodeId: string } \| { kind: "compose-transition"; from: string; to: string } \| { kind: "compose-state" } \| { kind: "overview" }` | [StateGraph.tsx:75–80](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L75-L80) |
-| **`SimState`** | type | `{ kind: "loading" } \| { kind: "unavailable"; reason?: string } \| { kind: "ready"; data: SimResult; stepCount: number }` | [StateGraph.tsx:82–85](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L82-L85) |
+| **`InspectorMode`** | type | `{ kind: "edge"; edgeId: string } \| { kind: "node"; nodeId: string } \| { kind: "compose-transition"; from: string; to: string } \| { kind: "compose-state" } \| { kind: "overview" }` | [StateGraph.tsx:75–80](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L75-L80) |
+| **`SimState`** | type | `{ kind: "loading" } \| { kind: "unavailable"; reason?: string } \| { kind: "ready"; data: SimResult; stepCount: number }` | [StateGraph.tsx:82–85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L82-L85) |
 
 :::
 
@@ -603,7 +603,7 @@ flowchart TD
 
 #### edgeHighlighted
 
-*Internal Helper* · [StateGraph.tsx:87–91](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L87-L91)
+*Internal Helper* · [StateGraph.tsx:87–91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L87-L91)
 
 Takes `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)) and `list` (optional list of text); returns yes/no flag.
 
@@ -611,7 +611,7 @@ Returns false if `!list?.length`, sets the targets to `new Set(list.flatMap((n) 
 
 #### cleanExpr
 
-*Internal Helper* · [StateGraph.tsx:93–99](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L93-L99)
+*Internal Helper* · [StateGraph.tsx:93–99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L93-L99)
 
 Takes `expr` (text); returns text.
 
@@ -619,7 +619,7 @@ Trims whitespace from `expr .replace(/^not\s*\(\s*([^()]+?)\s*==\s*([^()]+?)\s*\
 
 #### escapeRegExp
 
-*Internal Helper* · [StateGraph.tsx:101–103](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L101-L103)
+*Internal Helper* · [StateGraph.tsx:101–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L101-L103)
 
 Takes `s` (text); returns text.
 
@@ -627,7 +627,7 @@ Delegates to `s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")`.
 
 #### shortGuardSnippet
 
-*Internal Helper* · [StateGraph.tsx:105–121](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L105-L121)
+*Internal Helper* · [StateGraph.tsx:105–121](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L105-L121)
 
 Takes `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)) and optional `statusField` (text); returns text.
 
@@ -642,7 +642,7 @@ Takes `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)) and optional 
 
 #### formatEdgeLabel
 
-*Internal Helper* · [StateGraph.tsx:123–133](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L123-L133)
+*Internal Helper* · [StateGraph.tsx:123–133](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L123-L133)
 
 Takes `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)), `showGuards` (yes/no flag), optional `statusField` (text), and optional `compactLabel` (yes/no flag); returns text.
 
@@ -672,7 +672,7 @@ flowchart TD
 
 #### pillWidth
 
-*Internal Helper* · [StateGraph.tsx:135–137](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L135-L137)
+*Internal Helper* · [StateGraph.tsx:135–137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L135-L137)
 
 Takes `text` (text); returns number.
 
@@ -680,7 +680,7 @@ Takes the larger of `54` and `Math.ceil(text.length * 7.2 + 20)`.
 
 #### clipToBox
 
-*Internal Helper* · [StateGraph.tsx:139–151](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L139-L151)
+*Internal Helper* · [StateGraph.tsx:139–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L139-L151)
 
 Takes `box` ([`Box`](#box)), `fromX` (number), `fromY` (number), `toX` (number), `toY` (number), and `pad` (number); returns `[number, number]`.
 
@@ -698,7 +698,7 @@ Takes `box` ([`Box`](#box)), `fromX` (number), `fromY` (number), `toX` (number),
 
 #### segmentHitsBox
 
-*Internal Helper* · [StateGraph.tsx:153–165](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L153-L165)
+*Internal Helper* · [StateGraph.tsx:153–165](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L153-L165)
 
 Takes `x1` (number), `y1` (number), `x2` (number), `y2` (number), `box` ([`Box`](#box)), and `margin` (number); returns yes/no flag.
 
@@ -715,7 +715,7 @@ Takes `x1` (number), `y1` (number), `x2` (number), `y2` (number), `box` ([`Box`]
 
 #### layoutEnumNodes
 
-*Internal Helper* · [StateGraph.tsx:167–246](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L167-L246)
+*Internal Helper* · [StateGraph.tsx:167–246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L167-L246)
 
 Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `showInv` (yes/no flag), and `compact` (yes/no flag); returns list of [`PositionedNode`](#positionednode).
 
@@ -833,7 +833,7 @@ flowchart TD
 
 #### layoutProjectedNodes
 
-*Internal Helper* · [StateGraph.tsx:248–262](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L248-L262)
+*Internal Helper* · [StateGraph.tsx:248–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L248-L262)
 
 Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)) and `compact` (yes/no flag); returns list of [`PositionedNode`](#positionednode).
 
@@ -847,7 +847,7 @@ Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)) an
 
 #### resolvePillOverlaps
 
-*Internal Helper* · [StateGraph.tsx:264–303](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L264-L303)
+*Internal Helper* · [StateGraph.tsx:264–303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L264-L303)
 
 Takes `pills` (list of [`EdgePill`](#edgepill)) and `nodes` (list of [`PositionedNode`](#positionednode)).
 
@@ -906,7 +906,7 @@ flowchart TD
 
 #### translateSvgPath
 
-*Internal Helper* · [StateGraph.tsx:305–307](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L305-L307)
+*Internal Helper* · [StateGraph.tsx:305–307](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L305-L307)
 
 Takes `d` (text), `dx` (number), and `dy` (number); returns text.
 
@@ -914,7 +914,7 @@ Delegates to `d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x: string, y
 
 #### buildRoutedEdges
 
-*Internal Helper* · [StateGraph.tsx:309–454](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L309-L454)
+*Internal Helper* · [StateGraph.tsx:309–454](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L309-L454)
 
 Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `positioned` (list of [`PositionedNode`](#positionednode)), and `opts` (`{ showGuards: boolean; showLiveness: boolean; draftEdge?: D…`); returns list of [`PositionedEdge`](#positionededge).
 
@@ -1054,7 +1054,7 @@ flowchart TD
 
 #### layoutTopology
 
-*Internal Helper* · [StateGraph.tsx:456–516](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L456-L516)
+*Internal Helper* · [StateGraph.tsx:456–516](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L456-L516)
 
 Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)) and `opts` (`{ showGuards: boolean; draftEdge?: DraftEdge; compact: bool…`); returns [`GraphLayout`](#graphlayout).
 
@@ -1092,7 +1092,7 @@ Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)) an
 
 #### layoutGraph
 
-*Internal Helper* · [StateGraph.tsx:518–573](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L518-L573)
+*Internal Helper* · [StateGraph.tsx:518–573](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L518-L573)
 
 Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)) and `opts` (`{ showGuards: boolean; showInvariants: boolean; showLivenes…`); returns [`GraphLayout`](#graphlayout).
 
@@ -1115,7 +1115,7 @@ Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)) an
 
 #### primitiveToString
 
-*Internal Helper* · [StateGraph.tsx:790–792](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L790-L792)
+*Internal Helper* · [StateGraph.tsx:790–792](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L790-L792)
 
 --- Live guard & state formatting helpers ----------------------------------------------------------------------
 
@@ -1125,7 +1125,7 @@ Returns whether `v` is a string or `v` is a number or `typeof v` is `"boolean" ?
 
 #### formatStateCompact
 
-*Internal Helper* · [StateGraph.tsx:794–798](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L794-L798)
+*Internal Helper* · [StateGraph.tsx:794–798](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L794-L798)
 
 Takes `state`; returns text.
 
@@ -1133,7 +1133,7 @@ Returns JSON.stringify(state) ?? " if the state is missing or the state is not a
 
 #### evaluateGuardClause
 
-*Internal Helper* · [StateGraph.tsx:800–846](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L800-L846)
+*Internal Helper* · [StateGraph.tsx:800–846](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L800-L846)
 
 Takes `clause` (text), `state`, `sender` (optional text), and `overallAllowed` (optional yes/no flag); returns `{ status: "ok" | "bad" | "unknown"; label: string; }`.
 
@@ -1197,7 +1197,7 @@ flowchart TD
 
 #### ruleProseFor
 
-*Internal Helper* · [StateGraph.tsx:848–857](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L848-L857)
+*Internal Helper* · [StateGraph.tsx:848–857](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L848-L857)
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)) and `key` (text); returns text.
 
@@ -1208,7 +1208,7 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)) and `key` (
 
 #### uniqueRuleHeading
 
-*Internal Helper* · [StateGraph.tsx:859–867](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L859-L867)
+*Internal Helper* · [StateGraph.tsx:859–867](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L859-L867)
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)) and `base` (text); returns text.
 
@@ -1236,7 +1236,7 @@ flowchart TD
 
 #### defaultInspectorFor
 
-*Internal Helper* · [StateGraph.tsx:1572–1586](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/StateGraph.tsx#L1572-L1586)
+*Internal Helper* · [StateGraph.tsx:1572–1586](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/StateGraph.tsx#L1572-L1586)
 
 --- Main StateGraph Workspace ----------------------------------------------------------------------------------
 

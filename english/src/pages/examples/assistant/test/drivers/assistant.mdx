@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Provides the test driver and options that exercise the assistant example in automated tests.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/test/drivers/assistant.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts","kind":"TypeScript","revision":"412eb358e1e4","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":2,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/test/drivers/assistant.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts","kind":"TypeScript","revision":"412eb358e1e4","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":2,"usedBy":[]}} />
 
 ## Architecture
 
@@ -33,7 +33,7 @@ flowchart LR
 
 ### driver
 
-*Configuration Table* · [assistant.ts:35–48](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L35-L48)
+*Configuration Table* · [assistant.ts:35–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L35-L48)
 
 `by` is one of the spec's senders: the check sends no other (vibestack's conformance.ts, `transition`).
 
@@ -48,7 +48,7 @@ flowchart LR
 
 ### options
 
-*Configuration Table* · [assistant.ts:51](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L51)
+*Configuration Table* · [assistant.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L51)
 
 One assistant, so one key; a write to disk per event keeps the walks few.
 
@@ -65,25 +65,25 @@ One assistant, so one key; a write to disk per event keeps the walks few.
 
 #### directory
 
-*Internal Helper* · [assistant.ts:15](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L15)
+*Internal Helper* · [assistant.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L15)
 
 Calls `mkdtempSync(join(tmpdir(), "assistant-"))`.
 
 #### file
 
-*Internal Helper* · [assistant.ts:16](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L16)
+*Internal Helper* · [assistant.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L16)
 
 Builds a temporary path alongside the destination.
 
 #### node
 
-*Internal Helper* · [assistant.ts:17](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L17)
+*Internal Helper* · [assistant.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L17)
 
 Calls `ManagedRuntime.make(NodeServices.layer)`.
 
 #### open
 
-*Internal Helper* · [assistant.ts:18](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L18)
+*Internal Helper* · [assistant.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L18)
 
 Asynchronously returns any value.
 
@@ -91,7 +91,7 @@ Delegates to `node.runPromise(opened(file))`.
 
 #### outcome
 
-*Internal Helper* · [assistant.ts:23–32](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L23-L32)
+*Internal Helper* · [assistant.ts:23–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/drivers/assistant.ts#L23-L32)
 
 What the machine did with an event, and what it output; a refusal by the rules or the decoder outputs nothing.
 

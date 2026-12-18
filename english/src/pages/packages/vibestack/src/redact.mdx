@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # redact.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/redact.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts","kind":"TypeScript","revision":"d3997de2b726","exportedCount":13,"internalCount":24,"uiCount":0,"testCount":20,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["redactStringSecrets"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["assertNoSecrets","isResponseShapeLike","isShapeNodeLike","redactPayload"]},{"relFile":"packages/vibestack/src/qa/evidence.ts","route":"/packages/vibestack/src/qa/evidence","symbols":["assertNoSecrets","redactPayload","redactStringSecrets","redactUrl"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/redact.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts","kind":"TypeScript","revision":"d3997de2b726","exportedCount":13,"internalCount":24,"uiCount":0,"testCount":20,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["redactStringSecrets"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["assertNoSecrets","isResponseShapeLike","isShapeNodeLike","redactPayload"]},{"relFile":"packages/vibestack/src/qa/evidence.ts","route":"/packages/vibestack/src/qa/evidence","symbols":["assertNoSecrets","redactPayload","redactStringSecrets","redactUrl"]}]}} />
 
 ### Data Shape Relationships
 
@@ -31,7 +31,7 @@ classDiagram
 
 ### SecretMatch
 
-*Data Shape* · [redact.ts:135–138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L135-L138)
+*Data Shape* · [redact.ts:135–138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L135-L138)
 
 Detected unredacted secret finding produced by \{@link findSecrets\}.
 
@@ -42,7 +42,7 @@ Detected unredacted secret finding produced by \{@link findSecrets\}.
 
 ### SecretLeakError
 
-*Class* · [redact.ts:141–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L141-L150)
+*Class* · [redact.ts:141–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L141-L150)
 
 Error raised by \{@link assertNoSecrets\} whenever an unredacted secret is detected.
 
@@ -52,7 +52,7 @@ Error raised by \{@link assertNoSecrets\} whenever an unredacted secret is detec
 
 ### REDACTED
 
-*Exported Function* · [redact.ts:2](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L2)
+*Exported Function* · [redact.ts:2](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L2)
 
 Canonical placeholder replacing redacted secrets.
 
@@ -62,7 +62,7 @@ Sets the redacted (`REDACTED`) to "[REDACTED]".
 
 ### isShapeNodeLike
 
-*Exported Function* · [redact.ts:158–199](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L158-L199)
+*Exported Function* · [redact.ts:158–199](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L158-L199)
 
 Structural runtime check for [`ShapeNode`](/packages/vibestack/src/emulate/verify) descriptors (holds only type tags, never raw secret values).
 
@@ -135,7 +135,7 @@ Branches on the kind:
 
 ### isResponseShapeLike
 
-*Exported Function* · [redact.ts:202–211](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L202-L211)
+*Exported Function* · [redact.ts:202–211](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L202-L211)
 
 Structural runtime check for [`ResponseShape`](/packages/vibestack/src/emulate/verify#responseshape) descriptors.
 
@@ -151,7 +151,7 @@ Takes `value`; returns yes/no flag.
 
 ### isSecretKeyName
 
-*Exported Function* · [redact.ts:222–270](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L222-L270)
+*Exported Function* · [redact.ts:222–270](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L222-L270)
 
 Determine whether a JSON/object key name denotes a sensitive credential field (singular or plural).
 
@@ -212,7 +212,7 @@ flowchart TD
 
 ### isSecretHeaderName
 
-*Exported Function* · [redact.ts:273–276](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L273-L276)
+*Exported Function* · [redact.ts:273–276](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L273-L276)
 
 Determine whether an HTTP header name is sensitive and must be redacted.
 
@@ -222,7 +222,7 @@ Calls `name.toLowerCase()`, then returns whether the secret header exact (`SECRE
 
 ### redactUrl
 
-*Exported Function* · [redact.ts:407–411](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L407-L411)
+*Exported Function* · [redact.ts:407–411](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L407-L411)
 
 Redact userinfo, secret query parameters, secret `#fragment` parameters, and inline secret patterns from absolute or relative URLs.
 
@@ -240,7 +240,7 @@ Takes `rawUrl` (text); returns text.
 
 ### redactStringSecrets
 
-*Exported Function* · [redact.ts:414–423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L414-L423)
+*Exported Function* · [redact.ts:414–423](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L414-L423)
 
 Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.
 
@@ -299,7 +299,7 @@ Delegates to `redactInlineParamsAndPatterns(out)`.
 
 ### redactHeaders
 
-*Exported Function* · [redact.ts:426–444](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L426-L444)
+*Exported Function* · [redact.ts:426–444](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L426-L444)
 
 Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers (`location`), and inline secret tokens.
 
@@ -349,7 +349,7 @@ Returns the out.
 
 ### redactPayload
 
-*Exported Function* · [redact.ts:532–534](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L532-L534)
+*Exported Function* · [redact.ts:532–534](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L532-L534)
 
 Deep-clone and strictly redact any secret keys, secret arrays/objects, URLs, headers, or secret token patterns in a JSON payload.
 
@@ -361,7 +361,7 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 ### findSecrets
 
-*Exported Function* · [redact.ts:703–707](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L703-L707)
+*Exported Function* · [redact.ts:703–707](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L703-L707)
 
 Find all unredacted secrets in a string, header map, URL, or nested JSON structure.
 
@@ -379,7 +379,7 @@ Takes `value` and optional `rootPath` (text); returns list of [`SecretMatch`](#s
 
 ### assertNoSecrets
 
-*Exported Function* · [redact.ts:710–715](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L710-L715)
+*Exported Function* · [redact.ts:710–715](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L710-L715)
 
 Assert that a value contains zero unredacted secrets; throws \{@link SecretLeakError\} otherwise.
 
@@ -395,7 +395,7 @@ Calls `findSecrets(value)` (Find all unredacted secrets in a string, header map,
 
 #### SecretPattern
 
-*Data Shape* · [redact.ts:82–85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L82-L85)
+*Data Shape* · [redact.ts:82–85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L82-L85)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -408,12 +408,12 @@ Calls `findSecrets(value)` (Find all unredacted secrets in a string, header map,
 
 #### SECRET_VALUE_PATTERNS
 
-*Configuration Table* · [redact.ts:87–113](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L87-L113)
+*Configuration Table* · [redact.ts:87–113](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L87-L113)
 
 | name | regex |
 | :--- | :--- |
 | "jwt" | /\beyJ[A-Za-z0-9_-]\{8,\}\.[A-Za-z0-9_-]\{8,\}\.[A-… |
-| "sk-key" | /\bsk[-_](?:live\|test\|proj\|ant\|svcacct)?[-_A-Za… |
+| "sk-key" | `/\bsk[-_](?:live\|test\|proj\|ant\|svcacct)?[-_A-Za…` |
 | "webhook-or-restricted-key" | /\b(?:whsec\|rk_live\|rk_test)_[A-Za-z0-9]\{10,\}(?… |
 | "github-token" | /\b(?:ghp\|gho\|ghu\|ghs\|ghr)_[A-Za-z0-9]\{16,\}(?![… |
 | "github-pat" | /\bgithub_pat_[A-Za-z0-9_]\{20,\}(?![A-Za-z0-9_])… |
@@ -431,7 +431,7 @@ Calls `findSecrets(value)` (Find all unredacted secrets in a string, header map,
 
 #### hasOnlyKeys
 
-*Internal Helper* · [redact.ts:152–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L152-L155)
+*Internal Helper* · [redact.ts:152–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L152-L155)
 
 Takes `rec` (map from text to any value) and `allowed` (list of text); returns yes/no flag.
 
@@ -439,7 +439,7 @@ Lists the keys of `rec`, then checks whether every item in the keys satisfies `a
 
 #### splitIdentifierWords
 
-*Internal Helper* · [redact.ts:213–219](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L213-L219)
+*Internal Helper* · [redact.ts:213–219](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L213-L219)
 
 Takes `key` (text); returns list of text.
 
@@ -447,7 +447,7 @@ Filters `key .replace(/([a-z0-9])([A-Z])/g, "$1_$2") .toLowerCase() .split(/[^a-
 
 #### isSecretParamName
 
-*Internal Helper* · [redact.ts:278–281](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L278-L281)
+*Internal Helper* · [redact.ts:278–281](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L278-L281)
 
 Takes `name` (text); returns yes/no flag.
 
@@ -455,7 +455,7 @@ Calls `name.toLowerCase()`, then returns whether the secret query exact (`SECRET
 
 #### isRedactedToken
 
-*Internal Helper* · [redact.ts:283–290](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L283-L290)
+*Internal Helper* · [redact.ts:283–290](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L283-L290)
 
 Takes `value` (text); returns yes/no flag.
 
@@ -464,7 +464,7 @@ Takes `value` (text); returns yes/no flag.
 
 #### redactPatternMatches
 
-*Internal Helper* · [redact.ts:292–299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L292-L299)
+*Internal Helper* · [redact.ts:292–299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L292-L299)
 
 Takes `text` (text); returns text.
 
@@ -476,7 +476,7 @@ Takes `text` (text); returns text.
 
 #### redactParamString
 
-*Internal Helper* · [redact.ts:301–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L301-L313)
+*Internal Helper* · [redact.ts:301–313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L301-L313)
 
 Takes `raw` (text); returns text.
 
@@ -511,7 +511,7 @@ flowchart TD
 
 #### isRelativeUrlString
 
-*Internal Helper* · [redact.ts:315–317](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L315-L317)
+*Internal Helper* · [redact.ts:315–317](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L315-L317)
 
 Takes `value` (text); returns yes/no flag.
 
@@ -519,7 +519,7 @@ Returns whether the value starts with "/" and `value.includes("?")` or `value.in
 
 #### isUrlHeaderName
 
-*Internal Helper* · [redact.ts:319–321](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L319-L321)
+*Internal Helper* · [redact.ts:319–321](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L319-L321)
 
 Takes `lowerKey` (text); returns yes/no flag.
 
@@ -527,7 +527,7 @@ Returns whether the lower key is "location" or the lower key is "referer" or the
 
 #### hasEvmKeyContext
 
-*Internal Helper* · [redact.ts:331–336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L331-L336)
+*Internal Helper* · [redact.ts:331–336](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L331-L336)
 
 Takes optional `currentKey` (text) and optional `inheritedSecretKey` (text); returns yes/no flag.
 
@@ -535,7 +535,7 @@ Delegates to `Boolean( (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(currentKey
 
 #### redactContextualEvmPrivateKeys
 
-*Internal Helper* · [redact.ts:345–348](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L345-L348)
+*Internal Helper* · [redact.ts:345–348](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L345-L348)
 
 Takes `text` (text); returns text.
 
@@ -543,7 +543,7 @@ Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then delegates to `text.replace(EVM_
 
 #### containsEvmPrivateKey
 
-*Internal Helper* · [redact.ts:350–353](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L350-L353)
+*Internal Helper* · [redact.ts:350–353](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L350-L353)
 
 Takes `text` (text); returns yes/no flag.
 
@@ -551,7 +551,7 @@ Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then delegates to `EVM_PRIVATE_KEY_R
 
 #### redactInlineParamsAndPatterns
 
-*Internal Helper* · [redact.ts:355–361](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L355-L361)
+*Internal Helper* · [redact.ts:355–361](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L355-L361)
 
 Takes `text` (text); returns text.
 
@@ -559,7 +559,7 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
 
 #### redactParsedUrl
 
-*Internal Helper* · [redact.ts:363–404](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L363-L404)
+*Internal Helper* · [redact.ts:363–404](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L363-L404)
 
 Takes `rawUrl` (text); returns optional text.
 
@@ -611,7 +611,7 @@ flowchart TD
 
 #### redactHeadersObject
 
-*Internal Helper* · [redact.ts:446–473](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L446-L473)
+*Internal Helper* · [redact.ts:446–473](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L446-L473)
 
 Takes `headersObj` (map from text to any value) and `seen` (`WeakSet<object>`); returns map from text to any value.
 
@@ -650,7 +650,7 @@ flowchart TD
 
 #### redactValueInner
 
-*Internal Helper* · [redact.ts:475–529](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L475-L529)
+*Internal Helper* · [redact.ts:475–529](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L475-L529)
 
 Takes `value`, `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (text), and optional `currentKey` (text).
 
@@ -707,7 +707,7 @@ flowchart TD
 
 #### matchStringSecretPatterns
 
-*Internal Helper* · [redact.ts:536–543](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L536-L543)
+*Internal Helper* · [redact.ts:536–543](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L536-L543)
 
 Takes `text` (text); returns list of text.
 
@@ -719,7 +719,7 @@ Takes `text` (text); returns list of text.
 
 #### scanUrlSecrets
 
-*Internal Helper* · [redact.ts:545–586](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L545-L586)
+*Internal Helper* · [redact.ts:545–586](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L545-L586)
 
 Takes `rawUrl` (text), `currentPath` (text), and `out` (list of [`SecretMatch`](#secretmatch)); returns yes/no flag.
 
@@ -767,7 +767,7 @@ flowchart TD
 
 #### scanInlineSecretParams
 
-*Internal Helper* · [redact.ts:588–604](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L588-L604)
+*Internal Helper* · [redact.ts:588–604](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L588-L604)
 
 Takes `value` (text), `currentPath` (text), and `out` (list of [`SecretMatch`](#secretmatch)).
 
@@ -797,7 +797,7 @@ flowchart TD
 
 #### scanHeaderValue
 
-*Internal Helper* · [redact.ts:606–629](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L606-L629)
+*Internal Helper* · [redact.ts:606–629](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L606-L629)
 
 Takes `headerName` (text), `headerVal`, `childPath` (text), and `out` (list of [`SecretMatch`](#secretmatch)).
 
@@ -847,7 +847,7 @@ flowchart TD
 
 #### scanSecretsInner
 
-*Internal Helper* · [redact.ts:631–700](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L631-L700)
+*Internal Helper* · [redact.ts:631–700](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/redact.ts#L631-L700)
 
 Takes `value`, `currentPath` (text), `out` (list of [`SecretMatch`](#secretmatch)), `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (text), and optional `currentKey` (text).
 

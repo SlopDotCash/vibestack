@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # toolchain.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/toolchain.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts","kind":"TypeScript","revision":"9746499d7d7f","exportedCount":23,"internalCount":16,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["DafnyInstall","ParsedStamp","decodeStamps","encodeStamps","fileStamp"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["readDafnyVersionFast","resolveSolver"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["fileStamp"]},{"relFile":"packages/vibestack/src/targets/ts.ts","route":"/packages/vibestack/src/targets/ts","symbols":["packageVersion"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["cacheCredentials"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/toolchain.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts","kind":"TypeScript","revision":"9746499d7d7f","exportedCount":23,"internalCount":16,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["DafnyInstall","ParsedStamp","decodeStamps","encodeStamps","fileStamp"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["readDafnyVersionFast","resolveSolver"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["fileStamp"]},{"relFile":"packages/vibestack/src/targets/ts.ts","route":"/packages/vibestack/src/targets/ts","symbols":["packageVersion"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["cacheCredentials"]}]}} />
 
 ## Architecture
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ### DafnyInstall
 
-*Data Shape* · [toolchain.ts:281–290](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L281-L290)
+*Data Shape* · [toolchain.ts:281–290](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L281-L290)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -77,7 +77,7 @@ flowchart LR
 
 ### ToolchainFingerprintOptions
 
-*Data Shape* · [toolchain.ts:450–458](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L450-L458)
+*Data Shape* · [toolchain.ts:450–458](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L450-L458)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -90,12 +90,12 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ParsedStamp`** | type | `[file: string, empty: boolean, dev: bigint, ino: bigint, size: bigint, mtimeNs: bigint, ctimeNs: bigint, ownerMode: bigint]` | [toolchain.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L13) |
-| **`GroupedStamps`** | type | list of `[dir: string, entries: [name: string, stamp: string][]]` | [toolchain.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L14) |
+| **`ParsedStamp`** | type | `[file: string, empty: boolean, dev: bigint, ino: bigint, size: bigint, mtimeNs: bigint, ctimeNs: bigint, ownerMode: bigint]` | [toolchain.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L13) |
+| **`GroupedStamps`** | type | list of `[dir: string, entries: [name: string, stamp: string][]]` | [toolchain.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L14) |
 
 ### encodeStamps
 
-*Exported Function* · [toolchain.ts:16–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L16-L26)
+*Exported Function* · [toolchain.ts:16–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L16-L26)
 
 Takes `entries` (`Stamps`); returns `GroupedStamps`.
 
@@ -130,7 +130,7 @@ Returns `[...byDir.entries()]`.
 
 ### decodeStamps
 
-*Exported Function* · [toolchain.ts:28–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L28-L40)
+*Exported Function* · [toolchain.ts:28–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L28-L40)
 
 Takes `value`; returns optional list of `[string, string]`.
 
@@ -182,7 +182,7 @@ Returns the out.
 
 ### fileStamp
 
-*Exported Function* · [toolchain.ts:42–49](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L42-L49)
+*Exported Function* · [toolchain.ts:42–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L42-L49)
 
 Takes `file` (text) and optional `follow` (yes/no flag); returns text.
 
@@ -194,7 +194,7 @@ Takes `file` (text) and optional `follow` (yes/no flag); returns text.
 
 ### parseStamps
 
-*Exported Function* · [toolchain.ts:51–70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L51-L70)
+*Exported Function* · [toolchain.ts:51–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L51-L70)
 
 Takes `entries` (`Stamps`); returns list of `ParsedStamp`.
 
@@ -243,7 +243,7 @@ Returns the out.
 
 ### sameParsed
 
-*Exported Function* · [toolchain.ts:72–95](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L72-L95)
+*Exported Function* · [toolchain.ts:72–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L72-L95)
 
 Takes `entries` (list of `ParsedStamp`) and `follow` (yes/no flag); returns yes/no flag.
 
@@ -309,7 +309,7 @@ Returns true.
 
 ### sameFiles
 
-*Exported Function* · [toolchain.ts:97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L97)
+*Exported Function* · [toolchain.ts:97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L97)
 
 Takes `files` (`Stamps`) and `links` (`Stamps`); returns yes/no flag.
 
@@ -317,7 +317,7 @@ Returns whether `sameParsed(parseStamps(files), true)` and `sameParsed(parseStam
 
 ### cacheCredentials
 
-*Exported Function* · [toolchain.ts:100–111](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L100-L111)
+*Exported Function* · [toolchain.ts:100–111](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L100-L111)
 
 `credentials` is turbo-cache.json: a box's copy holds a `boxToken` in place of the machine's `writeToken`.
 
@@ -380,7 +380,7 @@ Returns `{ ...env, ...token !== undefined && env.TURBO_TOKEN === undefined && !s
 
 ### packageVersion
 
-*Exported Function* · [toolchain.ts:114–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L114-L130)
+*Exported Function* · [toolchain.ts:114–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L114-L130)
 
 Takes `dep` (text); returns text.
 
@@ -433,7 +433,7 @@ Returns the dep.
 
 ### parsedFromStat
 
-*Exported Function* · [toolchain.ts:132–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L132-L136)
+*Exported Function* · [toolchain.ts:132–136](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L132-L136)
 
 Takes `file` (text) and `stat` (optional `fs.BigIntStats`); returns `ParsedStamp`.
 
@@ -441,7 +441,7 @@ Returns `stat ? [file, false, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.
 
 ### readDafnyInstallation
 
-*Exported Function* · [toolchain.ts:298–335](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L298-L335)
+*Exported Function* · [toolchain.ts:298–335](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L298-L335)
 
 Returns `DafnyInstall | { at: string; files?: undefined; }`.
 
@@ -477,7 +477,7 @@ Returns `DafnyInstall | { at: string; files?: undefined; }`.
 
 ### readDafnyVersion
 
-*Exported Function* · [toolchain.ts:346–357](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L346-L357)
+*Exported Function* · [toolchain.ts:346–357](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L346-L357)
 
 Takes `inst` (optional [`DafnyInstall`](#dafnyinstall)) and optional `onCompute` (function returning nothing); asynchronously returns `{ version?: string; problem?: string; }`.
 
@@ -492,7 +492,7 @@ Takes `inst` (optional [`DafnyInstall`](#dafnyinstall)) and optional `onCompute`
 
 ### readDafnyVersionFast
 
-*Exported Function* · [toolchain.ts:359–381](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L359-L381)
+*Exported Function* · [toolchain.ts:359–381](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L359-L381)
 
 Asynchronously returns `{ version?: string; problem?: string; }`.
 
@@ -518,7 +518,7 @@ Asynchronously returns `{ version?: string; problem?: string; }`.
 
 ### readDafnyIdentity
 
-*Exported Function* · [toolchain.ts:383–391](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L383-L391)
+*Exported Function* · [toolchain.ts:383–391](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L383-L391)
 
 Takes `inst` (optional [`DafnyInstall`](#dafnyinstall)) and optional `onCompute` (function returning nothing); asynchronously returns `{ version: string | undefined; launchers: string[]; assemblies: string; runtime: any[][]; }`.
 
@@ -526,7 +526,7 @@ Sets `{ launchers, assemblies, runtime }` to the inst (falling back to `dafnyIns
 
 ### solverCandidates
 
-*Exported Function* · [toolchain.ts:401–418](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L401-L418)
+*Exported Function* · [toolchain.ts:401–418](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L401-L418)
 
 Takes optional `knownDafny` (text or none); returns list of text.
 
@@ -547,7 +547,7 @@ Takes optional `knownDafny` (text or none); returns list of text.
 
 ### solverStamp
 
-*Exported Function* · [toolchain.ts:420](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L420)
+*Exported Function* · [toolchain.ts:420](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L420)
 
 Takes `candidates` (list of text); returns text.
 
@@ -555,7 +555,7 @@ Serializes `candidates.map((file) => [file, fileStamp(file), fileStamp(…` to J
 
 ### resolveSolver
 
-*Exported Function* · [toolchain.ts:426–439](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L426-L439)
+*Exported Function* · [toolchain.ts:426–439](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L426-L439)
 
 The solver a proof runs: the first of [`solverCandidates`](#solvercandidates), by where it is alone. One that cannot say its version, as a busy machine can make it, stops the proof stage for this check rather than proving with the next one under another identity.
 
@@ -598,7 +598,7 @@ flowchart TD
 
 ### findVibelangBinary
 
-*Exported Function* · [toolchain.ts:441–448](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L441-L448)
+*Exported Function* · [toolchain.ts:441–448](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L441-L448)
 
 Asynchronously returns text or none.
 
@@ -610,7 +610,7 @@ Asynchronously returns text or none.
 
 ### runtimeToolchainFrom
 
-*Exported Function* · [toolchain.ts:558–560](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L558-L560)
+*Exported Function* · [toolchain.ts:558–560](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L558-L560)
 
 Takes `full` (`T`); returns `T`.
 
@@ -620,7 +620,7 @@ Returns `{ ...full, dafny: null, z3: null }`.
 
 ### toolchainFingerprint
 
-*Exported Function* · [toolchain.ts:562–617](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L562-L617)
+*Exported Function* · [toolchain.ts:562–617](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L562-L617)
 
 Takes optional `options` ([`ToolchainFingerprintOptions`](#toolchainfingerprintoptions)); asynchronously returns `Promise<{ targetToolchains?: Record<string, TargetFingerprint> | undefined; targetEnvironments?: string[] | undefined; platform: any; arch: any; node: { version: any; digest: stri…`.
 
@@ -712,8 +712,8 @@ Runs work concurrently and validates conditions across 18 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Stamps`** | type | `Iterable<readonly [string, string]>` | [toolchain.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L12) |
-| **`SolverUnavailable`** | class | `extends Error` | [toolchain.ts:393](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L393) |
+| **`Stamps`** | type | `Iterable<readonly [string, string]>` | [toolchain.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L12) |
+| **`SolverUnavailable`** | class | `extends Error` | [toolchain.ts:393](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L393) |
 
 :::
 
@@ -721,7 +721,7 @@ Runs work concurrently and validates conditions across 18 steps.
 
 #### recordStat
 
-*Internal Helper* · [toolchain.ts:138–143](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L138-L143)
+*Internal Helper* · [toolchain.ts:138–143](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L138-L143)
 
 Takes `file` (text), `follow` (yes/no flag), and `target` (map from text to `ParsedStamp`); returns text.
 
@@ -732,7 +732,7 @@ Takes `file` (text), `follow` (yes/no flag), and `target` (map from text to `Par
 
 #### treeFiles
 
-*Internal Helper* · [toolchain.ts:145–194](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L145-L194)
+*Internal Helper* · [toolchain.ts:145–194](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L145-L194)
 
 Takes `directory` (text), optional `layout` (map from text to `ParsedStamp`), and optional `layoutHash` (`ReturnType<typeof createHash>`); returns list of text.
 
@@ -777,7 +777,7 @@ Takes `directory` (text), optional `layout` (map from text to `ParsedStamp`), an
 
 #### portableStampPart
 
-*Internal Helper* · [toolchain.ts:196–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L196-L204)
+*Internal Helper* · [toolchain.ts:196–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L196-L204)
 
 Takes `raw` (text); returns text.
 
@@ -787,7 +787,7 @@ Takes `raw` (text); returns text.
 
 #### aggregateRestorableStamp
 
-*Internal Helper* · [toolchain.ts:206–217](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L206-L217)
+*Internal Helper* · [toolchain.ts:206–217](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L206-L217)
 
 Takes `anchor` (text) and `items` (list of `[string, string]`); returns text.
 
@@ -803,7 +803,7 @@ Takes `anchor` (text) and `items` (list of `[string, string]`); returns text.
 
 #### treeDigest
 
-*Internal Helper* · [toolchain.ts:219–233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L219-L233)
+*Internal Helper* · [toolchain.ts:219–233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L219-L233)
 
 Takes `directory` (text), optional `files` (list of text), optional `stamps` (`ReadonlyMap<string, string>`), and optional `onCompute` (function returning nothing); returns text.
 
@@ -819,7 +819,7 @@ Takes `directory` (text), optional `files` (list of text), optional `stamps` (`R
 
 #### readShebangHead
 
-*Internal Helper* · [toolchain.ts:235–247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L235-L247)
+*Internal Helper* · [toolchain.ts:235–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L235-L247)
 
 Takes `file` (text); returns optional text.
 
@@ -846,7 +846,7 @@ flowchart TD
 
 #### followLauncherChain
 
-*Internal Helper* · [toolchain.ts:249–262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L249-L262)
+*Internal Helper* · [toolchain.ts:249–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L249-L262)
 
 Takes `real` (text) and `selectedFiles` (list of text); returns list of text.
 
@@ -875,7 +875,7 @@ flowchart TD
 
 #### dafnyInstallation
 
-*Internal Helper* · [toolchain.ts:264–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L264-L279)
+*Internal Helper* · [toolchain.ts:264–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L264-L279)
 
 Takes optional `knownLauncher` (optional text); returns `{ launcher: string; launchers: string[]; assemblies: any; runtime: any[]; selectedFiles: any[]; }`.
 
@@ -932,7 +932,7 @@ flowchart TD
 
 #### dafnySaid
 
-*Internal Helper* · [toolchain.ts:292–296](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L292-L296)
+*Internal Helper* · [toolchain.ts:292–296](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L292-L296)
 
 Takes `version` (optional text), optional `stopped` (text), and optional `out` (text); returns `{ version: string | undefined; problem: string | undefined; }`.
 
@@ -940,7 +940,7 @@ Sets the problem to whether `!version ? `Dafny could not be run ($\{out.trim().s
 
 #### queryDafnyVersion
 
-*Internal Helper* · [toolchain.ts:337–344](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L337-L344)
+*Internal Helper* · [toolchain.ts:337–344](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L337-L344)
 
 Takes `executable` (text), `installed` (optional `ReturnType<typeof lasting>`), and optional `onCompute` (function returning nothing); asynchronously returns `{ version?: string; problem?: string; }`.
 
@@ -953,7 +953,7 @@ Takes `executable` (text), `installed` (optional `ReturnType<typeof lasting>`), 
 
 #### TARGET_TOOL_BINS
 
-*Configuration Table* · [toolchain.ts:460–467](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L460-L467)
+*Configuration Table* · [toolchain.ts:460–467](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L460-L467)
 
 | Key | Value |
 | :--- | :--- |
@@ -962,7 +962,7 @@ Takes `executable` (text), `installed` (optional `ReturnType<typeof lasting>`), 
 
 #### TARGET_EXTRA_MANIFESTS
 
-*Configuration Table* · [toolchain.ts:469–474](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L469-L474)
+*Configuration Table* · [toolchain.ts:469–474](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L469-L474)
 
 | Key | Value |
 | :--- | :--- |
@@ -970,7 +970,7 @@ Takes `executable` (text), `installed` (optional `ReturnType<typeof lasting>`), 
 
 #### inferActiveTargets
 
-*Internal Helper* · [toolchain.ts:476–500](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L476-L500)
+*Internal Helper* · [toolchain.ts:476–500](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L476-L500)
 
 Takes `root` (optional text) and optional `explicit` (list of [`TargetLang`](/packages/vibestack/src/config)); asynchronously returns `{ targets: TargetLang[]; resolvedRoot: any; dirsFor: (lang: TargetLang) => any[]; }`.
 
@@ -1017,7 +1017,7 @@ flowchart TD
 
 #### fingerprintTargetCached
 
-*Internal Helper* · [toolchain.ts:502–556](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L502-L556)
+*Internal Helper* · [toolchain.ts:502–556](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/toolchain.ts#L502-L556)
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)), `ownerDir` (text), `backend` ([`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend)), and `root` (text); asynchronously returns [`TargetFingerprint`](/packages/vibestack/src/targets/types#targetfingerprint).
 

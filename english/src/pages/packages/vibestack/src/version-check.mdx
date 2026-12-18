@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # version-check.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/version-check.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts","kind":"TypeScript","revision":"f1eed943c0cf","exportedCount":20,"internalCount":7,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["classifyVersionDrift","detectProjectVibestack","formatVersionDiagnostic","parseSemver","shouldSkipVersionCheck"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["classifyVersionDrift","detectProjectVibestack","resolveLatestVersionSync"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["compareSemver","defaultVersionCachePath","detectProjectVibestack","parseSemver","readVersionCache"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/version-check.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts","kind":"TypeScript","revision":"f1eed943c0cf","exportedCount":20,"internalCount":7,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["classifyVersionDrift","detectProjectVibestack","formatVersionDiagnostic","parseSemver","shouldSkipVersionCheck"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["classifyVersionDrift","detectProjectVibestack","resolveLatestVersionSync"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["compareSemver","defaultVersionCachePath","detectProjectVibestack","parseSemver","readVersionCache"]}]}} />
 
 ## Architecture
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ### ParsedSemver
 
-*Data Shape* · [version-check.ts:18–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L18-L24)
+*Data Shape* · [version-check.ts:18–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L18-L24)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -63,7 +63,7 @@ flowchart LR
 
 ### VersionDriftOptions
 
-*Data Shape* · [version-check.ts:28–32](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L28-L32)
+*Data Shape* · [version-check.ts:28–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L28-L32)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -73,7 +73,7 @@ flowchart LR
 
 ### ProjectVibestackInfo
 
-*Data Shape* · [version-check.ts:34–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L34-L40)
+*Data Shape* · [version-check.ts:34–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L34-L40)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -85,7 +85,7 @@ flowchart LR
 
 ### VersionCacheEntry
 
-*Data Shape* · [version-check.ts:42–46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L42-L46)
+*Data Shape* · [version-check.ts:42–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L42-L46)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -95,7 +95,7 @@ flowchart LR
 
 ### ResolveLatestVersionOptions
 
-*Data Shape* · [version-check.ts:48–53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L48-L53)
+*Data Shape* · [version-check.ts:48–53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L48-L53)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -108,11 +108,11 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`VersionDriftKind`** | type | "ok", "minor-or-patch", "major", or "moving-latest-url" | [version-check.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L26) |
+| **`VersionDriftKind`** | type | "ok", "minor-or-patch", "major", or "moving-latest-url" | [version-check.ts:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L26) |
 
 ### GITHUB_RELEASES_BASE
 
-*Exported Function* · [version-check.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L7)
+*Exported Function* · [version-check.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L7)
 
 Returns `"https://github.com/lalalune/vibestack/releases"`.
 
@@ -120,7 +120,7 @@ Sets the github releases base (`GITHUB_RELEASES_BASE`) to "https\://github.com/l
 
 ### parseSemver
 
-*Exported Function* · [version-check.ts:55–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L55-L65)
+*Exported Function* · [version-check.ts:55–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L55-L65)
 
 Takes `version` (text); returns optional [`ParsedSemver`](#parsedsemver).
 
@@ -142,7 +142,7 @@ Validates conditions across 9 steps.
 
 ### compareSemver
 
-*Exported Function* · [version-check.ts:90–95](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L90-L95)
+*Exported Function* · [version-check.ts:90–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L90-L95)
 
 Takes `a` ([`ParsedSemver`](#parsedsemver)) and `b` ([`ParsedSemver`](#parsedsemver)); returns `0` or `1` or `-1`.
 
@@ -178,7 +178,7 @@ Validates conditions across 4 steps.
 
 ### isMovingLatestTarballUrl
 
-*Exported Function* · [version-check.ts:97–99](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L97-L99)
+*Exported Function* · [version-check.ts:97–99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L97-L99)
 
 Takes `specifier` (optional text); returns yes/no flag.
 
@@ -186,7 +186,7 @@ Returns whether the specifier is a string and `MOVING_LATEST_URL_RE.test(specifi
 
 ### classifyVersionDrift
 
-*Exported Function* · [version-check.ts:101–119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L101-L119)
+*Exported Function* · [version-check.ts:101–119](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L101-L119)
 
 Takes `current` (text), `latest` (text), and optional `options` ([`VersionDriftOptions`](#versiondriftoptions)); returns `VersionDriftKind`.
 
@@ -236,7 +236,7 @@ Validates conditions across 8 steps.
 
 ### detectProjectVibestack
 
-*Exported Function* · [version-check.ts:199–234](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L199-L234)
+*Exported Function* · [version-check.ts:199–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L199-L234)
 
 Takes `root` (text); returns [`ProjectVibestackInfo`](#projectvibestackinfo).
 
@@ -307,7 +307,7 @@ Validates conditions across 12 steps.
 
 ### defaultVersionCachePath
 
-*Exported Function* · [version-check.ts:236–239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L236-L239)
+*Exported Function* · [version-check.ts:236–239](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L236-L239)
 
 Takes optional `env` (`Readonly<Record<string, string` or `undefined>>`); returns text.
 
@@ -315,7 +315,7 @@ Sets the base to whether `env.XDG_CACHE_HOME` or `path.join(os.homedir(), ".cach
 
 ### readVersionCache
 
-*Exported Function* · [version-check.ts:241–253](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L241-L253)
+*Exported Function* · [version-check.ts:241–253](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L241-L253)
 
 Takes optional [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text); returns optional [`VersionCacheEntry`](#versioncacheentry).
 
@@ -334,7 +334,7 @@ Validates conditions across 6 steps.
 
 ### writeVersionCache
 
-*Exported Function* · [version-check.ts:255–264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L255-L264)
+*Exported Function* · [version-check.ts:255–264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L255-L264)
 
 Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text) and `entry` ([`VersionCacheEntry`](#versioncacheentry)).
 
@@ -347,7 +347,7 @@ Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text) and `entry` 
 
 ### fetchLatestReleaseVersion
 
-*Exported Function* · [version-check.ts:271–290](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L271-L290)
+*Exported Function* · [version-check.ts:271–290](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L271-L290)
 
 Takes optional [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number); asynchronously returns text.
 
@@ -416,7 +416,7 @@ Throws an error.
 
 ### refreshVersionCache
 
-*Exported Function* · [version-check.ts:292–309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L292-L309)
+*Exported Function* · [version-check.ts:292–309](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L292-L309)
 
 Takes optional [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text) and optional [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number); asynchronously returns optional text.
 
@@ -437,7 +437,7 @@ Handles failures across 2 steps.
 
 ### shouldSkipVersionCheck
 
-*Exported Function* · [version-check.ts:311–317](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L311-L317)
+*Exported Function* · [version-check.ts:311–317](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L311-L317)
 
 Takes optional `env` (`Readonly<Record<string, string` or `undefined>>`); returns yes/no flag.
 
@@ -475,7 +475,7 @@ Validates conditions across 4 steps.
 
 ### resolveLatestVersionSync
 
-*Exported Function* · [version-check.ts:352–395](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L352-L395)
+*Exported Function* · [version-check.ts:352–395](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L352-L395)
 
 Takes optional `options` ([`ResolveLatestVersionOptions`](#resolvelatestversionoptions)); returns optional text.
 
@@ -553,7 +553,7 @@ Validates conditions and handles failures across 13 steps.
 
 ### formatVersionDiagnostic
 
-*Exported Function* · [version-check.ts:397–414](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L397-L414)
+*Exported Function* · [version-check.ts:397–414](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L397-L414)
 
 Takes `drift` (`Exclude<VersionDriftKind, "ok">`), `info` ([`ProjectVibestackInfo`](#projectvibestackinfo)), and `latest` (text); returns text.
 
@@ -596,7 +596,7 @@ Validates conditions across 5 steps.
 
 #### comparePrerelease
 
-*Internal Helper* · [version-check.ts:67–88](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L67-L88)
+*Internal Helper* · [version-check.ts:67–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L67-L88)
 
 Takes `a` (optional text) and `b` (optional text); returns `0` or `1` or `-1`.
 
@@ -648,7 +648,7 @@ flowchart TD
 
 #### readJsonRecord
 
-*Internal Helper* · [version-check.ts:121–131](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L121-L131)
+*Internal Helper* · [version-check.ts:121–131](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L121-L131)
 
 Takes `filePath` (text); returns optional map from text to any value.
 
@@ -661,7 +661,7 @@ Takes `filePath` (text); returns optional map from text to any value.
 
 #### readWorkspaceCatalogVibestack
 
-*Internal Helper* · [version-check.ts:133–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L133-L153)
+*Internal Helper* · [version-check.ts:133–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L133-L153)
 
 Takes `root` (text); returns optional text.
 
@@ -698,7 +698,7 @@ flowchart TD
 
 #### readPackageVibestackSpecifier
 
-*Internal Helper* · [version-check.ts:155–169](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L155-L169)
+*Internal Helper* · [version-check.ts:155–169](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L155-L169)
 
 Takes `root` (text) and `pkg` (optional map from text to any value); returns optional text.
 
@@ -727,7 +727,7 @@ flowchart TD
 
 #### resolveInstalledVibestackVersion
 
-*Internal Helper* · [version-check.ts:171–189](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L171-L189)
+*Internal Helper* · [version-check.ts:171–189](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L171-L189)
 
 Takes `root` (text); returns optional text.
 
@@ -762,7 +762,7 @@ flowchart TD
 
 #### readManifestVersion
 
-*Internal Helper* · [version-check.ts:191–197](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L191-L197)
+*Internal Helper* · [version-check.ts:191–197](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L191-L197)
 
 Takes `root` (text); returns optional text.
 
@@ -770,7 +770,7 @@ Calls `readJsonRecord(path.join(root, ".agents", ".vibestack-manifest.json"))`, 
 
 #### parseTagFromUrl
 
-*Internal Helper* · [version-check.ts:266–269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L266-L269)
+*Internal Helper* · [version-check.ts:266–269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/version-check.ts#L266-L269)
 
 Takes `url` (text); returns optional text.
 

@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Provides the Vite plugin that loads markdown docs and exposes them to the site at build time.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/docs/plugin.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts","kind":"TypeScript","revision":"20a6622926a8","exportedCount":1,"internalCount":26,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/docs/plugin.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts","kind":"TypeScript","revision":"20a6622926a8","exportedCount":1,"internalCount":26,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -65,7 +65,7 @@ flowchart LR
 
 ### siteDocsPlugin
 
-*Exported Function* · [plugin.ts:499–586](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L499-L586)
+*Exported Function* · [plugin.ts:499–586](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L499-L586)
 
 Takes optional `watched` (set of text); returns `Plugin`.
 
@@ -192,7 +192,7 @@ Helper **`getCompiledDocs(watch)`:**
 
 #### DocSource
 
-*Data Shape* · [plugin.ts:40–46](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L40-L46)
+*Data Shape* · [plugin.ts:40–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L40-L46)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -206,8 +206,8 @@ Helper **`getCompiledDocs(watch)`:**
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DocFile`** | type | "README.md" or "SPEC.md" | [plugin.ts:38](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L38) |
-| **`CompiledDocs`** | type | `ReturnType<typeof compileDocs>` | [plugin.ts:456](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L456) |
+| **`DocFile`** | type | "README.md" or "SPEC.md" | [plugin.ts:38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L38) |
+| **`CompiledDocs`** | type | `ReturnType<typeof compileDocs>` | [plugin.ts:456](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L456) |
 
 :::
 
@@ -215,13 +215,13 @@ Helper **`getCompiledDocs(watch)`:**
 
 #### REPOSITORY
 
-*Internal Helper* · [plugin.ts:17](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L17)
+*Internal Helper* · [plugin.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L17)
 
 Resolves path from `import.meta.dirname` / `"../../../.."`.
 
 #### NAMED_ENTITIES
 
-*Configuration Table* · [plugin.ts:21–36](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L21-L36)
+*Configuration Table* · [plugin.ts:21–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L21-L36)
 
 | Key | Value |
 | :--- | :--- |
@@ -242,7 +242,7 @@ Resolves path from `import.meta.dirname` / `"../../../.."`.
 
 #### DOC_SOURCES
 
-*Configuration Table* · [plugin.ts:48–51](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L48-L51)
+*Configuration Table* · [plugin.ts:48–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L48-L51)
 
 | file | base | group | intro | omit |
 | :--- | :--- | :--- | :--- | :--- |
@@ -251,7 +251,7 @@ Resolves path from `import.meta.dirname` / `"../../../.."`.
 
 #### ORDER_STORIES
 
-*Configuration Table* · [plugin.ts:53–57](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L53-L57)
+*Configuration Table* · [plugin.ts:53–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L53-L57)
 
 | Key | Value |
 | :--- | :--- |
@@ -261,7 +261,7 @@ Resolves path from `import.meta.dirname` / `"../../../.."`.
 
 #### decoded
 
-*Internal Helper* · [plugin.ts:70–80](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L70-L80)
+*Internal Helper* · [plugin.ts:70–80](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L70-L80)
 
 Takes `text` (text); returns text.
 
@@ -269,7 +269,7 @@ Delegates to `text.replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([A-Za-z][A-Za
 
 #### tokensOf
 
-*Internal Helper* · [plugin.ts:82–83](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L82-L83)
+*Internal Helper* · [plugin.ts:82–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L82-L83)
 
 Takes `tokens` (optional list of any value); returns list of `MarkedToken`.
 
@@ -277,7 +277,7 @@ Returns the tokens (falling back to an empty list).
 
 #### lex
 
-*Internal Helper* · [plugin.ts:85](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L85)
+*Internal Helper* · [plugin.ts:85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L85)
 
 Takes `markdown` (text); returns list of `MarkedToken`.
 
@@ -285,7 +285,7 @@ Delegates to `tokensOf(Lexer.lex(markdown))`.
 
 #### inlines
 
-*Internal Helper* · [plugin.ts:87–130](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L87-L130)
+*Internal Helper* · [plugin.ts:87–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L87-L130)
 
 Takes `tokens` (list of `MarkedToken`) and `resolve` ([`Resolve`](/apps/site/src/docs/markdown)); returns list of `Inline`.
 
@@ -293,7 +293,7 @@ Delegates to `tokens.flatMap((token): Inline[] => { switch (token.type) { case "
 
 #### UNRESOLVED
 
-*Configuration Table* · [plugin.ts:132–135](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L132-L135)
+*Configuration Table* · [plugin.ts:132–135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L132-L135)
 
 | Key | Value |
 | :--- | :--- |
@@ -302,7 +302,7 @@ Delegates to `tokens.flatMap((token): Inline[] => { switch (token.type) { case "
 
 #### headingSlug
 
-*Internal Helper* · [plugin.ts:137](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L137)
+*Internal Helper* · [plugin.ts:137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L137)
 
 Takes `heading` (`Tokens.Heading`); returns text.
 
@@ -310,7 +310,7 @@ Delegates to `slugOf(plainText(inlines(tokensOf(heading.tokens), UNRESOLVED)))`.
 
 #### toBlocks
 
-*Internal Helper* · [plugin.ts:139–187](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L139-L187)
+*Internal Helper* · [plugin.ts:139–187](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L139-L187)
 
 Takes `tokens` (list of `MarkedToken`) and `resolve` ([`Resolve`](/apps/site/src/docs/markdown)); returns list of `Block`.
 
@@ -318,7 +318,7 @@ Delegates to `tokens.flatMap((token): Block[] => { switch (token.type) { case "h
 
 #### pngDimensions
 
-*Internal Helper* · [plugin.ts:189–194](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L189-L194)
+*Internal Helper* · [plugin.ts:189–194](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L189-L194)
 
 Takes `file` (text); returns optional `{ readonly width: number; readonly height: number; }`.
 
@@ -326,7 +326,7 @@ Reads file `file`, returns nothing (`undefined`) if the bytes' byte length is be
 
 #### isAbsolute
 
-*Internal Helper* · [plugin.ts:196](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L196)
+*Internal Helper* · [plugin.ts:196](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L196)
 
 Takes `href` (text); returns yes/no flag.
 
@@ -334,7 +334,7 @@ Delegates to `/^[a-z][a-z0-9+.-]*:/i.test(href)`.
 
 #### missing
 
-*Internal Helper* · [plugin.ts:198–200](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L198-L200)
+*Internal Helper* · [plugin.ts:198–200](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L198-L200)
 
 Takes `what` (text); returns never.
 
@@ -342,7 +342,7 @@ Throws an error (`The docs figure lost its excerpt: ${what}`).
 
 #### excerptLines
 
-*Internal Helper* · [plugin.ts:202–210](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L202-L210)
+*Internal Helper* · [plugin.ts:202–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L202-L210)
 
 Takes `source` (text), `file` (text), `from` (text), and `to` (text); returns text.
 
@@ -356,7 +356,7 @@ Takes `source` (text), `file` (text), `from` (text), and `to` (text); returns te
 
 #### chainOf
 
-*Internal Helper* · [plugin.ts:214–229](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L214-L229)
+*Internal Helper* · [plugin.ts:214–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L214-L229)
 
 Takes `source` (text); returns `{ nodes: string[][]; links: string[]; }`.
 
@@ -369,7 +369,7 @@ Takes `source` (text); returns `{ nodes: string[][]; links: string[]; }`.
 
 #### buildOrderQuintModule
 
-*Internal Helper* · [plugin.ts:231–257](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L231-L257)
+*Internal Helper* · [plugin.ts:231–257](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L231-L257)
 
 Takes `watch` (function returning nothing); returns text.
 
@@ -425,7 +425,7 @@ flowchart TD
 
 #### emitPagesLiteral
 
-*Internal Helper* · [plugin.ts:259–271](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L259-L271)
+*Internal Helper* · [plugin.ts:259–271](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L259-L271)
 
 Takes `pages` (list of any value) and `assets` (`ReadonlyMap<string, string>`); returns `{ readonly imports: readonly string[]; readonly literal: string; }`.
 
@@ -442,7 +442,7 @@ Takes `pages` (list of any value) and `assets` (`ReadonlyMap<string, string>`); 
 
 #### compileDocs
 
-*Internal Helper* · [plugin.ts:273–454](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L273-L454)
+*Internal Helper* · [plugin.ts:273–454](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L273-L454)
 
 Takes `watch` (function returning nothing); returns `{ pages: { path: string; file: DocFile; slug: string; label: string; title: readonly Inline[]; blocks: Block[]; sections: { slug: any; label: string; }[]; }[]; assets: Map<string,…`.
 
@@ -565,7 +565,7 @@ flowchart TD
 
 #### buildDocsModule
 
-*Internal Helper* · [plugin.ts:458–472](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L458-L472)
+*Internal Helper* · [plugin.ts:458–472](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L458-L472)
 
 Takes `compiled` (`CompiledDocs`); returns text.
 
@@ -573,7 +573,7 @@ Sets `{ pages, assets, pipeline, stages, reli…` to the compiled, calls `emitPa
 
 #### buildDocsNavModule
 
-*Internal Helper* · [plugin.ts:474–487](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L474-L487)
+*Internal Helper* · [plugin.ts:474–487](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L474-L487)
 
 Takes `compiled` (`CompiledDocs`); returns text.
 
@@ -581,7 +581,7 @@ Sets `{ pages, pipeline, stages, relies }` to the compiled, transforms each item
 
 #### buildDocsFileModule
 
-*Internal Helper* · [plugin.ts:489–494](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L489-L494)
+*Internal Helper* · [plugin.ts:489–494](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L489-L494)
 
 Takes `file` (`DocFile`) and `compiled` (`CompiledDocs`); returns text.
 
@@ -589,7 +589,7 @@ Sets `{ pages, assets }` to the compiled, filters the pages to items whose file 
 
 #### isDocFile
 
-*Internal Helper* · [plugin.ts:496–497](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L496-L497)
+*Internal Helper* · [plugin.ts:496–497](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/plugin.ts#L496-L497)
 
 Takes `value` (text); returns yes/no flag.
 

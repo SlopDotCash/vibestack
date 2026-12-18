@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Loads and validates external kit targets, enforcing trust rules before applying their file mappings to a project.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/external.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts","kind":"TypeScript","revision":"e8379b22f4ba","exportedCount":8,"internalCount":10,"uiCount":0,"testCount":4,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["ExternalKitResult","LoadExternalTargetOptions","loadExternalTarget"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/external.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts","kind":"TypeScript","revision":"e8379b22f4ba","exportedCount":8,"internalCount":10,"uiCount":0,"testCount":4,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["ExternalKitResult","LoadExternalTargetOptions","loadExternalTarget"]}]}} />
 
 ## Architecture
 
@@ -77,7 +77,7 @@ classDiagram
 
 ### ExternalKitFileMapping
 
-*Data Shape* · [external.ts:23–26](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L23-L26)
+*Data Shape* · [external.ts:23–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L23-L26)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -86,7 +86,7 @@ classDiagram
 
 ### ExternalTargetManifest
 
-*Data Shape* · [external.ts:28–33](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L28-L33)
+*Data Shape* · [external.ts:28–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L28-L33)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -97,7 +97,7 @@ classDiagram
 
 ### ExternalKitResult
 
-*Data Shape* · [external.ts:35–39](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L35-L39)
+*Data Shape* · [external.ts:35–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L35-L39)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -107,7 +107,7 @@ classDiagram
 
 ### LoadExternalTargetOptions
 
-*Data Shape* · [external.ts:41–46](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L41-L46)
+*Data Shape* · [external.ts:41–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L41-L46)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -120,7 +120,7 @@ classDiagram
 
 ### isOfficialVibestackKit
 
-*Exported Function* · [external.ts:52–54](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L52-L54)
+*Exported Function* · [external.ts:52–54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L52-L54)
 
 Takes `specifier` (text); returns yes/no flag.
 
@@ -128,7 +128,7 @@ Delegates to `specifier.startsWith("@vibestack/")`.
 
 ### assertExternalAllowed
 
-*Exported Function* · [external.ts:56–65](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L56-L65)
+*Exported Function* · [external.ts:56–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L56-L65)
 
 Takes `specifier` (text) and `allowExternal` (yes/no flag).
 
@@ -138,7 +138,7 @@ Throws an error (`Invalid external target specifier "${specifier}".`) if the spe
 
 ### applyExternalKitDirectory
 
-*Exported Function* · [external.ts:245–256](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L245-L256)
+*Exported Function* · [external.ts:245–256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L245-L256)
 
 Takes `kitDir` (text), `targetDir` (text), `specifier` (text), [`projectName`](/packages/studio/src/project#projectname) (text), and optional `validateStaged` (function returning nothing); returns [`ExternalKitResult`](#externalkitresult).
 
@@ -155,7 +155,7 @@ Takes `kitDir` (text), `targetDir` (text), `specifier` (text), [`projectName`](/
 
 ### loadExternalTarget
 
-*Exported Function* · [external.ts:284–300](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L284-L300)
+*Exported Function* · [external.ts:284–300](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L284-L300)
 
 Takes `specifier` (text), `targetDir` (text), and `options` ([`LoadExternalTargetOptions`](#loadexternaltargetoptions)); returns [`ExternalKitResult`](#externalkitresult).
 
@@ -195,7 +195,7 @@ Runs with guaranteed cleanup:
 
 #### PreparedExternalKit
 
-*Data Shape* · [external.ts:175–178](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L175-L178)
+*Data Shape* · [external.ts:175–178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L175-L178)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -208,7 +208,7 @@ Runs with guaranteed cleanup:
 
 #### isRecord
 
-*Internal Helper* · [external.ts:48–50](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L48-L50)
+*Internal Helper* · [external.ts:48–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L48-L50)
 
 Takes `value`; returns yes/no flag.
 
@@ -216,7 +216,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### assertCleanRelativePath
 
-*Internal Helper* · [external.ts:67–77](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L67-L77)
+*Internal Helper* · [external.ts:67–77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L67-L77)
 
 Takes `relPath` (text) and `label` (text); returns text.
 
@@ -228,7 +228,7 @@ Takes `relPath` (text) and `label` (text); returns text.
 
 #### assertNoSymlinksAlongPath
 
-*Internal Helper* · [external.ts:79–108](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L79-L108)
+*Internal Helper* · [external.ts:79–108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L79-L108)
 
 Takes `rootReal` (text), `relPath` (text), and `mustExist` (yes/no flag); returns text.
 
@@ -274,7 +274,7 @@ flowchart TD
 
 #### parseManifest
 
-*Internal Helper* · [external.ts:110–142](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L110-L142)
+*Internal Helper* · [external.ts:110–142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L110-L142)
 
 Takes `kitDir` (text); returns [`ExternalTargetManifest`](#externaltargetmanifest).
 
@@ -330,7 +330,7 @@ flowchart TD
 
 #### collectMappings
 
-*Internal Helper* · [external.ts:144–162](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L144-L162)
+*Internal Helper* · [external.ts:144–162](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L144-L162)
 
 Takes `manifest` ([`ExternalTargetManifest`](#externaltargetmanifest)); returns list of [`ExternalKitFileMapping`](#externalkitfilemapping).
 
@@ -361,7 +361,7 @@ flowchart TD
 
 #### writeValidatedTargetFile
 
-*Internal Helper* · [external.ts:164–173](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L164-L173)
+*Internal Helper* · [external.ts:164–173](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L164-L173)
 
 Takes `targetReal` (text), `cleanTo` (text), and `bytes` (`Buffer`).
 
@@ -369,7 +369,7 @@ Calls `assertNoSymlinksAlongPath(targetReal, cleanTo, false)`, creates directory
 
 #### prepareExternalKitDirectory
 
-*Internal Helper* · [external.ts:180–235](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L180-L235)
+*Internal Helper* · [external.ts:180–235](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L180-L235)
 
 Takes `kitDir` (text), `specifier` (text), and [`projectName`](/packages/studio/src/project#projectname) (text); returns [`PreparedExternalKit`](#preparedexternalkit).
 
@@ -431,7 +431,7 @@ flowchart TD
 
 #### commitStagedExternalKit
 
-*Internal Helper* · [external.ts:237–243](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L237-L243)
+*Internal Helper* · [external.ts:237–243](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L237-L243)
 
 Takes `staged` (`ReadonlyMap<string, Buffer>`) and `targetDir` (text).
 
@@ -442,7 +442,7 @@ Takes `staged` (`ReadonlyMap<string, Buffer>`) and `targetDir` (text).
 
 #### defaultUnpackNpmPackage
 
-*Internal Helper* · [external.ts:258–282](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/external.ts#L258-L282)
+*Internal Helper* · [external.ts:258–282](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/external.ts#L258-L282)
 
 Takes `specifier` (text) and `stageDir` (text).
 

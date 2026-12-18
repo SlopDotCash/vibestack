@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../components/reverse/TestSpecs'
 
 # prototype-journey.ts
 
-<ModuleBanner {...{"sourcePath":"selftest/selftests/prototype-journey.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts","kind":"TypeScript","revision":"84054fad01ac","exportedCount":1,"internalCount":12,"uiCount":0,"testCount":2,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"selftest/selftests/prototype-journey.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts","kind":"TypeScript","revision":"84054fad01ac","exportedCount":1,"internalCount":12,"uiCount":0,"testCount":2,"usedBy":[]}} />
 
 ## Architecture
 
@@ -47,7 +47,7 @@ flowchart LR
 
 ### verifyJourneys
 
-*Exported Function* · [prototype-journey.ts:199–218](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L199-L218)
+*Exported Function* · [prototype-journey.ts:199–218](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L199-L218)
 
 Takes `name` (text) and `root` (text).
 
@@ -72,7 +72,7 @@ Validates conditions across 7 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Journey`** | type | function returning async completion | [prototype-journey.ts:8](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L8) |
+| **`Journey`** | type | function returning async completion | [prototype-journey.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L8) |
 
 :::
 
@@ -80,7 +80,7 @@ Validates conditions across 7 steps.
 
 #### binding
 
-*Internal Helper* · [prototype-journey.ts:10–13](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L10-L13)
+*Internal Helper* · [prototype-journey.ts:10–13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L10-L13)
 
 Takes `page` (`Page`), `file` (text), and `title` (text); returns function returning any value.
 
@@ -88,7 +88,7 @@ Sets the story to 'spec/' + file + '.md, "Story: ' + title + '"', then returns `
 
 #### shown
 
-*Internal Helper* · [prototype-journey.ts:15–18](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L15-L18)
+*Internal Helper* · [prototype-journey.ts:15–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L15-L18)
 
 Takes `locator` (`Locator`) and `expected` (text).
 
@@ -96,7 +96,7 @@ Awaits `locator.waitFor({ state: "visible" })`, then calls `assert.equal((await 
 
 #### openSummary
 
-*Internal Helper* · [prototype-journey.ts:20–26](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L20-L26)
+*Internal Helper* · [prototype-journey.ts:20–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L20-L26)
 
 Takes `page` (`Page`), `control` (`Locator`), and `label` (text); asynchronously returns any value.
 
@@ -117,7 +117,7 @@ sequenceDiagram
 
 #### template
 
-*Internal Helper* · [prototype-journey.ts:28–45](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L28-L45)
+*Internal Helper* · [prototype-journey.ts:28–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L28-L45)
 
 Takes `page` (`Page`).
 
@@ -140,7 +140,7 @@ Takes `page` (`Page`).
 
 #### assistant
 
-*Internal Helper* · [prototype-journey.ts:47–67](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L47-L67)
+*Internal Helper* · [prototype-journey.ts:47–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L47-L67)
 
 Takes `page` (`Page`).
 
@@ -177,7 +177,7 @@ sequenceDiagram
 
 #### dashboard
 
-*Internal Helper* · [prototype-journey.ts:69–105](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L69-L105)
+*Internal Helper* · [prototype-journey.ts:69–105](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L69-L105)
 
 Takes `page` (`Page`).
 
@@ -239,7 +239,7 @@ sequenceDiagram
 
 #### order
 
-*Internal Helper* · [prototype-journey.ts:107–142](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L107-L142)
+*Internal Helper* · [prototype-journey.ts:107–142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L107-L142)
 
 Takes `page` (`Page`).
 
@@ -301,7 +301,7 @@ sequenceDiagram
 
 #### counter
 
-*Internal Helper* · [prototype-journey.ts:144–155](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L144-L155)
+*Internal Helper* · [prototype-journey.ts:144–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L144-L155)
 
 Takes `page` (`Page`).
 
@@ -314,7 +314,7 @@ Takes `page` (`Page`).
 
 #### fullstack
 
-*Internal Helper* · [prototype-journey.ts:157–176](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L157-L176)
+*Internal Helper* · [prototype-journey.ts:157–176](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L157-L176)
 
 Takes `page` (`Page`).
 
@@ -335,7 +335,7 @@ Takes `page` (`Page`).
 
 #### exercise
 
-*Internal Helper* · [prototype-journey.ts:180–197](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L180-L197)
+*Internal Helper* · [prototype-journey.ts:180–197](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L180-L197)
 
 Takes `page` (`Page`), `address` (text), `journey` (`Journey`), and `prototype` (yes/no flag).
 
@@ -350,7 +350,7 @@ Takes `page` (`Page`), `address` (text), `journey` (`Journey`), and `prototype` 
 
 #### Module Initialization
 
-*Module Entrypoint* · [prototype-journey.ts:220](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L220)
+*Module Entrypoint* · [prototype-journey.ts:220](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/prototype-journey.ts#L220)
 
 If `import.meta.main`, awaits `verifyJourneys("template", path.resolve(import.meta.dirname, "../../template"))`.
 

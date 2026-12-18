@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # junit.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/junit.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/junit.ts","kind":"TypeScript","revision":"56afb07e21ad","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["ParsedJunitTestCase","parseJunitXml"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/junit.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/junit.ts","kind":"TypeScript","revision":"56afb07e21ad","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["ParsedJunitTestCase","parseJunitXml"]}]}} />
 
 ## Architecture
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ### ParsedJunitTestCase
 
-*Data Shape* · [junit.ts:1–8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/junit.ts#L1-L8)
+*Data Shape* · [junit.ts:1–8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/junit.ts#L1-L8)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -37,7 +37,7 @@ flowchart LR
 
 ### parseJunitXml
 
-*Exported Function* · [junit.ts:40–82](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/junit.ts#L40-L82)
+*Exported Function* · [junit.ts:40–82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/junit.ts#L40-L82)
 
 Takes `xml` (text); returns list of [`ParsedJunitTestCase`](#parsedjunittestcase).
 
@@ -104,7 +104,7 @@ Returns the cases.
 
 #### decodeXmlEntities
 
-*Internal Helper* · [junit.ts:10–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/junit.ts#L10-L26)
+*Internal Helper* · [junit.ts:10–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/junit.ts#L10-L26)
 
 Takes `text` (text); returns text.
 
@@ -112,7 +112,7 @@ Delegates to `text .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") .replace(/&#x([
 
 #### parseXmlAttributes
 
-*Internal Helper* · [junit.ts:28–37](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/junit.ts#L28-L37)
+*Internal Helper* · [junit.ts:28–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/junit.ts#L28-L37)
 
 Takes `rawAttrs` (text); returns map from text to text.
 

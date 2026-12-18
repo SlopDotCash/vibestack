@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Demonstrates VibeStack's declarative language by modeling chat messages and undelivered notifications, serving as a sample source used by other examples and self-tests.
 
-<ModuleBanner {...{"sourcePath":"examples/dashboard/src/notify.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe","kind":"VibeLang","revision":"6fe955843b0b","exportedCount":5,"internalCount":2,"uiCount":0,"testCount":3,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/dashboard/src/notify.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe","kind":"VibeLang","revision":"6fe955843b0b","exportedCount":5,"internalCount":2,"uiCount":0,"testCount":3,"usedBy":[]}} />
 
 ## Architecture
 
@@ -32,7 +32,7 @@ flowchart LR
 
 ### Message
 
-*Data Shape* · [notify.vibe:7](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L7)
+*Data Shape* · [notify.vibe:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L7)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -44,17 +44,17 @@ flowchart LR
 
 | Service | Purpose / Operations | Source |
 | :--- | :--- | :--- |
-| **`Chat`** | `post(handle: string, text: string): void!Undelivered` | [notify.vibe:35–37](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L35-L37) |
+| **`Chat`** | `post(handle: string, text: string): void!Undelivered` | [notify.vibe:35–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L35-L37) |
 
 ### Typed Errors
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`Undelivered`** | payload `{ handle: string; cause: unknown; retryAfterSeconds?: number }` | [notify.vibe:33](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L33) |
+| **`Undelivered`** | payload `{ handle: string; cause: unknown; retryAfterSeconds?: number }` | [notify.vibe:33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L33) |
 
 ### messages
 
-*Exported Function* · [notify.vibe:19–31](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L19-L31)
+*Exported Function* · [notify.vibe:19–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L19-L31)
 
 One message per person with a chat handle, in the order people first appear.
 
@@ -99,7 +99,7 @@ Transforms each item of `[...byPerson]`.
 
 ### pass
 
-*Effect Function* · [notify.vibe:60–72](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L60-L72)
+*Effect Function* · [notify.vibe:60–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L60-L71)
 
 Takes `handles` (map from text to text); returns list of [`Message`](#message); can fail with `Rejected`.
 
@@ -153,7 +153,7 @@ Iterates over entries across 8 steps.
 
 #### line
 
-*Internal Helper* · [notify.vibe:10–14](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L10-L14)
+*Internal Helper* · [notify.vibe:10–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L10-L14)
 
 spec/kernel.md, "Story: Owners hear about an edit once it has settled"; spec/kernel.md, "Story: A due date is reminded about once"
 
@@ -182,7 +182,7 @@ Returns ``✎ #${n.task} changed`` if it is an Update, returns ``⏳ #${n.task} 
 
 #### deliverOne
 
-*Effect Function* · [notify.vibe:39–60](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L39-L60)
+*Effect Function* · [notify.vibe:39–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/src/notify.vibe#L39-L60)
 
 Takes `chat` (`Chat.Shape`) and `m` ([`Message`](#message)); returns yes/no flag.
 

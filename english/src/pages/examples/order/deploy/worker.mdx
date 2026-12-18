@@ -10,13 +10,13 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Implements the Durable Object that hosts the order book at deploy time, persisting events and serving snapshots for the example.
 
-<ModuleBanner {...{"sourcePath":"examples/order/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts","kind":"TypeScript","revision":"aa6c753903c5","exportedCount":9,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts","kind":"TypeScript","revision":"aa6c753903c5","exportedCount":9,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
 ### OrderBookDO
 
-*Class* · [worker.ts:126–241](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L126-L241)
+*Class* · [worker.ts:126–241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L126-L241)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -27,7 +27,7 @@ Implements the Durable Object that hosts the order book at deploy time, persisti
 
 ### OrderBookDO.hasEventsTable
 
-*Exported Function* · [worker.ts:130–140](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L130-L140)
+*Exported Function* · [worker.ts:130–140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L130-L140)
 
 Returns yes/no flag.
 
@@ -61,7 +61,7 @@ Returns false.
 
 ### OrderBookDO.ensureTable
 
-*Exported Function* · [worker.ts:142–148](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L142-L148)
+*Exported Function* · [worker.ts:142–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L142-L148)
 
 Validates conditions across 3 steps.
 
@@ -75,7 +75,7 @@ Validates conditions across 3 steps.
 
 ### OrderBookDO.ensureLoaded
 
-*Exported Function* · [worker.ts:150–191](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L150-L191)
+*Exported Function* · [worker.ts:150–191](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L150-L191)
 
 Takes `createIfMissing` (yes/no flag); returns `{ order: Order; log: Sent[]; }`.
 
@@ -138,7 +138,7 @@ Validates conditions across 10 steps.
 
 ### OrderBookDO.snapshotOf
 
-*Exported Function* · [worker.ts:193–195](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L193-L195)
+*Exported Function* · [worker.ts:193–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L193-L195)
 
 Takes `id` (text), `order` (`Order`), and `log` (list of [`Sent`](/examples/order/src/ledger#sent)); returns [`OrderSnapshot`](#ordersnapshot).
 
@@ -146,7 +146,7 @@ Returns `{ id, order, balance: balance(order), log }`.
 
 ### OrderBookDO.getSnapshot
 
-*Exported Function* · [worker.ts:197–200](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L197-L200)
+*Exported Function* · [worker.ts:197–200](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L197-L200)
 
 Takes `id` (text); asynchronously returns [`OrderSnapshot`](#ordersnapshot).
 
@@ -154,7 +154,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `this.snapshotOf(id, current
 
 ### OrderBookDO.purgeSmoke
 
-*Exported Function* · [worker.ts:202–206](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L202-L206)
+*Exported Function* · [worker.ts:202–206](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L202-L206)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -166,7 +166,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `this.snapshotOf(id, current
 
 ### OrderBookDO.alarm
 
-*Exported Function* · [worker.ts:208–212](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L208-L212)
+*Exported Function* · [worker.ts:208–212](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L208-L212)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -178,7 +178,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `this.snapshotOf(id, current
 
 ### OrderBookDO.dispatch
 
-*Exported Function* · [worker.ts:214–240](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L214-L240)
+*Exported Function* · [worker.ts:214–240](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L214-L240)
 
 Takes `id` (text), `event` (`Event`), and `by` ([`Role`](/packages/vibestack/src/remote-cache)); asynchronously returns `DispatchResult`.
 
@@ -250,7 +250,7 @@ Returns an object containing `ok`, `snapshot`, and `nextOrder`.
 
 #### OrderSnapshot
 
-*Data Shape* · [worker.ts:25–30](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L25-L30)
+*Data Shape* · [worker.ts:25–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L25-L30)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -263,7 +263,7 @@ Returns an object containing `ok`, `snapshot`, and `nextOrder`.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DispatchResult`** | type | `{ readonly ok: true; readonly snapshot: OrderSnapshot } \| { readonly ok: false; readonly error: string; readonly snapshot: OrderSnapshot }` | [worker.ts:32–34](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L32-L34) |
+| **`DispatchResult`** | type | `{ readonly ok: true; readonly snapshot: OrderSnapshot } \| { readonly ok: false; readonly error: string; readonly snapshot: OrderSnapshot }` | [worker.ts:32–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L32-L34) |
 
 :::
 
@@ -271,7 +271,7 @@ Returns an object containing `ok`, `snapshot`, and `nextOrder`.
 
 #### securityHeaders
 
-*Configuration Table* · [worker.ts:38–42](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L38-L42)
+*Configuration Table* · [worker.ts:38–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L38-L42)
 
 | Key | Value |
 | :--- | :--- |
@@ -281,7 +281,7 @@ Returns an object containing `ok`, `snapshot`, and `nextOrder`.
 
 #### jsonResponse
 
-*Internal Helper* · [worker.ts:56–57](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L56-L57)
+*Internal Helper* · [worker.ts:56–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L56-L57)
 
 Takes `body`, optional `status` (number), and optional `extraHeaders` (map from text to text); returns `Response`.
 
@@ -289,7 +289,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders,
 
 #### readJsonBounded
 
-*Internal Helper* · [worker.ts:82–124](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L82-L124)
+*Internal Helper* · [worker.ts:82–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/deploy/worker.ts#L82-L124)
 
 Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
 

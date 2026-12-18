@@ -9,7 +9,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # Components.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Components.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx","kind":"React UI","revision":"375871153c1b","exportedCount":11,"internalCount":10,"uiCount":10,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["Components"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["CompositionStrip","LivePreviewStage","SimStateBar"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Components"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Components.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx","kind":"React UI","revision":"375871153c1b","exportedCount":11,"internalCount":10,"uiCount":10,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["Components"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["CompositionStrip","LivePreviewStage","SimStateBar"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Components"]}]}} />
 
 ## Architecture
 
@@ -54,7 +54,7 @@ flowchart LR
 
 ### StructuredFallback
 
-*UI Component* · [Components.tsx:81–156](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L81-L156)
+*UI Component* · [Components.tsx:81–156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L81-L156)
 
 <ComponentPreview spec={{"name":"StructuredFallback","props":[{"name":"target","type":"Component","optional":false,"humanType":"`Component`"},{"name":"inspected","type":"Component","optional":false,"humanType":"`Component`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"args","type":"Record<string, unknown>","optional":false,"humanType":"map from text to any value"},{"name":"onSelectComponent","type":"(name: string) => void","optional":true,"humanType":"function returning nothing"},{"name":"onTryStorybook","type":"() => void","optional":true,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"{target.name}"},{"role":"conditional","condition":"story","whenTrue":{"role":"text","tag":"span","text":"{story.name}"},"whenFalse":null}]}}} />
 
@@ -72,7 +72,7 @@ Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Bu
 
 ### CompositionStrip
 
-*UI Component* · [Components.tsx:158–204](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L158-L204)
+*UI Component* · [Components.tsx:158–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L158-L204)
 
 <ComponentPreview spec={{"name":"CompositionStrip","props":[{"name":"root","type":"Component","optional":false,"humanType":"`Component`"},{"name":"inspected","type":"Component","optional":false,"humanType":"`Component`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"onSelectComponent","type":"(name: string) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","label":"Layout elements","children":[{"role":"text","tag":"span","text":"Elements"},{"role":"button","tag":"button","text":"{root.name}","label":"`Inspect ${root.name}`","inputType":"button"},{"role":"repeat","collection":"descendants","sample":{"role":"button","tag":"button","text":"{child.name}","inputType":"button"}}]}}} />
 
@@ -90,7 +90,7 @@ Renders a "Layout elements" layout, iterating over `descendants`.
 
 ### LivePreviewStage
 
-*UI Component* · [Components.tsx:206–353](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L206-L353)
+*UI Component* · [Components.tsx:206–353](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L206-L353)
 
 <ComponentPreview spec={{"name":"LivePreviewStage","props":[{"name":"target","type":"Component","optional":false,"humanType":"`Component`"},{"name":"inspected","type":"Component","optional":false,"humanType":"`Component`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"preview","type":"PreviewInfo","optional":false,"humanType":"`PreviewInfo`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"args","type":"Record<string, unknown>","optional":false,"humanType":"map from text to any value"},{"name":"scalarEdits","type":"Record<string, Arg>","optional":true,"humanType":"map from text to `Arg`"},{"name":"inspect","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"viewport","type":"\"desktop\" | \"mobile\"","optional":false,"humanType":"\"desktop\" or \"mobile\""},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"onSelectComponent","type":"(name: string) => void","optional":true,"humanType":"function returning nothing"},{"name":"onAction","type":"(prop: string, actionArgs: unknown[]) => void","optional":true,"humanType":"function returning nothing"}],"variants":[{"label":"inspect=true","props":{"inspect":true}},{"label":"inspect=false","props":{"inspect":false}},{"label":"viewport=\"desktop\"","props":{"viewport":"desktop"}},{"label":"viewport=\"mobile\"","props":{"viewport":"mobile"}}],"tree":{"role":"component","tag":"StructuredFallback","href":"#structuredfallback"}}} />
 
@@ -152,7 +152,7 @@ Renders a layout, composed of [`StructuredFallback`](#structuredfallback).
 
 ### SimStateBar
 
-*UI Component* · [Components.tsx:355–420](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L355-L420)
+*UI Component* · [Components.tsx:355–420](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L355-L420)
 
 <ComponentPreview spec={{"name":"SimStateBar","props":[{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"sim","type":"SimResult | undefined","optional":false,"humanType":"optional `SimResult`"},{"name":"busy","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"highlightSymbols","type":"string[]","optional":true,"humanType":"list of text"},{"name":"lastAction","type":"string","optional":true,"humanType":"text"},{"name":"onStep","type":"(event: unknown, by?: unknown) => void","optional":false,"humanType":"function returning nothing"},{"name":"onReset","type":"() => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"busy=true","props":{"busy":true}},{"label":"busy=false","props":{"busy":false}}],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"Dot","href":"/packages/studio/src/page/text#dot"},{"role":"text","tag":"span","text":"{label}"},{"role":"conditional","condition":"lastAction","whenTrue":{"role":"text","tag":"span","text":"· {lastAction}"},"whenFalse":null}]}}} />
 
@@ -172,7 +172,7 @@ Renders a layout, composed of [`Dot`](/packages/studio/src/page/text#dot), [`But
 
 ### PropControl
 
-*UI Component* · [Components.tsx:426–480](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L426-L480)
+*UI Component* · [Components.tsx:426–480](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L426-L480)
 
 <ComponentPreview spec={{"name":"PropControl","props":[{"name":"componentId","type":"string","optional":false,"humanType":"text"},{"name":"prop","type":"Prop","optional":false,"humanType":"`Prop`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"current","type":"unknown","optional":false,"humanType":"any value"},{"name":"onChange","type":"(value: Arg) => void","optional":false,"humanType":"function returning nothing"},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"compact=true","props":{"compact":true}},{"label":"compact=false","props":{"compact":false}}],"tree":{"role":"text","tag":"span","text":"—"}}} />
 
@@ -210,7 +210,7 @@ Renders a layout.
 
 ### PropsTable
 
-*UI Component* · [Components.tsx:482–559](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L482-L559)
+*UI Component* · [Components.tsx:482–559](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L482-L559)
 
 <ComponentPreview spec={{"name":"PropsTable","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"edits","type":"Record<string, Arg>","optional":false,"humanType":"map from text to `Arg`"},{"name":"onEdit","type":"(name: string, value: Arg) => void","optional":false,"humanType":"function returning nothing"},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"compact=true","props":{"compact":true}},{"label":"compact=false","props":{"compact":false}}],"tree":{"role":"table","tag":"table","label":"Props and live controls","children":[{"role":"box","tag":"tr","children":[{"role":"box","tag":"th","text":"Prop"},{"role":"box","tag":"th","text":"Type"},{"role":"box","tag":"th","text":"Control"},{"role":"box","tag":"th","text":"Description"}]},{"role":"repeat","collection":"component.props","sample":null}]}}} />
 
@@ -228,7 +228,7 @@ Renders a "Props and live controls" layout, composed of [`PropControl`](#propcon
 
 ### ElementInspector
 
-*UI Component* · [Components.tsx:561–696](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L561-L696)
+*UI Component* · [Components.tsx:561–696](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L561-L696)
 
 <ComponentPreview spec={{"name":"ElementInspector","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"},{"name":"sim","type":"SimResult | undefined","optional":false,"humanType":"optional `SimResult`"},{"name":"edits","type":"Record<string, Arg>","optional":false,"humanType":"map from text to `Arg`"},{"name":"onEdit","type":"(name: string, value: Arg) => void","optional":false,"humanType":"function returning nothing"},{"name":"onSelectComponent","type":"(name: string) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Element inspector","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{component.name}"},{"role":"repeat","collection":"fileLinks","sample":{"role":"component","tag":"FileLink","href":"#filelink"}}]},{"role":"repeat","collection":"component.diagnostics","sample":{"role":"text","tag":"p","text":"{d}"}},{"role":"component","tag":"CollapsibleSection","children":[{"role":"component","tag":"PropsTable","href":"#propstable"}],"href":"/packages/studio/src/page/text#collapsiblesection"}]}}} />
 
@@ -249,7 +249,7 @@ Renders a "Element inspector" layout, composed of [`IconButton`](/packages/studi
 
 ### StoryButtons
 
-*UI Component* · [Components.tsx:710–745](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L710-L745)
+*UI Component* · [Components.tsx:710–745](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L710-L745)
 
 <ComponentPreview spec={{"name":"StoryButtons","props":[{"name":"stories","type":"Story[]","optional":false,"humanType":"list of `Story`"},{"name":"activeStory","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"canChoose","type":"(at: number) => boolean","optional":false,"humanType":"function returning yes/no flag"},{"name":"onChoose","type":"(at: number) => void","optional":false,"humanType":"function returning nothing"},{"name":"className","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"div","label":"Stories","children":[{"role":"repeat","collection":"stories","sample":{"role":"button","tag":"button","text":"{s.name}","inputType":"button"}}]}}} />
 
@@ -259,7 +259,7 @@ Renders a "Stories" layout, iterating over `stories`.
 
 ### LayoutViewer
 
-*UI Component* · [Components.tsx:747–850](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L747-L850)
+*UI Component* · [Components.tsx:747–850](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L747-L850)
 
 <ComponentPreview spec={{"name":"LayoutViewer","props":[{"name":"component","type":"unknown","optional":false,"humanType":"any value"},{"name":"story","type":"unknown","optional":false,"humanType":"any value"},{"name":"hierarchy","type":"unknown","optional":false,"humanType":"any value"},{"name":"preview","type":"unknown","optional":false,"humanType":"any value"},{"name":"canChooseStory","type":"unknown","optional":false,"humanType":"any value"},{"name":"edits","type":"unknown","optional":false,"humanType":"any value"},{"name":"onChooseStory","type":"unknown","optional":false,"humanType":"any value"},{"name":"onEdit","type":"unknown","optional":false,"humanType":"any value"},{"name":"onSelectComponent","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"StoryButtons","href":"#storybuttons"},{"role":"box","tag":"div","children":[{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"ViewportToggle","href":"/packages/studio/src/page/text#viewporttoggle"},{"role":"component","tag":"InspectorToggle","href":"/packages/studio/src/page/text#inspectortoggle"}]}]},{"role":"box","tag":"div","children":[{"role":"component","tag":"CompositionStrip","href":"#compositionstrip"},{"role":"component","tag":"LivePreviewStage","href":"#livepreviewstage"}]}]}}} />
 
@@ -289,7 +289,7 @@ Renders a layout, composed of [`StoryButtons`](#storybuttons), [`IconButton`](/p
 
 ### PrimitiveViewer
 
-*UI Component* · [Components.tsx:852–936](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L852-L936)
+*UI Component* · [Components.tsx:852–936](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L852-L936)
 
 <ComponentPreview spec={{"name":"PrimitiveViewer","props":[{"name":"component","type":"unknown","optional":false,"humanType":"any value"},{"name":"story","type":"unknown","optional":false,"humanType":"any value"},{"name":"hierarchy","type":"unknown","optional":false,"humanType":"any value"},{"name":"preview","type":"unknown","optional":false,"humanType":"any value"},{"name":"canChooseStory","type":"unknown","optional":false,"humanType":"any value"},{"name":"edits","type":"unknown","optional":false,"humanType":"any value"},{"name":"onChooseStory","type":"unknown","optional":false,"humanType":"any value"},{"name":"onEdit","type":"unknown","optional":false,"humanType":"any value"},{"name":"onSelectComponent","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"repeat","collection":"component.diagnostics","sample":{"role":"text","tag":"p","text":"{d}"}},{"role":"component","tag":"LivePreviewStage","href":"#livepreviewstage"},{"role":"component","tag":"PropsTable","href":"#propstable"}]}}} />
 
@@ -311,7 +311,7 @@ Renders a layout, composed of [`FileLink`](#filelink), [`ViewportToggle`](/packa
 
 ### Components
 
-*Exported Function* · [Components.tsx:939–1067](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L939-L1067)
+*Exported Function* · [Components.tsx:939–1067](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L939-L1067)
 
 The generated catalog's selected preview. @model spec/components.md
 
@@ -415,7 +415,7 @@ flowchart TD
 
 #### ViewerProps
 
-*Data Shape* · [Components.tsx:698–708](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L698-L708)
+*Data Shape* · [Components.tsx:698–708](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L698-L708)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -435,7 +435,7 @@ flowchart TD
 
 #### argsParam
 
-*Internal Helper* · [Components.tsx:24–30](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L24-L30)
+*Internal Helper* · [Components.tsx:24–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L24-L30)
 
 Takes `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)); returns text.
 
@@ -444,7 +444,7 @@ Takes `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel
 
 #### previewUrl
 
-*Internal Helper* · [Components.tsx:32–35](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L32-L35)
+*Internal Helper* · [Components.tsx:32–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L32-L35)
 
 Takes `storybook` (text), `story` (text), and optional `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)); returns text.
 
@@ -452,7 +452,7 @@ Calls `argsParam(args)`, then returns \`\`$\{storybook.replace(/\/$/, "")\}/ifra
 
 #### typeOf
 
-*Internal Helper* · [Components.tsx:37](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L37)
+*Internal Helper* · [Components.tsx:37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L37)
 
 Takes `p` ([`Prop`](/packages/vibestack/src/stories/analyze#prop)); returns text.
 
@@ -460,7 +460,7 @@ Returns `p.options ? p.options.map((o) => JSON.stringify(o)).join(" | ") : p.kin
 
 #### isArg
 
-*Internal Helper* · [Components.tsx:38](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L38)
+*Internal Helper* · [Components.tsx:38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L38)
 
 Takes `v`; returns yes/no flag.
 
@@ -468,7 +468,7 @@ Returns typeof v === "string" || typeof v === "number" || typeof v === "boolean.
 
 #### stateEntries
 
-*Internal Helper* · [Components.tsx:40–47](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L40-L47)
+*Internal Helper* · [Components.tsx:40–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L40-L47)
 
 Takes `state`; returns list of `{ key: string; value: unknown; text: string; }`.
 
@@ -476,7 +476,7 @@ Returns an empty list if the state is missing or the state is not an object or t
 
 #### matchGuard
 
-*Internal Helper* · [Components.tsx:49–57](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L49-L57)
+*Internal Helper* · [Components.tsx:49–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L49-L57)
 
 Takes `symbol` (text) and `sim` (optional [`SimResult`](/packages/studio/src/graph#simresult)); returns `{ kind: "guard" | "helper"; allowed?: boolean; eventName?: string; }`.
 
@@ -484,7 +484,7 @@ Calls `transitionNameFromGuard(symbol)`, finds the entry in the sim's enabled ev
 
 #### linkedRulesFor
 
-*Internal Helper* · [Components.tsx:59–73](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L59-L73)
+*Internal Helper* · [Components.tsx:59–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L59-L73)
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)) and `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)); returns list of [`RuleMeta`](/packages/studio/src/graph#rulemeta).
 
@@ -519,7 +519,7 @@ flowchart TD
 
 #### FileLink
 
-*Internal Helper* · [Components.tsx:75–79](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L75-L79)
+*Internal Helper* · [Components.tsx:75–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L75-L79)
 
 Takes `path` (text).
 
@@ -527,7 +527,7 @@ Returns `S.specs.some((s) => s.file === path) ? <Button variant="ghost" size="sm
 
 #### hasInteractiveControl
 
-*Internal Helper* · [Components.tsx:422–424](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L422-L424)
+*Internal Helper* · [Components.tsx:422–424](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Components.tsx#L422-L424)
 
 Takes `prop` ([`Prop`](/packages/vibestack/src/stories/analyze#prop)); returns yes/no flag.
 

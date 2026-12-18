@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # vite.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/vite.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts","kind":"TypeScript","revision":"3db876d60b1b","exportedCount":8,"internalCount":38,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["vibestackVite"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["designTokens","vibelangHmrGuard"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/vite.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts","kind":"TypeScript","revision":"3db876d60b1b","exportedCount":8,"internalCount":38,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["vibestackVite"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["designTokens","vibelangHmrGuard"]}]}} />
 
 ### Data Shape Relationships
 
@@ -55,7 +55,7 @@ classDiagram
 
 ### VibelangHmrGuardOptions
 
-*Data Shape* · [vite.ts:40–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L40-L43)
+*Data Shape* · [vite.ts:40–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L40-L43)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -63,7 +63,7 @@ classDiagram
 
 ### DesignTokensOptions
 
-*Data Shape* · [vite.ts:45–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L45-L48)
+*Data Shape* · [vite.ts:45–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L45-L48)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -71,7 +71,7 @@ classDiagram
 
 ### MobileHmrOptions
 
-*Data Shape* · [vite.ts:50–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L50-L61)
+*Data Shape* · [vite.ts:50–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L50-L61)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -83,7 +83,7 @@ classDiagram
 
 ### VibestackViteOptions
 
-*Data Shape* · [vite.ts:63–70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L63-L70)
+*Data Shape* · [vite.ts:63–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L63-L70)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -93,7 +93,7 @@ classDiagram
 
 ### vibelangHmrGuard
 
-*Exported Function* · [vite.ts:414–656](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L414-L656)
+*Exported Function* · [vite.ts:414–656](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L414-L656)
 
 Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` files (or to `.ts` files whose `.vibe` dependents compile to identical JavaScript) do not trigger redundant VibeLang project compiles or unnecessary full reloads; unchanged `.vibe` outputs fall through to React Fast Refresh.
 
@@ -232,7 +232,7 @@ flowchart TD
 
 ### designTokens
 
-*Exported Function* · [vite.ts:887–1124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L887-L1124)
+*Exported Function* · [vite.ts:887–1124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L887-L1124)
 
 Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme}.css` via two-tier HMR: value-only edits swap `<style data-vibestack-tokens>` in milliseconds without rebuilding Tailwind, while structural edits trigger a targeted `js-update`/`css-update`.
 
@@ -391,7 +391,7 @@ Takes optional `options` ([`DesignTokensOptions`](#designtokensoptions)); return
 
 ### mobileHmr
 
-*Exported Function* · [vite.ts:1337–1416](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1337-L1416)
+*Exported Function* · [vite.ts:1337–1416](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1337-L1416)
 
 Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `server.allowedHosts` and local/LAN/Capacitor origins into `server.cors` - Patches `<vite-error-overlay>` Shadow DOM styles with safe-area insets - Serves `/@vibestack-hmr-epoch` and checks liveness on phone wake/online without spurious reloads - Pre-includes resolvable core deps in `optimizeDeps.include` and configures `server.warmup`
 
@@ -459,7 +459,7 @@ Sets the base to "".
 
 ### vibestackVite
 
-*Exported Function* · [vite.ts:1445–1451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1445-L1451)
+*Exported Function* · [vite.ts:1445–1451](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1445-L1451)
 
 Composable Vibestack Vite dev preset combining [`vibelangHmrGuard`](#vibelanghmrguard), [`designTokens`](#designtokens), and [`mobileHmr`](#mobilehmr), with [`answerAppDir`](/packages/vibestack/src/device#answerappdir) so Studio and `pnpm cli device` find the server.
 
@@ -504,7 +504,7 @@ flowchart TD
 
 #### CachedDep
 
-*Data Shape* · [vite.ts:210–213](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L210-L213)
+*Data Shape* · [vite.ts:210–213](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L210-L213)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -513,7 +513,7 @@ flowchart TD
 
 #### DepCacheEntry
 
-*Data Shape* · [vite.ts:215–218](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L215-L218)
+*Data Shape* · [vite.ts:215–218](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L215-L218)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -522,7 +522,7 @@ flowchart TD
 
 #### EnvVibeState
 
-*Data Shape* · [vite.ts:402–407](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L402-L407)
+*Data Shape* · [vite.ts:402–407](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L402-L407)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -535,9 +535,9 @@ flowchart TD
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`AnyModuleNode`** | type | `ModuleNode` or `EnvironmentModuleNode` | [vite.ts:208](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L208) |
-| **`VibeLoadResult`** | type | `{ code?: string; map?: unknown } \| string \| null \| undefined` | [vite.ts:328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L328) |
-| **`ChannelListener`** | type | function returning nothing | [vite.ts:329](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L329) |
+| **`AnyModuleNode`** | type | `ModuleNode` or `EnvironmentModuleNode` | [vite.ts:208](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L208) |
+| **`VibeLoadResult`** | type | `{ code?: string; map?: unknown } \| string \| null \| undefined` | [vite.ts:328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L328) |
+| **`ChannelListener`** | type | function returning nothing | [vite.ts:329](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L329) |
 
 :::
 
@@ -545,7 +545,7 @@ flowchart TD
 
 #### slash
 
-*Internal Helper* · [vite.ts:123–125](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L123-L125)
+*Internal Helper* · [vite.ts:123–125](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L123-L125)
 
 Takes `filePath` (text); returns text.
 
@@ -553,7 +553,7 @@ Delegates to `filePath.replaceAll("\\", "/")`.
 
 #### cleanId
 
-*Internal Helper* · [vite.ts:127–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L127-L130)
+*Internal Helper* · [vite.ts:127–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L127-L130)
 
 Takes `id` (text); returns text.
 
@@ -561,7 +561,7 @@ Calls `id.indexOf("?")`, then returns whether the index is below `0 ? id : id.sl
 
 #### canonicalPaths
 
-*Internal Helper* · [vite.ts:132–140](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L132-L140)
+*Internal Helper* · [vite.ts:132–140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L132-L140)
 
 Takes `filePath` (text); returns list of text.
 
@@ -574,7 +574,7 @@ Takes `filePath` (text); returns list of text.
 
 #### isVibeFile
 
-*Internal Helper* · [vite.ts:142–145](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L142-L145)
+*Internal Helper* · [vite.ts:142–145](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L142-L145)
 
 Takes `filePath` (text); returns yes/no flag.
 
@@ -582,7 +582,7 @@ Calls `slash(filePath)`, then returns whether `VIBE_EXT.test(normalized)` or `VI
 
 #### vibeCacheKey
 
-*Internal Helper* · [vite.ts:147–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L147-L153)
+*Internal Helper* · [vite.ts:147–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L147-L153)
 
 Takes `idOrFile` (text); returns text.
 
@@ -590,7 +590,7 @@ Calls `cleanId(idOrFile)`, sets the source to whether the cleaned ends with ".vi
 
 #### isNativeVibeDecl
 
-*Internal Helper* · [vite.ts:155–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L155-L166)
+*Internal Helper* · [vite.ts:155–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L155-L166)
 
 Takes `filePath` (text) and `specifier` (text); returns yes/no flag.
 
@@ -601,7 +601,7 @@ Takes `filePath` (text) and `specifier` (text); returns yes/no flag.
 
 #### isGeneratedVibeDecl
 
-*Internal Helper* · [vite.ts:168–181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L168-L181)
+*Internal Helper* · [vite.ts:168–181](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L168-L181)
 
 Takes `filePath` (text); returns yes/no flag.
 
@@ -637,7 +637,7 @@ flowchart TD
 
 #### isCompilerCacheFile
 
-*Internal Helper* · [vite.ts:183–186](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L183-L186)
+*Internal Helper* · [vite.ts:183–186](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L183-L186)
 
 Takes `filePath` (text); returns yes/no flag.
 
@@ -645,7 +645,7 @@ Sets the directory to the process's environment vibelang cache directory, then r
 
 #### resolveRelativeImport
 
-*Internal Helper* · [vite.ts:188–206](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L188-L206)
+*Internal Helper* · [vite.ts:188–206](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L188-L206)
 
 Takes `fromFile` (text) and `specifier` (text); returns optional text.
 
@@ -691,7 +691,7 @@ flowchart TD
 
 #### extractRelativeSpecifiers
 
-*Internal Helper* · [vite.ts:220–231](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L220-L231)
+*Internal Helper* · [vite.ts:220–231](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L220-L231)
 
 Takes `text` (text); returns list of text.
 
@@ -717,7 +717,7 @@ flowchart TD
 
 #### createVibeDepTracker
 
-*Internal Helper* · [vite.ts:233–284](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L233-L284)
+*Internal Helper* · [vite.ts:233–284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L233-L284)
 
 Returns `{ isTransitiveDep: (vibeFiles: Iterable<string>, targetPaths: ReadonlySet<string>) => boolean; }`.
 
@@ -773,7 +773,7 @@ flowchart TD
 
 #### hasVibeImporter
 
-*Internal Helper* · [vite.ts:286–299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L286-L299)
+*Internal Helper* · [vite.ts:286–299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L286-L299)
 
 Takes `modules` (list of `AnyModuleNode`); returns yes/no flag.
 
@@ -803,7 +803,7 @@ flowchart TD
 
 #### loadedVibeFiles
 
-*Internal Helper* · [vite.ts:301–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L301-L308)
+*Internal Helper* · [vite.ts:301–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L301-L308)
 
 Takes `graph` (optional `{ idToModuleMap: Map<string, AnyModuleNode> }`); returns list of text.
 
@@ -830,7 +830,7 @@ flowchart TD
 
 #### extractHook
 
-*Internal Helper* · [vite.ts:310–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L310-L313)
+*Internal Helper* · [vite.ts:310–313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L310-L313)
 
 Takes `hook` (`Fn | { handler: Fn } | undefined`); returns optional `Fn`.
 
@@ -838,7 +838,7 @@ Returns nothing (`undefined`) when the hook is missing, otherwise returns whethe
 
 #### replaceHook
 
-*Internal Helper* · [vite.ts:315–326](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L315-L326)
+*Internal Helper* · [vite.ts:315–326](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L315-L326)
 
 Takes `target` (map from text to any value), `key` (text), and `wrapped` (`Fn`).
 
@@ -850,7 +850,7 @@ Takes `target` (map from text to any value), `key` (text), and `wrapped` (`Fn`).
 
 #### runWithVibeErrorSpy
 
-*Internal Helper* · [vite.ts:332–373](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L332-L373)
+*Internal Helper* · [vite.ts:332–373](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L332-L373)
 
 Takes `channel` (optional `{ send?: (payload: unknown) => void }`), `work` (function returning async `T`), and `onError` (function returning nothing); asynchronously returns `{ result: T; sentVibeError: boolean; }`.
 
@@ -894,7 +894,7 @@ flowchart TD
 
 #### hasCustomVibeQuery
 
-*Internal Helper* · [vite.ts:382–394](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L382-L394)
+*Internal Helper* · [vite.ts:382–394](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L382-L394)
 
 Takes `id` (text); returns yes/no flag.
 
@@ -932,7 +932,7 @@ flowchart TD
 
 #### cloneVibeLoadResult
 
-*Internal Helper* · [vite.ts:396–400](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L396-L400)
+*Internal Helper* · [vite.ts:396–400](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L396-L400)
 
 Takes `result` (`VibeLoadResult`); returns `VibeLoadResult`.
 
@@ -940,7 +940,7 @@ Returns the result if the result is a string or the result is missing, sets the 
 
 #### discoverTokensFile
 
-*Internal Helper* · [vite.ts:658–680](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L658-L680)
+*Internal Helper* · [vite.ts:658–680](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L658-L680)
 
 Takes `root` (text) and optional `configured` (text); returns optional text.
 
@@ -976,7 +976,7 @@ flowchart TD
 
 #### readTextOrUndefined
 
-*Internal Helper* · [vite.ts:682–688](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L682-L688)
+*Internal Helper* · [vite.ts:682–688](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L682-L688)
 
 Takes `file` (text); returns optional text.
 
@@ -984,7 +984,7 @@ Takes `file` (text); returns optional text.
 
 #### writeFileAtomicIfChanged
 
-*Internal Helper* · [vite.ts:690–708](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L690-L708)
+*Internal Helper* · [vite.ts:690–708](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L690-L708)
 
 Takes `file` (text), `text` (text), `shouldCommit` (function returning yes/no flag), and optional `beforeRename` (function returning nothing).
 
@@ -1027,7 +1027,7 @@ flowchart TD
 
 #### designTokensClientSource
 
-*Internal Helper* · [vite.ts:710–756](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L710-L756)
+*Internal Helper* · [vite.ts:710–756](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L710-L756)
 
 Takes `initialCss` (text); returns text.
 
@@ -1035,7 +1035,7 @@ Joins `[ `const INITIAL_TOKENS_CSS = $\{JSON.stringify(initialCss)\};`, `let pen
 
 #### invalidateGeneratedCss
 
-*Internal Helper* · [vite.ts:758–807](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L758-L807)
+*Internal Helper* · [vite.ts:758–807](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L758-L807)
 
 Takes `server` (`ViteDevServer`), `targetFiles` (set of text), and optional `broadcast` (yes/no flag).
 
@@ -1099,7 +1099,7 @@ flowchart TD
 
 #### watchTokensPath
 
-*Internal Helper* · [vite.ts:809–880](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L809-L880)
+*Internal Helper* · [vite.ts:809–880](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L809-L880)
 
 Takes `file` (text) and `onTrigger` (function returning nothing); returns function returning nothing.
 
@@ -1186,7 +1186,7 @@ flowchart TD
 
 #### normalizeBasePrefix
 
-*Internal Helper* · [vite.ts:1126–1129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1126-L1129)
+*Internal Helper* · [vite.ts:1126–1129](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1126-L1129)
 
 Takes `rawBase` (text); returns text.
 
@@ -1194,7 +1194,7 @@ Returns "" if the raw base is missing or the raw base is "/" or the raw base sta
 
 #### mobileHmrClientSource
 
-*Internal Helper* · [vite.ts:1131–1248](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1131-L1248)
+*Internal Helper* · [vite.ts:1131–1248](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1131-L1248)
 
 Takes `epoch` (text), `safeAreaOverlay` (yes/no flag), `wakeReconnect` (yes/no flag), and `basePrefix` (text); returns text.
 
@@ -1230,7 +1230,7 @@ flowchart TD
 
 #### packageNameOf
 
-*Internal Helper* · [vite.ts:1252–1255](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1252-L1255)
+*Internal Helper* · [vite.ts:1252–1255](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1252-L1255)
 
 Takes `spec` (text); returns text.
 
@@ -1238,7 +1238,7 @@ Splits `spec` on "/", then returns `spec.startsWith("@") ? parts.slice(0, 2).joi
 
 #### readDeclaredDeps
 
-*Internal Helper* · [vite.ts:1257–1267](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1257-L1267)
+*Internal Helper* · [vite.ts:1257–1267](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1257-L1267)
 
 Takes `pkgJsonPath` (text); returns map from text to text.
 
@@ -1250,7 +1250,7 @@ Takes `pkgJsonPath` (text); returns map from text to text.
 
 #### findWorkspacePackageJson
 
-*Internal Helper* · [vite.ts:1269–1284](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1269-L1284)
+*Internal Helper* · [vite.ts:1269–1284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1269-L1284)
 
 Takes `root` (text) and `name` (text); returns optional text.
 
@@ -1265,7 +1265,7 @@ Takes `root` (text) and `name` (text); returns optional text.
 
 #### resolvableDeps
 
-*Internal Helper* · [vite.ts:1286–1324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1286-L1324)
+*Internal Helper* · [vite.ts:1286–1324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1286-L1324)
 
 Takes `root` (text) and `candidates` (list of text); returns list of text.
 
@@ -1323,7 +1323,7 @@ flowchart TD
 
 #### existingWarmupFiles
 
-*Internal Helper* · [vite.ts:1326–1328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1326-L1328)
+*Internal Helper* · [vite.ts:1326–1328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1326-L1328)
 
 Takes `root` (text) and `candidates` (list of text); returns list of text.
 
@@ -1331,7 +1331,7 @@ Filters the candidates to items where `fs.existsSync(path.resolve(root, rel))`.
 
 #### previewBuild
 
-*Internal Helper* · [vite.ts:1418–1439](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/vite.ts#L1418-L1439)
+*Internal Helper* · [vite.ts:1418–1439](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/vite.ts#L1418-L1439)
 
 Returns `Plugin`.
 

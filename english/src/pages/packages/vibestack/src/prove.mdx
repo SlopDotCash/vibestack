@@ -11,11 +11,11 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 The proof stage for one unit: LemmaScript turns the unit's TypeScript into Dafny, the tools add what they generate and what the unit's proof file supplies, LemmaScript checks that nothing generated was changed and runs Dafny, and `dafny audit` checks that nothing added is trusted rather than proved.  Counting is per obligation. Dafny first verifies each definition whole, with no error limit; a definition that fails is verified again with every assertion isolated, so that no failure hides another. Because a postcondition that fails is still assumed while the ones after it are checked, each of those is then checked again on its own. A failure in a definition's body, such as an assertion, is assumed after it, so every obligation of that definition is counted as not proved. A lemma that calls a lemma with a failing postcondition assumes it, so every obligation of such a lemma is counted as not proved too.
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/prove.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts","kind":"TypeScript","revision":"a026867133db","exportedCount":16,"internalCount":46,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Proof"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["LIB_FILE"]},{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["LIB_FILE"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["LIB_FILE","Proof","abandonedProof","createBatchAuditor","libraryFor"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Unit"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["LIB_FILE","Unit","createBatchAuditor","isolatedCopies","parseProofFile"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/prove.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts","kind":"TypeScript","revision":"a026867133db","exportedCount":16,"internalCount":46,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Proof"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["LIB_FILE"]},{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["LIB_FILE"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["LIB_FILE","Proof","abandonedProof","createBatchAuditor","libraryFor"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Unit"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["LIB_FILE","Unit","createBatchAuditor","isolatedCopies","parseProofFile"]}]}} />
 
 ### Offered
 
-*Data Shape* · [prove.ts:499](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L499)
+*Data Shape* · [prove.ts:499](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L499)
 
 An `_ensures` lemma of an imported module, `<fn>_ensures` as this unit spells it, and which of its clauses its own unit proved; all of them when `proved` is absent.
 
@@ -26,7 +26,7 @@ An `_ensures` lemma of an imported module, `<fn>_ensures` as this unit spells it
 
 ### BatchAuditor
 
-*Data Shape* · [prove.ts:967–969](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L967-L969)
+*Data Shape* · [prove.ts:967–969](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L967-L969)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ An `_ensures` lemma of an imported module, `<fn>_ensures` as this unit spells it
 
 ### Proof
 
-*Data Shape* · [prove.ts:1120–1135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1120-L1135)
+*Data Shape* · [prove.ts:1120–1135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1120-L1135)
 
 --- one unit --------------------------------------------------------------------
 
@@ -51,7 +51,7 @@ An `_ensures` lemma of an imported module, `<fn>_ensures` as this unit spells it
 
 ### Unit
 
-*Data Shape* · [prove.ts:1137–1168](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1137-L1168)
+*Data Shape* · [prove.ts:1137–1168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1137-L1168)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -73,7 +73,7 @@ An `_ensures` lemma of an imported module, `<fn>_ensures` as this unit spells it
 
 ### LIB_FILE
 
-*Exported Function* · [prove.ts:32](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L32)
+*Exported Function* · [prove.ts:32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L32)
 
 The library of general lemmas that proof files call as ProofLib.&lt;Name&gt;.
 
@@ -83,7 +83,7 @@ Builds a temporary path alongside the destination.
 
 ### parseProofFile
 
-*Exported Function* · [prove.ts:186–226](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L186-L226)
+*Exported Function* · [prove.ts:186–226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L186-L226)
 
 A proof file holds only `lemma` declarations, each with a body, and `//` comments. Anything else is refused with the file and line. A lemma runs to the next `lemma`; its body is the brace group it ends with, which must follow a complete header.
 
@@ -153,7 +153,7 @@ Returns the lemmas.
 
 ### referencedImports
 
-*Exported Function* · [prove.ts:391–396](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L391-L396)
+*Exported Function* · [prove.ts:391–396](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L391-L396)
 
 The subset of imported `_ensures` lemmas whose `<fn>_ensures` name appears as a Dafny token in `proofText`.
 
@@ -201,7 +201,7 @@ Filters the lemmas to items `({ fn }) => words.has(`$\{fn\}_ensures`)`.
 
 ### libraryFor
 
-*Exported Function* · [prove.ts:402–418](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L402-L418)
+*Exported Function* · [prove.ts:402–418](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L402-L418)
 
 The library declarations the proof names, with every library declaration they use, each with the comments and blank lines above it. Unknown layouts stay whole.
 
@@ -256,13 +256,13 @@ flowchart TD
 
 ### splice
 
-*Exported Function* · [prove.ts:427–483](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L427-L483)
+*Exported Function* · [prove.ts:427–483](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L427-L483)
 
 The final Dafny for a unit: what LemmaScript generated, with the bodies the proof file supplies inside the empty generated lemmas, and after it the tools' lemmas, the proof file's helpers and the library. Only lines are added; nothing generated changes. Each line is recorded with the definition it belongs to, so that a failure is charged to where it really is.
 
 ### ensuresOf
 
-*Exported Function* · [prove.ts:493](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L493)
+*Exported Function* · [prove.ts:493](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L493)
 
 The clauses of a generated definition, as an obligation not proved names them after `<definition>: ` (obligationKey).
 
@@ -272,7 +272,7 @@ Delegates to `header(dfy, name).flatMap((l) => ensured(l) ?? [])`.
 
 ### readVerdict
 
-*Exported Function* · [prove.ts:550–607](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L550-L607)
+*Exported Function* · [prove.ts:550–607](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L550-L607)
 
 Sort Dafny's messages about `file` into obligations not proved (keyed by definition and clause), obligations it ran out of resources on, and errors. A message counts only at the start of a line and with the bare file name (Dafny runs in the unit's directory, without echoing source lines); a postcondition is taken only from the error's own block and definition. A failure in the body of a generated definition, such as an assertion, fails every obligation of that definition. A failure anywhere but in a generated definition (a helper, the library, a lemma the tools add) is an error: the proof itself is broken. So is a count of failures that differs from the one Dafny reports, and any error from a run that never reached verification, such as a name that does not resolve.
 
@@ -367,7 +367,7 @@ flowchart TD
 
 ### isolatedCopies
 
-*Exported Function* · [prove.ts:808–841](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L808-L841)
+*Exported Function* · [prove.ts:808–841](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L808-L841)
 
 Copies of generated definitions, named apart with `prefix` so that a filter verifies only them. For each definition, `wanted` picks from the lines of its `ensures` (in the unit's Dafny) the ones each copy keeps, one list per copy. A definition whose declaration cannot be read is never copied: the obligations a copy of it would check are `closed`, counted as not proved, and one that cannot be found is an error.
 
@@ -447,7 +447,7 @@ Returns `copies`, `closed`, and `errors`.
 
 ### createBatchAuditor
 
-*Exported Function* · [prove.ts:978–1095](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L978-L1095)
+*Exported Function* · [prove.ts:978–1095](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L978-L1095)
 
 Returns [`BatchAuditor`](#batchauditor).
 
@@ -527,7 +527,7 @@ Helper **`flush(key)`:**
 
 ### proofPaths
 
-*Exported Function* · [prove.ts:1236–1239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1236-L1239)
+*Exported Function* · [prove.ts:1236–1239](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1236-L1239)
 
 Where a unit's proof is written: its directory, Dafny's full output, the final Dafny, and the lemmas left to prove.
 
@@ -537,7 +537,7 @@ Calls `unit.replace(/\.ts$/, "")`, then returns an object containing `dir`, `bas
 
 ### abandonedProof
 
-*Exported Function* · [prove.ts:1241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1241)
+*Exported Function* · [prove.ts:1241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1241)
 
 Returns same type as `abandonedProof`.
 
@@ -545,7 +545,7 @@ Calls `Symbol("abandoned proof")`.
 
 ### prove
 
-*Exported Function* · [prove.ts:1244–1375](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1244-L1375)
+*Exported Function* · [prove.ts:1244–1375](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1244-L1375)
 
 Prove one unit in a directory of its own, so that nothing left over from another run or project can vouch for it.
 
@@ -654,7 +654,7 @@ Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `u` ([`Unit`]
 
 #### Token
 
-*Data Shape* · [prove.ts:111](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L111)
+*Data Shape* · [prove.ts:111](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L111)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -666,7 +666,7 @@ Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `u` ([`Unit`]
 
 #### Lemma
 
-*Data Shape* · [prove.ts:169](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L169)
+*Data Shape* · [prove.ts:169](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L169)
 
 One lemma of a proof file.
 
@@ -681,7 +681,7 @@ One lemma of a proof file.
 
 #### Additions
 
-*Data Shape* · [prove.ts:313–323](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L313-L323)
+*Data Shape* · [prove.ts:313–323](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L313-L323)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -692,7 +692,7 @@ One lemma of a proof file.
 
 #### Region
 
-*Data Shape* · [prove.ts:330](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L330)
+*Data Shape* · [prove.ts:330](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L330)
 
 A definition of the final Dafny, as the tools placed it: one generated by LemmaScript (with any body the proof file supplied), or one added after the generated text (a law of a dependency, a helper, the library).
 
@@ -704,7 +704,7 @@ A definition of the final Dafny, as the tools placed it: one generated by LemmaS
 
 #### Spliced
 
-*Data Shape* · [prove.ts:332](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L332)
+*Data Shape* · [prove.ts:332](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L332)
 
 The final Dafny, and for each of its lines (line n at index n - 1) the definition it belongs to.
 
@@ -715,7 +715,7 @@ The final Dafny, and for each of its lines (line n at index n - 1) the definitio
 
 #### ParsedLibrary
 
-*Data Shape* · [prove.ts:347–353](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L347-L353)
+*Data Shape* · [prove.ts:347–353](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L347-L353)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -727,7 +727,7 @@ The final Dafny, and for each of its lines (line n at index n - 1) the definitio
 
 #### Verdict
 
-*Data Shape* · [prove.ts:530](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L530)
+*Data Shape* · [prove.ts:530](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L530)
 
 --- reading what Dafny said -----------------------------------------------------
 
@@ -740,7 +740,7 @@ The final Dafny, and for each of its lines (line n at index n - 1) the definitio
 
 #### ProofLibraryDoo
 
-*Data Shape* · [prove.ts:616](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L616)
+*Data Shape* · [prove.ts:616](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L616)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -749,7 +749,7 @@ The final Dafny, and for each of its lines (line n at index n - 1) the definitio
 
 #### InflightProofLib
 
-*Data Shape* · [prove.ts:618–622](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L618-L622)
+*Data Shape* · [prove.ts:618–622](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L618-L622)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -759,7 +759,7 @@ The final Dafny, and for each of its lines (line n at index n - 1) the definitio
 
 #### Copy
 
-*Data Shape* · [prove.ts:800](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L800)
+*Data Shape* · [prove.ts:800](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L800)
 
 A copy of a generated definition: its name, the definition it copies, its lines, and the line of the unit's Dafny each copies.
 
@@ -772,7 +772,7 @@ A copy of a generated definition: its name, the definition it copies, its lines,
 
 #### QueuedAudit
 
-*Data Shape* · [prove.ts:955–965](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L955-L965)
+*Data Shape* · [prove.ts:955–965](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L955-L965)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -792,7 +792,7 @@ A copy of a generated definition: its name, the definition it copies, its lines,
 
 #### STD_NAMES
 
-*Internal Helper* · [prove.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L85)
+*Internal Helper* · [prove.ts:85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L85)
 
 The names STD_SEQ declares, as a proof file spells them.
 
@@ -802,7 +802,7 @@ Transforms each item of `[...STD_SEQ.matchAll(/^ {2}(?:opaque )?(?:function|pred
 
 #### obligationKey
 
-*Internal Helper* · [prove.ts:87](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L87)
+*Internal Helper* · [prove.ts:87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L87)
 
 How an obligation is named: its definition, without `_ensures`, and its clause.
 
@@ -812,7 +812,7 @@ Returns ``${def.replace(/_ensures$/, "")}: ${clause}``.
 
 #### ensured
 
-*Internal Helper* · [prove.ts:89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L89)
+*Internal Helper* · [prove.ts:89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L89)
 
 The clause of an `ensures` line; undefined for any other line.
 
@@ -822,7 +822,7 @@ Delegates to `line.match(/^\s*ensures\b\s*(.*)$/)?.[1].trimEnd()`.
 
 #### lastLines
 
-*Internal Helper* · [prove.ts:91](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L91)
+*Internal Helper* · [prove.ts:91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L91)
 
 The last lines of a tool's output, on one line.
 
@@ -832,7 +832,7 @@ Joins `out.trim().split("\n").slice(-3)` with " / ".
 
 #### sticky
 
-*Internal Helper* · [prove.ts:109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L109)
+*Internal Helper* · [prove.ts:109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L109)
 
 Takes `re` (`RegExp`), `text` (text), and `at` (number); returns `RegExpExecArray` or none.
 
@@ -840,7 +840,7 @@ Updates `re.lastIndex = at`, then delegates to `re.exec(text)`.
 
 #### tokenize
 
-*Internal Helper* · [prove.ts:118–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L118-L166)
+*Internal Helper* · [prove.ts:118–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L118-L166)
 
 Dafny's tokens, as far as they matter here: comments and whitespace dropped, strings kept whole, `{:` attributes told apart from braces. With `refuse`, anything a proof file may not contain is refused where it appears.
 
@@ -902,7 +902,7 @@ Takes `text` (text) and optional `refuse` (function returning never); returns li
 
 #### endsHeader
 
-*Internal Helper* · [prove.ts:178](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L178)
+*Internal Helper* · [prove.ts:178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L178)
 
 Takes `t` (optional [`Token`](#token)); returns yes/no flag.
 
@@ -910,7 +910,7 @@ Returns whether `!!t` and `(t.kind === "close" || /^[)\]|0-9"]/.test(t.t) || (t.
 
 #### dottedNames
 
-*Internal Helper* · [prove.ts:229–239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L229-L239)
+*Internal Helper* · [prove.ts:229–239](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L229-L239)
 
 Each dotted name a Dafny text uses, such as `Std.Collections.Seq.Filter`, from its first word; comments and strings are not names.
 
@@ -939,7 +939,7 @@ flowchart TD
 
 #### checkNames
 
-*Internal Helper* · [prove.ts:242–254](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L242-L254)
+*Internal Helper* · [prove.ts:242–254](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L242-L254)
 
 A proof file may reach `Std` and the library of the tools only by the functions and lemmas the tools declare in them.
 
@@ -956,7 +956,7 @@ Takes `proof` (`{ file: string; text: string }`) and `lib` (optional text).
 
 #### declarationAt
 
-*Internal Helper* · [prove.ts:258–261](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L258-L261)
+*Internal Helper* · [prove.ts:258–261](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L258-L261)
 
 The declaration a line of Dafny starts, if it starts one: how far it is indented, its kind and its name.
 
@@ -966,7 +966,7 @@ Calls `line.match(DECLARATION)`, then returns `m ? { indent: m[1].length, kind: 
 
 #### declaredNames
 
-*Internal Helper* · [prove.ts:266–276](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L266-L276)
+*Internal Helper* · [prove.ts:266–276](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L266-L276)
 
 Every name a Dafny text declares at the top level, constructors of its datatypes included.
 
@@ -996,7 +996,7 @@ flowchart TD
 
 #### emptyLemmas
 
-*Internal Helper* · [prove.ts:279–284](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L279-L284)
+*Internal Helper* · [prove.ts:279–284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L279-L284)
 
 The generated `<fn>_ensures` lemmas with an empty body: where each one's header ends, its lines and its tokens.
 
@@ -1009,7 +1009,7 @@ Takes `gen` (text); returns map from text to `{ bodyAt: number; lines: string; h
 
 #### parameterNames
 
-*Internal Helper* · [prove.ts:287–295](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L287-L295)
+*Internal Helper* · [prove.ts:287–295](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L287-L295)
 
 The names of a parameter list: each is the word before a `:` at the top level; the `>` of an arrow `->` closes nothing.
 
@@ -1019,7 +1019,7 @@ Calls `tokenize(params)` (Dafny's tokens, as far as they matter here: comments a
 
 #### scaffold
 
-*Internal Helper* · [prove.ts:302–311](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L302-L311)
+*Internal Helper* · [prove.ts:302–311](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L302-L311)
 
 Where a proof starts (.agents/skills/prove/SKILL.md, "To prove an obligation"): each generated lemma that still has no body and an obligation not proved, under its exact header. A transition's opens on what its first clause assumes, `inv` and the guard, with the state after it; any other is empty.
 
@@ -1029,7 +1029,7 @@ Joins `[...emptyLemmas(dfy)].filter(([name]) => failing.has(name)).map(([name, {
 
 #### regionsOf
 
-*Internal Helper* · [prove.ts:338–345](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L338-L345)
+*Internal Helper* · [prove.ts:338–345](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L338-L345)
 
 For each line of generated Dafny, the definition it belongs to: each declaration starts one, which runs to the next. A declaration that is not callable, such as a datatype or a constant, is a definition without obligations.
 
@@ -1039,7 +1039,7 @@ Sets the region to `{ def: "?", generated: false }`, then transforms each item o
 
 #### parseLibrary
 
-*Internal Helper* · [prove.ts:356–388](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L356-L388)
+*Internal Helper* · [prove.ts:356–388](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L356-L388)
 
 Takes `lib` (text); returns [`ParsedLibrary`](#parsedlibrary) or none.
 
@@ -1102,7 +1102,7 @@ flowchart TD
 
 #### header
 
-*Internal Helper* · [prove.ts:486–491](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L486-L491)
+*Internal Helper* · [prove.ts:486–491](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L486-L491)
 
 The header of a top-level definition, from its declaration to before the `{` line of its body; empty if it has none.
 
@@ -1112,7 +1112,7 @@ Splits `dfy` on "\n", finds the position in the lines where `{ const d = declara
 
 #### importedAxioms
 
-*Internal Helper* · [prove.ts:506–514](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L506-L514)
+*Internal Helper* · [prove.ts:506–514](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L506-L514)
 
 The lemmas that make what imported units proved usable here. `gen` is the imported modules with their obligations, as this unit spells them, so each lemma is the one LemmaScript generated there, with its `requires` and only the clauses proved. They must be as many as in the module's own unit, or the lemma is not offered.
 
@@ -1122,7 +1122,7 @@ Delegates to `offered.flatMap(({ fn, proved }) => { const [first, ...rest] = hea
 
 #### assumedAxioms
 
-*Internal Helper* · [prove.ts:520–526](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L520-L526)
+*Internal Helper* · [prove.ts:520–526](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L520-L526)
 
 The laws assumed of the unit's opaque functions (SPEC.md, "Opaque functions"), each as a lemma `<law>_ensures` without a body, from the law's function as LemmaScript generated it.
 
@@ -1132,7 +1132,7 @@ Transforms each item of the laws.
 
 #### finished
 
-*Internal Helper* · [prove.ts:535](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L535)
+*Internal Helper* · [prove.ts:535](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L535)
 
 Takes `out` (text); returns yes/no flag.
 
@@ -1140,7 +1140,7 @@ Delegates to `FINISHED.test(out)`.
 
 #### verifyArgs
 
-*Internal Helper* · [prove.ts:609–612](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L609-L612)
+*Internal Helper* · [prove.ts:609–612](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L609-L612)
 
 Takes `solverPath` (text) and optional `libraryFile` (text); returns list of text.
 
@@ -1148,7 +1148,7 @@ Returns `[ "verify", ...TEXT_FLAGS, ...DAFNY_FLAGS, "--verification-time-limit",
 
 #### hashText
 
-*Internal Helper* · [prove.ts:614](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L614)
+*Internal Helper* · [prove.ts:614](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L614)
 
 Takes `text` (text or `Buffer`).
 
@@ -1156,7 +1156,7 @@ Delegates to `createHash("sha256").update(text).digest("hex")`.
 
 #### reproducibleDoo
 
-*Internal Helper* · [prove.ts:627–646](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L627-L646)
+*Internal Helper* · [prove.ts:627–646](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L627-L646)
 
 Takes `archive` (`Buffer`); returns `Buffer`.
 
@@ -1207,7 +1207,7 @@ flowchart TD
 
 #### materializeDoo
 
-*Internal Helper* · [prove.ts:648–659](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L648-L659)
+*Internal Helper* · [prove.ts:648–659](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L648-L659)
 
 Takes `root` (text) and `buf` (`Buffer`); returns [`ProofLibraryDoo`](#prooflibrarydoo).
 
@@ -1222,7 +1222,7 @@ Takes `root` (text) and `buf` (`Buffer`); returns [`ProofLibraryDoo`](#prooflibr
 
 #### buildProofLibrary
 
-*Internal Helper* · [prove.ts:661–765](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L661-L765)
+*Internal Helper* · [prove.ts:661–765](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L661-L765)
 
 Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `libText` (text), and `solverPath` (text); asynchronously returns optional [`ProofLibraryDoo`](#prooflibrarydoo).
 
@@ -1321,7 +1321,7 @@ flowchart TD
 
 #### stripLibraryTail
 
-*Internal Helper* · [prove.ts:767–790](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L767-L790)
+*Internal Helper* · [prove.ts:767–790](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L767-L790)
 
 Takes `spliced` ([`Spliced`](#spliced)); returns optional `{ stripped: Spliced; usesLib: boolean; usesStd: boolean; }`.
 
@@ -1391,7 +1391,7 @@ flowchart TD
 
 #### definitionLines
 
-*Internal Helper* · [prove.ts:793–797](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L793-L797)
+*Internal Helper* · [prove.ts:793–797](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L793-L797)
 
 A generated definition's lines (0-based), the `{` that opens its body, and the `ensures` before it.
 
@@ -1401,7 +1401,7 @@ Calls `lines.flatMap((_, i) => regions[i]?.generated && !regions[i].prelude && r
 
 #### absorb
 
-*Internal Helper* · [prove.ts:844–849](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L844-L849)
+*Internal Helper* · [prove.ts:844–849](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L844-L849)
 
 Add what one verdict found to another.
 
@@ -1431,7 +1431,7 @@ flowchart TD
 
 #### verifyAgain
 
-*Internal Helper* · [prove.ts:855–889](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L855-L889)
+*Internal Helper* · [prove.ts:855–889](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L855-L889)
 
 Verify copies of generated definitions ([`isolatedCopies`](#isolatedcopies)) in one run of Dafny, every assertion isolated. The verdict names the originals, at their own lines; `copied` is the definitions that were copied.
 
@@ -1522,7 +1522,7 @@ flowchart TD
 
 #### reverseCallersOf
 
-*Internal Helper* · [prove.ts:893–918](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L893-L918)
+*Internal Helper* · [prove.ts:893–918](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L893-L918)
 
 Takes `spliced` ([`Spliced`](#spliced)); returns map from text to set of text.
 
@@ -1581,7 +1581,7 @@ flowchart TD
 
 #### restingOn
 
-*Internal Helper* · [prove.ts:927–945](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L927-L945)
+*Internal Helper* · [prove.ts:927–945](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L927-L945)
 
 The definitions that rest on an obligation not proved: a lemma assumes every postcondition of each lemma it calls, so one that calls a lemma with a failing postcondition, or a lemma that does, proves nothing more than that one does. Calls are read conservatively, as any mention of the name. Returns, for each such definition, one obligation it rests on.
 
@@ -1629,7 +1629,7 @@ flowchart TD
 
 #### parseAuditFindings
 
-*Internal Helper* · [prove.ts:947–953](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L947-L953)
+*Internal Helper* · [prove.ts:947–953](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L947-L953)
 
 Takes `ran` (`Pick<Ran, "ok"` or `"out">`), `file` (text), and `allowed` (set of text); returns `{ findings: string[]; log: string; }`.
 
@@ -1642,7 +1642,7 @@ Takes `ran` (`Pick<Ran, "ok"` or `"out">`), `file` (text), and `allowed` (set of
 
 #### audit
 
-*Internal Helper* · [prove.ts:1098–1116](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1098-L1116)
+*Internal Helper* · [prove.ts:1098–1116](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1098-L1116)
 
 Findings of `dafny audit` in the unit's own file, other than the lemmas the tools add on purpose.
 
@@ -1710,7 +1710,7 @@ flowchart TD
 
 #### stepBody
 
-*Internal Helper* · [prove.ts:1177–1192](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1177-L1192)
+*Internal Helper* · [prove.ts:1177–1192](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1177-L1192)
 
 The body the tools give step_ensures: each event is covered by its transition's own lemma, and the prover sees the bodies of `step` and `inv` only: hiding the rest takes facts away, never adds one. Constructors are read from the generated Event type, which spells a name that is a Dafny keyword differently; undefined if the generated text is not as expected.
 
@@ -1725,7 +1725,7 @@ Takes `gen` (text) and `transitions` (list of `{ name: string; params: string[] 
 
 #### helperNames
 
-*Internal Helper* · [prove.ts:1198–1233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L1198-L1233)
+*Internal Helper* · [prove.ts:1198–1233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prove.ts#L1198-L1233)
 
 LemmaScript's own generated helpers are runtime support, not obligations the user may accept as simulated.
 

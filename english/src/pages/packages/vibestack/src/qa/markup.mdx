@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # markup.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/markup.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts","kind":"TypeScript","revision":"d69b7fb4f8f0","exportedCount":5,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/prototypes.ts","route":"/packages/studio/src/prototypes","symbols":["htmlBindings"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["readStoryMarkup"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["readStoryMarkup"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["StoryMarkup","isPrototype"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/markup.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts","kind":"TypeScript","revision":"d69b7fb4f8f0","exportedCount":5,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/prototypes.ts","route":"/packages/studio/src/prototypes","symbols":["htmlBindings"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["readStoryMarkup"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["readStoryMarkup"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["StoryMarkup","isPrototype"]}]}} />
 
 ## Architecture
 
@@ -46,7 +46,7 @@ classDiagram
 
 ### StoryBinding
 
-*Data Shape* · [markup.ts:7–12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L7-L12)
+*Data Shape* · [markup.ts:7–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L7-L12)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -57,7 +57,7 @@ classDiagram
 
 ### StoryMarkup
 
-*Data Shape* · [markup.ts:14–18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L14-L18)
+*Data Shape* · [markup.ts:14–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L14-L18)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -69,7 +69,7 @@ classDiagram
 
 ### isPrototype
 
-*Exported Function* · [markup.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L20)
+*Exported Function* · [markup.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L20)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -77,7 +77,7 @@ Delegates to `/(?:^|\/)prototype\//.test(file)`.
 
 ### htmlBindings
 
-*Exported Function* · [markup.ts:41–64](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L41-L64)
+*Exported Function* · [markup.ts:41–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L41-L64)
 
 Takes `file` (text), `text` (text), and `result` ([`StoryMarkup`](#storymarkup)).
 
@@ -124,7 +124,7 @@ Calls `visit(doc)`.
 
 ### readStoryMarkup
 
-*Exported Function* · [markup.ts:152–174](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L152-L174)
+*Exported Function* · [markup.ts:152–174](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L152-L174)
 
 Takes `root` (text) and `dirs` (list of text); returns [`StoryMarkup`](#storymarkup).
 
@@ -187,7 +187,7 @@ Returns the result.
 
 #### displayNone
 
-*Internal Helper* · [markup.ts:24–34](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L24-L34)
+*Internal Helper* · [markup.ts:24–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L24-L34)
 
 Takes `style` (text); returns yes/no flag.
 
@@ -202,7 +202,7 @@ Takes `style` (text); returns yes/no flag.
 
 #### bind
 
-*Internal Helper* · [markup.ts:36–39](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L36-L39)
+*Internal Helper* · [markup.ts:36–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L36-L39)
 
 Takes `result` ([`StoryMarkup`](#storymarkup)), `mark` ([`StoryBinding`](#storybinding)), and `hidden` (yes/no flag).
 
@@ -213,7 +213,7 @@ Takes `result` ([`StoryMarkup`](#storymarkup)), `mark` ([`StoryBinding`](#storyb
 
 #### jsxBindings
 
-*Internal Helper* · [markup.ts:66–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/markup.ts#L66-L150)
+*Internal Helper* · [markup.ts:66–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/markup.ts#L66-L150)
 
 Takes `file` (text), `text` (text), and `result` ([`StoryMarkup`](#storymarkup)).
 

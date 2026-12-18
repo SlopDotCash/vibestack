@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Builds the everything-dev skeleton by patching its generated API, app, lint and test configs and root scripts.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/everything-dev.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts","kind":"TypeScript","revision":"cfc378367a69","exportedCount":10,"internalCount":15,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldEverythingDev"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/everything-dev.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts","kind":"TypeScript","revision":"cfc378367a69","exportedCount":10,"internalCount":15,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldEverythingDev"]}]}} />
 
 ## Architecture
 
@@ -44,7 +44,7 @@ flowchart LR
 
 ### ScaffoldEverythingDevOptions
 
-*Data Shape* · [everything-dev.ts:687–690](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L687-L690)
+*Data Shape* · [everything-dev.ts:687–690](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L687-L690)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -54,7 +54,7 @@ flowchart LR
 
 ### patchApiContract
 
-*Exported Function* · [everything-dev.ts:490–495](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L490-L495)
+*Exported Function* · [everything-dev.ts:490–495](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L490-L495)
 
 api/src/contract.ts with the counter's routes spread into the app's router. Already patched: unchanged.
 
@@ -88,7 +88,7 @@ Delegates to `afterImports(routed, 'import { counterContract } from "./counter/c
 
 ### patchApiIndex
 
-*Exported Function* · [everything-dev.ts:532–545](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L532-L545)
+*Exported Function* · [everything-dev.ts:532–545](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L532-L545)
 
 api/src/index.ts with the counter's secret, layer and handlers. Already patched: unchanged.
 
@@ -134,7 +134,7 @@ Delegates to `atAnchor(out, INDEX_CONTRACT_IMPORT, { insert: 'import { CounterLi
 
 ### patchBosApp
 
-*Exported Function* · [everything-dev.ts:556–572](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L556-L572)
+*Exported Function* · [everything-dev.ts:556–572](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L556-L572)
 
 bos.app.ts with the app's own api and ui workspaces mounted. `bos init --overrides ui,api` from everything-dev 2.0.0-rc.48 leaves out their `path` (fixed upstream in everything-dev#1362, not yet released), so bos would load the parent app's published api and ui: `bos types gen` would read the parent's contract, and `bos dev` would serve an api without the counter. Already mounted: unchanged.
 
@@ -203,7 +203,7 @@ Returns the out.
 
 ### patchVitestConfig
 
-*Exported Function* · [everything-dev.ts:577–581](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L577-L581)
+*Exported Function* · [everything-dev.ts:577–581](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L577-L581)
 
 api/vitest.config.ts running vibestack's test/ beside the shell's tests/. Already patched: unchanged.
 
@@ -215,7 +215,7 @@ Returns the source if `source.includes('"test/**/*.test.ts"')`, then delegates t
 
 ### biomeJson
 
-*Exported Function* · [everything-dev.ts:594–599](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L594-L599)
+*Exported Function* · [everything-dev.ts:594–599](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L594-L599)
 
 JSON as the shell's Biome formats it: two-space indent, an array of plain values on one line when it fits in 100.
 
@@ -225,7 +225,7 @@ Delegates to `json(value).replace(/^( *)("[^"]*": )?\[\n((?:\1 {2}(?:"(?:[^"\\]|
 
 ### patchApiTsconfig
 
-*Exported Function* · [everything-dev.ts:602–610](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L602-L610)
+*Exported Function* · [everything-dev.ts:602–610](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L602-L610)
 
 api/tsconfig.json with test/ and gen/ type-checked, and the .ts-suffixed imports vibestack's generated code uses allowed.
 
@@ -243,7 +243,7 @@ Takes `config` (`JsonObject`); returns `JsonObject`.
 
 ### composeRootScripts
 
-*Exported Function* · [everything-dev.ts:613–644](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L613-L644)
+*Exported Function* · [everything-dev.ts:613–644](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L613-L644)
 
 Root scripts that wrap the shell's: `spec gen` before its dev, build and deploy; vibestack's checks beside its own.
 
@@ -313,7 +313,7 @@ Returns the scripts.
 
 ### applyEverythingDevOverlay
 
-*Exported Function* · [everything-dev.ts:647–685](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L647-L685)
+*Exported Function* · [everything-dev.ts:647–685](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L647-L685)
 
 Lays the vibestack overlay over the `bos init` shell in `shellDir`.
 
@@ -392,7 +392,7 @@ flowchart TD
 
 ### scaffoldEverythingDev
 
-*Exported Function* · [everything-dev.ts:696–713](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L696-L713)
+*Exported Function* · [everything-dev.ts:696–713](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L696-L713)
 
 Scaffolds plan.targetDir (empty) from `bos init` plus the vibestack overlay. Both happen in a staging directory, and the result is copied into the target only once both succeeded: a failure leaves the target as it was.
 
@@ -451,7 +451,7 @@ Runs with guaranteed cleanup:
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`JsonObject`** | type | map from text to any value | [everything-dev.ts:583](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L583) |
+| **`JsonObject`** | type | map from text to any value | [everything-dev.ts:583](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L583) |
 
 :::
 
@@ -459,7 +459,7 @@ Runs with guaranteed cleanup:
 
 #### buildCounterSpec
 
-*Internal Helper* · [everything-dev.ts:22–71](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L22-L71)
+*Internal Helper* · [everything-dev.ts:22–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L22-L71)
 
 Takes [`projectName`](/packages/studio/src/project#projectname) (text); returns text.
 
@@ -467,7 +467,7 @@ Returns \`\`# Counter service A count that a client moves through the app's type
 
 #### buildCounterContract
 
-*Internal Helper* · [everything-dev.ts:73–98](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L73-L98)
+*Internal Helper* · [everything-dev.ts:73–98](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L73-L98)
 
 Returns text.
 
@@ -475,7 +475,7 @@ Returns \`\`$\{STORY_CITATION\} import \{ oc \} from "@orpc/contract"; import \{
 
 #### buildCounterService
 
-*Internal Helper* · [everything-dev.ts:100–168](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L100-L168)
+*Internal Helper* · [everything-dev.ts:100–168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L100-L168)
 
 Returns text.
 
@@ -483,7 +483,7 @@ Returns \`\`$\{STORY_CITATION\} import type \{ PGlite \} from "@electric-sql/pgl
 
 #### buildCounterLayer
 
-*Internal Helper* · [everything-dev.ts:170–195](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L170-L195)
+*Internal Helper* · [everything-dev.ts:170–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L170-L195)
 
 Returns text.
 
@@ -491,7 +491,7 @@ Returns \`\`$\{STORY_CITATION\} import \{ PGlite \} from "@electric-sql/pglite";
 
 #### buildApiTest
 
-*Internal Helper* · [everything-dev.ts:197–243](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L197-L243)
+*Internal Helper* · [everything-dev.ts:197–243](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L197-L243)
 
 Returns text.
 
@@ -499,7 +499,7 @@ Returns \`\`$\{STORY_CITATION\} import \{ Effect \} from "effect"; import \{ des
 
 #### buildDriver
 
-*Internal Helper* · [everything-dev.ts:245–288](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L245-L288)
+*Internal Helper* · [everything-dev.ts:245–288](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L245-L288)
 
 Returns text.
 
@@ -507,7 +507,7 @@ Returns \`\`$\{STORY_CITATION\} import \{ PGlite \} from "@electric-sql/pglite";
 
 #### buildUiCounterRoute
 
-*Internal Helper* · [everything-dev.ts:290–343](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L290-L343)
+*Internal Helper* · [everything-dev.ts:290–343](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L290-L343)
 
 Returns text.
 
@@ -515,7 +515,7 @@ Returns \`\`$\{STORY_CITATION\} import \{ useMutation, useQuery, useQueryClient 
 
 #### buildVibestackDoc
 
-*Internal Helper* · [everything-dev.ts:345–418](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L345-L418)
+*Internal Helper* · [everything-dev.ts:345–418](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L345-L418)
 
 Takes [`projectName`](/packages/studio/src/project#projectname) (text); returns text.
 
@@ -523,7 +523,7 @@ Returns \`\`# $\{projectName\}: the vibestack overlay This app's shell (\`bos.ap
 
 #### overlayFiles
 
-*Internal Helper* · [everything-dev.ts:421–462](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L421-L462)
+*Internal Helper* · [everything-dev.ts:421–462](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L421-L462)
 
 The files the overlay adds; a shell that already has one of them is refused rather than overwritten.
 
@@ -533,7 +533,7 @@ Returns `{ "spec/index.md": `# Counter service A count that a client moves throu
 
 #### anchorMissing
 
-*Internal Helper* · [everything-dev.ts:464–468](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L464-L468)
+*Internal Helper* · [everything-dev.ts:464–468](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L464-L468)
 
 Takes `release` (text), `file` (text), and `anchor` (text); returns [`EverythingDevError`](/packages/create-vibestack/src/everything-dev/bos-init#everythingdeverror).
 
@@ -541,7 +541,7 @@ Returns `new EverythingDevError( `everything.dev $\{release\} changed $\{file\},
 
 #### atAnchor
 
-*Internal Helper* · [everything-dev.ts:471–476](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L471-L476)
+*Internal Helper* · [everything-dev.ts:471–476](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L471-L476)
 
 `source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place.
 
@@ -551,7 +551,7 @@ Calls `source.indexOf(anchor)`, throws `fail()` if the at is below 0 or `source.
 
 #### afterImports
 
-*Internal Helper* · [everything-dev.ts:479–485](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L479-L485)
+*Internal Helper* · [everything-dev.ts:479–485](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L479-L485)
 
 `source` with `line` added after its last top-level import declaration.
 
@@ -565,7 +565,7 @@ Takes `source` (text), `line` (text), and `fail` (function returning `Error`); r
 
 #### isObject
 
-*Internal Helper* · [everything-dev.ts:585](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L585)
+*Internal Helper* · [everything-dev.ts:585](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L585)
 
 Takes `value`; returns yes/no flag.
 
@@ -573,7 +573,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### readJsonObject
 
-*Internal Helper* · [everything-dev.ts:587–591](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L587-L591)
+*Internal Helper* · [everything-dev.ts:587–591](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/skeletons/everything-dev.ts#L587-L591)
 
 Takes `file` (text), `rel` (text), and `release` (text); returns `JsonObject`.
 

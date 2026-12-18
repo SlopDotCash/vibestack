@@ -6,7 +6,6 @@ export default defineConfig({
   accentColor: 'light-dark(#4f46e5, #818cf8)',
   colorScheme: 'light dark',
   renderStrategy: 'full-static',
-  checkDeadlinks: false,
   codeHighlight: {
     langs: ['bash', 'json', 'jsx', 'markdown', 'md', 'mdx', 'sh', 'ts', 'tsx'],
   },
@@ -455,7 +454,7 @@ export default defineConfig({
           },
           {
             "text": "preview.ts",
-            "link": "/examples/fullstack/.storybook/preview"
+            "link": "/examples/fullstack/storybook/preview"
           },
           {
             "text": "protocol.vibe",
@@ -531,7 +530,7 @@ export default defineConfig({
               },
               {
                 "text": "main.ts",
-                "link": "/examples/fullstack/.storybook/main"
+                "link": "/examples/fullstack/storybook/main"
               },
               {
                 "text": "main.tsx",
@@ -575,7 +574,7 @@ export default defineConfig({
           },
           {
             "text": "index.ts",
-            "link": "/examples/order/test/drivers/index"
+            "link": "/examples/order/test/drivers"
           },
           {
             "text": "ledger.ts",
@@ -1069,7 +1068,7 @@ export default defineConfig({
           },
           {
             "text": "index.ts",
-            "link": "/packages/vibestack/src/targets/index"
+            "link": "/packages/vibestack/src/targets"
           },
           {
             "text": "installed.ts",
@@ -1437,15 +1436,15 @@ export default defineConfig({
             "items": [
               {
                 "text": "index.ts",
-                "link": "/packages/vibestack/src/emulate/index"
+                "link": "/packages/vibestack/src/emulate"
               },
               {
                 "text": "index.ts",
-                "link": "/packages/vibestack/src/qa/index"
+                "link": "/packages/vibestack/src/qa"
               },
               {
                 "text": "index.ts",
-                "link": "/packages/vibestack/src/testing/index"
+                "link": "/packages/vibestack/src/testing"
               },
               {
                 "text": "vitest.config.ts",
@@ -1681,7 +1680,7 @@ export default defineConfig({
           },
           {
             "text": "index.ts",
-            "link": "/template/packages/cli/src/commands/index"
+            "link": "/template/packages/cli/src/commands"
           },
           {
             "text": "Input.meta.tsx",
@@ -1701,7 +1700,7 @@ export default defineConfig({
           },
           {
             "text": "preview.ts",
-            "link": "/template/packages/ui/.storybook/preview"
+            "link": "/template/packages/ui/storybook/preview"
           },
           {
             "text": "Progress.meta.tsx",
@@ -1749,11 +1748,11 @@ export default defineConfig({
             "items": [
               {
                 "text": "index.ts",
-                "link": "/template/packages/cli/src/index"
+                "link": "/template/packages/cli/src"
               },
               {
                 "text": "index.ts",
-                "link": "/template/packages/ui/src/index"
+                "link": "/template/packages/ui/src"
               },
               {
                 "text": "main.ts",
@@ -1761,7 +1760,7 @@ export default defineConfig({
               },
               {
                 "text": "main.ts",
-                "link": "/template/packages/ui/.storybook/main"
+                "link": "/template/packages/ui/storybook/main"
               },
               {
                 "text": "vite.config.ts",

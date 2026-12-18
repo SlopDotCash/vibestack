@@ -9,11 +9,11 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # registry.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/registry.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts","kind":"TypeScript","revision":"e12dcfdc461d","exportedCount":25,"internalCount":36,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["DEFAULT_MANIFEST_PATH","auditExternalServices","computeContractHash","loadManifest","resolveManifestStatus"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["DEFAULT_MANIFEST_PATH","EmulatorEntry","loadManifest"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["DEFAULT_MANIFEST_PATH","readPnpmWorkspaceDirs"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["readPnpmWorkspaceDirs"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/registry.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts","kind":"TypeScript","revision":"e12dcfdc461d","exportedCount":25,"internalCount":36,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["DEFAULT_MANIFEST_PATH","auditExternalServices","computeContractHash","loadManifest","resolveManifestStatus"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["DEFAULT_MANIFEST_PATH","EmulatorEntry","loadManifest"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["DEFAULT_MANIFEST_PATH","readPnpmWorkspaceDirs"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["readPnpmWorkspaceDirs"]}]}} />
 
 ### EmulatorEntry
 
-*Data Shape* · [registry.ts:28–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L28-L44)
+*Data Shape* · [registry.ts:28–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L28-L44)
 
 Single emulated external service entry recorded in `emulators/manifest.json`.
 
@@ -37,7 +37,7 @@ Single emulated external service entry recorded in `emulators/manifest.json`.
 
 ### EmulatorManifest
 
-*Data Shape* · [registry.ts:47–54](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L47-L54)
+*Data Shape* · [registry.ts:47–54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L47-L54)
 
 Root manifest schema persisted at `emulators/manifest.json`.
 
@@ -50,7 +50,7 @@ Root manifest schema persisted at `emulators/manifest.json`.
 
 ### ResolvedEmulatorEntry
 
-*Data Shape* · [registry.ts:57–62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L57-L62)
+*Data Shape* · [registry.ts:57–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L57-L62)
 
 Entry decorated with live hash resolution and staleness diagnostics.
 
@@ -63,7 +63,7 @@ Entry decorated with live hash resolution and staleness diagnostics.
 
 ### ResolvedManifestStatus
 
-*Data Shape* · [registry.ts:65–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L65-L75)
+*Data Shape* · [registry.ts:65–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L65-L75)
 
 Summary of resolved verification statuses across all manifest entries.
 
@@ -76,7 +76,7 @@ Summary of resolved verification statuses across all manifest entries.
 
 ### ExternalServiceReference
 
-*Data Shape* · [registry.ts:358–364](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L358-L364)
+*Data Shape* · [registry.ts:358–364](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L358-L364)
 
 Single external-service reference discovered in source code.
 
@@ -90,7 +90,7 @@ Single external-service reference discovered in source code.
 
 ### AuditedExternalService
 
-*Data Shape* · [registry.ts:367–372](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L367-L372)
+*Data Shape* · [registry.ts:367–372](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L367-L372)
 
 Aggregated external service finding cross-referenced against `emulators/manifest.json`.
 
@@ -103,7 +103,7 @@ Aggregated external service finding cross-referenced against `emulators/manifest
 
 ### ExternalServiceAudit
 
-*Data Shape* · [registry.ts:375–385](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L375-L385)
+*Data Shape* · [registry.ts:375–385](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L375-L385)
 
 Full result returned by \{@link auditExternalServices\}.
 
@@ -121,7 +121,7 @@ Full result returned by \{@link auditExternalServices\}.
 
 ### AuditExternalServicesOptions
 
-*Data Shape* · [registry.ts:388–396](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L388-L396)
+*Data Shape* · [registry.ts:388–396](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L388-L396)
 
 Options for \{@link auditExternalServices\}.
 
@@ -134,7 +134,7 @@ Options for \{@link auditExternalServices\}.
 
 ### FetchEmulatorLike
 
-*Data Shape* · [registry.ts:1653–1659](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1653-L1659)
+*Data Shape* · [registry.ts:1653–1659](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1653-L1659)
 
 Minimal Fetch-compatible handler interface matching `@emulators/core` and Web Fetch emulators.
 
@@ -148,7 +148,7 @@ Minimal Fetch-compatible handler interface matching `@emulators/core` and Web Fe
 
 ### WrapEmulateServiceOptions
 
-*Data Shape* · [registry.ts:1665–1669](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1665-L1669)
+*Data Shape* · [registry.ts:1665–1669](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1665-L1669)
 
 Options for \{@link wrapEmulateService\}.
 
@@ -160,7 +160,7 @@ Options for \{@link wrapEmulateService\}.
 
 ### WrappedEmulateService
 
-*Data Shape* · [registry.ts:1672–1674](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1672-L1674)
+*Data Shape* · [registry.ts:1672–1674](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1672-L1674)
 
 Running Vibestack-wrapped server over an external Fetch/`vercel-labs/emulate` handler.
 
@@ -172,14 +172,14 @@ Running Vibestack-wrapped server over an external Fetch/`vercel-labs/emulate` ha
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`EmulatorKind`** | type | `"http" \| "website" \| "ws" \| "grpc" \| "llm" \| "voice" \| "image" \| "maps" \| "custom"` | [registry.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L23) |
-| **`EmulatorProvider`** | type | "emulate-builtin", "vibestack-custom", "local-model", or "canned-fixture" | [registry.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L24) |
-| **`EmulatorVerificationStatus`** | type | "verified", "unverified", or "stale" | [registry.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L25) |
-| **`EmulateServiceInput`** | type | Function or object accepted by \{@link wrapEmulateService\}. (function returning `Response` or `Promise<Response>)` or [`FetchEmulatorLike`](#fetchemulatorlike)) | [registry.ts:1662](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1662) |
+| **`EmulatorKind`** | type | `"http" \| "website" \| "ws" \| "grpc" \| "llm" \| "voice" \| "image" \| "maps" \| "custom"` | [registry.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L23) |
+| **`EmulatorProvider`** | type | "emulate-builtin", "vibestack-custom", "local-model", or "canned-fixture" | [registry.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L24) |
+| **`EmulatorVerificationStatus`** | type | "verified", "unverified", or "stale" | [registry.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L25) |
+| **`EmulateServiceInput`** | type | Function or object accepted by \{@link wrapEmulateService\}. (function returning `Response` or `Promise<Response>)` or [`FetchEmulatorLike`](#fetchemulatorlike)) | [registry.ts:1662](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1662) |
 
 ### DEFAULT_MANIFEST_PATH
 
-*Exported Function* · [registry.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L21)
+*Exported Function* · [registry.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L21)
 
 Default manifest location relative to project root.
 
@@ -189,7 +189,7 @@ Sets the default manifest path (`DEFAULT_MANIFEST_PATH`) to "emulators/manifest.
 
 ### loadManifest
 
-*Exported Function* · [registry.ts:171–195](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L171-L195)
+*Exported Function* · [registry.ts:171–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L171-L195)
 
 Load and validate `emulators/manifest.json` (returning an empty manifest if absent).
 
@@ -245,7 +245,7 @@ flowchart TD
 
 ### saveManifest
 
-*Exported Function* · [registry.ts:198–214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L198-L214)
+*Exported Function* · [registry.ts:198–214](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L198-L214)
 
 Atomically write `emulators/manifest.json` with deterministically sorted entries.
 
@@ -264,7 +264,7 @@ Takes `root` (text), `manifest` ([`EmulatorManifest`](#emulatormanifest)), and o
 
 ### upsertManifestEntry
 
-*Exported Function* · [registry.ts:217–227](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L217-L227)
+*Exported Function* · [registry.ts:217–227](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L217-L227)
 
 Return a new manifest with `entry` inserted or replacing the existing entry for `entry.service`.
 
@@ -281,7 +281,7 @@ Takes `manifest` ([`EmulatorManifest`](#emulatormanifest)) and `entry` ([`Emulat
 
 ### computeContractHash
 
-*Exported Function* · [registry.ts:283–285](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L283-L285)
+*Exported Function* · [registry.ts:283–285](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L283-L285)
 
 Compute deterministic SHA-256 hash over an emulator's source/fixture files relative to `root`.
 
@@ -291,7 +291,7 @@ Returns `inspectContractFiles(root, files).contractHash`.
 
 ### resolveManifestStatus
 
-*Exported Function* · [registry.ts:292–351](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L292-L351)
+*Exported Function* · [registry.ts:292–351](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L292-L351)
 
 Resolve every manifest entry against current files on disk. Any `"verified"` entry whose current `contractHash` differs from its stored `contractHash` (or whose referenced files are missing) automatically resolves to `"stale"`.
 
@@ -311,7 +311,7 @@ Takes `root` (text), `manifest` ([`EmulatorManifest`](#emulatormanifest)), and o
 
 ### readPnpmWorkspaceDirs
 
-*Exported Function* · [registry.ts:733–754](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L733-L754)
+*Exported Function* · [registry.ts:733–754](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L733-L754)
 
 Takes `root` (text); returns optional list of text.
 
@@ -363,13 +363,13 @@ Validates conditions and iterates over entries across 8 steps.
 
 ### stripCommentsPreservingLines
 
-*Exported Function* · [registry.ts:1192–1395](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1192-L1395)
+*Exported Function* · [registry.ts:1192–1395](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1192-L1395)
 
 Takes `content` (text) and optional `ext` (text); returns list of text.
 
 ### auditExternalServices
 
-*Exported Function* · [registry.ts:1414–1646](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1414-L1646)
+*Exported Function* · [registry.ts:1414–1646](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1414-L1646)
 
 Takes `root` (text) and optional `options` ([`AuditExternalServicesOptions`](#auditexternalservicesoptions)); returns [`ExternalServiceAudit`](#externalserviceaudit).
 
@@ -388,7 +388,7 @@ sequenceDiagram
 
 ### wrapEmulateService
 
-*Exported Function* · [registry.ts:1759–1784](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1759-L1784)
+*Exported Function* · [registry.ts:1759–1784](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1759-L1784)
 
 Wrap a `vercel-labs/emulate` (`@emulators/core`) or standard Web Fetch emulator handler inside Vibestack's loopback HTTP server, adding `/__control/*`, [`FaultArmory`](/packages/vibestack/src/emulate/server#faultarmory), [`RequestLog`](/packages/vibestack/src/emulate/server#requestlog), and namespace headers.
 
@@ -413,7 +413,7 @@ Takes `config` ([`WrapEmulateServiceOptions`](#wrapemulateserviceoptions)); asyn
 
 #### normalizeRelPosix
 
-*Internal Helper* · [registry.ts:81–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L81-L83)
+*Internal Helper* · [registry.ts:81–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L81-L83)
 
 Takes `file` (text); returns text.
 
@@ -421,7 +421,7 @@ Delegates to `file.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, ""
 
 #### validateEntry
 
-*Internal Helper* · [registry.ts:85–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L85-L154)
+*Internal Helper* · [registry.ts:85–154](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L85-L154)
 
 Takes `raw`, `index` (number), and `source` (text); returns [`EmulatorEntry`](#emulatorentry).
 
@@ -505,7 +505,7 @@ flowchart TD
 
 #### normalizeOptionalStringList
 
-*Internal Helper* · [registry.ts:156–168](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L156-L168)
+*Internal Helper* · [registry.ts:156–168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L156-L168)
 
 Takes `raw`, `fieldName` (text), `source` (text), and `transform` (function returning text); returns optional list of text.
 
@@ -513,7 +513,7 @@ Returns nothing (`undefined`) if the raw is missing, throws an error (`${source}
 
 #### resolveSafeContractPath
 
-*Internal Helper* · [registry.ts:229–256](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L229-L256)
+*Internal Helper* · [registry.ts:229–256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L229-L256)
 
 Takes `resolvedRoot` (text) and `rel` (text); returns text.
 
@@ -567,7 +567,7 @@ flowchart TD
 
 #### inspectContractFiles
 
-*Internal Helper* · [registry.ts:258–280](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L258-L280)
+*Internal Helper* · [registry.ts:258–280](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L258-L280)
 
 Takes `root` (text) and `files` (list of text); returns `{ readonly contractHash: string; readonly missingFiles: readonly string[]; }`.
 
@@ -590,7 +590,7 @@ Takes `root` (text) and `files` (list of text); returns `{ readonly contractHash
 
 #### SWIFT_SDK_TO_SERVICE
 
-*Configuration Table* · [registry.ts:528–532](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L528-L532)
+*Configuration Table* · [registry.ts:528–532](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L528-L532)
 
 | Key | Value |
 | :--- | :--- |
@@ -600,7 +600,7 @@ Takes `root` (text) and `files` (list of text); returns `{ readonly contractHash
 
 #### normalizeServiceSlug
 
-*Internal Helper* · [registry.ts:560–566](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L560-L566)
+*Internal Helper* · [registry.ts:560–566](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L560-L566)
 
 Takes `raw` (text); returns text.
 
@@ -608,7 +608,7 @@ Delegates to `raw .toLowerCase() .replaceAll("_", "-") .replace(/[^a-z0-9-]+/g, 
 
 #### inferServiceFromSdk
 
-*Internal Helper* · [registry.ts:568–576](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L568-L576)
+*Internal Helper* · [registry.ts:568–576](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L568-L576)
 
 Takes `specifier` (text); returns optional text.
 
@@ -648,7 +648,7 @@ flowchart TD
 
 #### inferServiceFromKotlinImport
 
-*Internal Helper* · [registry.ts:596–601](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L596-L601)
+*Internal Helper* · [registry.ts:596–601](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L596-L601)
 
 Takes `importPath` (text); returns optional text.
 
@@ -658,7 +658,7 @@ Takes `importPath` (text); returns optional text.
 
 #### inferHttpClientFromKotlinImport
 
-*Internal Helper* · [registry.ts:603–608](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L603-L608)
+*Internal Helper* · [registry.ts:603–608](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L603-L608)
 
 Takes `importPath` (text); returns optional text.
 
@@ -685,7 +685,7 @@ Returns "okhttp3" if the import path is "okhttp3" or the import path starts with
 
 #### isReservedRfc2606Host
 
-*Internal Helper* · [registry.ts:612–630](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L612-L630)
+*Internal Helper* · [registry.ts:612–630](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L612-L630)
 
 Takes `lowerHost` (text); returns yes/no flag.
 
@@ -693,7 +693,7 @@ Returns whether the lower host is "invalid" or the lower host ends with ".invali
 
 #### isIgnoredHost
 
-*Internal Helper* · [registry.ts:632–639](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L632-L639)
+*Internal Helper* · [registry.ts:632–639](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L632-L639)
 
 Takes `lowerHost` (text) and `ignoreHosts` (list of text); returns yes/no flag.
 
@@ -704,7 +704,7 @@ Takes `lowerHost` (text) and `ignoreHosts` (list of text); returns yes/no flag.
 
 #### isIgnoredDir
 
-*Internal Helper* · [registry.ts:641–647](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L641-L647)
+*Internal Helper* · [registry.ts:641–647](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L641-L647)
 
 Takes `relPath` (text) and `ignoreDirs` (list of text); returns yes/no flag.
 
@@ -715,7 +715,7 @@ Takes `relPath` (text) and `ignoreDirs` (list of text); returns yes/no flag.
 
 #### inferServiceFromHost
 
-*Internal Helper* · [registry.ts:649–664](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L649-L664)
+*Internal Helper* · [registry.ts:649–664](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L649-L664)
 
 Takes `hostname` (text), `pathname` (text), and `ignoreHosts` (list of text); returns optional text.
 
@@ -757,7 +757,7 @@ flowchart TD
 
 #### inferServiceFromEnv
 
-*Internal Helper* · [registry.ts:666–674](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L666-L674)
+*Internal Helper* · [registry.ts:666–674](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L666-L674)
 
 Takes `envVar` (text); returns text.
 
@@ -765,7 +765,7 @@ Calls `envVar .replace(/^(?:VITE|NEXT_PUBLIC|PUBLIC)_/, "") .replace( /_(?:API_K
 
 #### parsePnpmWorkspaceGlobs
 
-*Internal Helper* · [registry.ts:676–708](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L676-L708)
+*Internal Helper* · [registry.ts:676–708](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L676-L708)
 
 Takes `root` (text); returns optional `{ readonly includes: string[]; readonly excludes: string[]; }`.
 
@@ -822,7 +822,7 @@ flowchart TD
 
 #### expandWorkspacePattern
 
-*Internal Helper* · [registry.ts:710–731](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L710-L731)
+*Internal Helper* · [registry.ts:710–731](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L710-L731)
 
 Takes `root` (text) and `pattern` (text); returns list of text.
 
@@ -863,7 +863,7 @@ flowchart TD
 
 #### parseFoundrySrcDir
 
-*Internal Helper* · [registry.ts:756–765](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L756-L765)
+*Internal Helper* · [registry.ts:756–765](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L756-L765)
 
 Takes `root` (text); returns text.
 
@@ -893,7 +893,7 @@ flowchart TD
 
 #### parseGradleIncludedModules
 
-*Internal Helper* · [registry.ts:767–786](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L767-L786)
+*Internal Helper* · [registry.ts:767–786](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L767-L786)
 
 Takes `root` (text); returns list of text.
 
@@ -926,7 +926,7 @@ flowchart TD
 
 #### discoverSrcDirs
 
-*Internal Helper* · [registry.ts:797–892](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L797-L892)
+*Internal Helper* · [registry.ts:797–892](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L797-L892)
 
 Takes `root` (text) and `ignoreDirs` (list of text); returns list of text.
 
@@ -973,7 +973,7 @@ Takes `root` (text) and `ignoreDirs` (list of text); returns list of text.
 
 #### walkSourceFiles
 
-*Internal Helper* · [registry.ts:894–915](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L894-L915)
+*Internal Helper* · [registry.ts:894–915](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L894-L915)
 
 Takes `root` (text), `relDir` (text), `ignoreDirs` (list of text), and `out` (list of text).
 
@@ -1010,7 +1010,7 @@ flowchart TD
 
 #### matchCharLiteralEnd
 
-*Internal Helper* · [registry.ts:1031–1046](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1031-L1046)
+*Internal Helper* · [registry.ts:1031–1046](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1031-L1046)
 
 Takes `line` (text) and `idx` (number); returns optional number.
 
@@ -1052,7 +1052,7 @@ flowchart TD
 
 #### stripNestedCStyleCommentsPreservingLines
 
-*Internal Helper* · [registry.ts:1048–1170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1048-L1170)
+*Internal Helper* · [registry.ts:1048–1170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1048-L1170)
 
 Takes `content` (text) and `ext` (text); returns list of text.
 
@@ -1116,7 +1116,7 @@ Takes `content` (text) and `ext` (text); returns list of text.
 
 #### entryCoversService
 
-*Internal Helper* · [registry.ts:1397–1407](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1397-L1407)
+*Internal Helper* · [registry.ts:1397–1407](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1397-L1407)
 
 Takes `entry` ([`ResolvedEmulatorEntry`](#resolvedemulatorentry)), `service` (text), and `refs` (list of [`ExternalServiceReference`](#externalservicereference)); returns yes/no flag.
 
@@ -1147,7 +1147,7 @@ flowchart TD
 
 #### toFetchHandler
 
-*Internal Helper* · [registry.ts:1676–1681](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1676-L1681)
+*Internal Helper* · [registry.ts:1676–1681](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1676-L1681)
 
 Takes `target` (`EmulateServiceInput`); returns [`FetchEmulatorLike`](#fetchemulatorlike).
 
@@ -1155,7 +1155,7 @@ Returns `{ fetch: target }` when the target is a function, otherwise returns the
 
 #### writeFetchResponse
 
-*Internal Helper* · [registry.ts:1683–1736](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1683-L1736)
+*Internal Helper* · [registry.ts:1683–1736](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1683-L1736)
 
 Takes `fetchRes` (`Response`) and `outgoing` (`ServerResponse`).
 
@@ -1221,7 +1221,7 @@ flowchart TD
 
 #### toWebRequest
 
-*Internal Helper* · [registry.ts:1738–1753](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1738-L1753)
+*Internal Helper* · [registry.ts:1738–1753](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/emulate/registry.ts#L1738-L1753)
 
 Takes `parsed` ([`ParsedRequest`](/packages/vibestack/src/emulate/server#parsedrequest)) and `origin` (text); returns [`Request`](/examples/fullstack/src/protocol).
 

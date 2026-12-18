@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
 
 # _helpers.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/test/_helpers.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts","kind":"TypeScript","revision":"d217575f039e","exportedCount":12,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/targets/test/_wire.ts","route":"/packages/vibestack/src/targets/test/_wire","symbols":["makeTestOwnerConfig","writeEmittedFiles"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/test/_helpers.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts","kind":"TypeScript","revision":"d217575f039e","exportedCount":12,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/targets/test/_wire.ts","route":"/packages/vibestack/src/targets/test/_wire","symbols":["makeTestOwnerConfig","writeEmittedFiles"]}]}} />
 
 ## Architecture
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ### fixtureCitation
 
-*Exported Function* · [_helpers.ts:14–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L14-L16)
+*Exported Function* · [_helpers.ts:14–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L14-L16)
 
 Takes `spec` (text) and `heading` (text); returns text.
 
@@ -34,7 +34,7 @@ Returns ``${spec}, ${JSON.stringify(heading)}``.
 
 ### writeTestFiles
 
-*Exported Function* · [_helpers.ts:18–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L18-L24)
+*Exported Function* · [_helpers.ts:18–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L18-L24)
 
 Takes `root` (text) and `files` (map from text to text).
 
@@ -45,7 +45,7 @@ Takes `root` (text) and `files` (map from text to text).
 
 ### createTempTracker
 
-*Exported Function* · [_helpers.ts:26–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L26-L40)
+*Exported Function* · [_helpers.ts:26–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L26-L40)
 
 Returns `{ makeTempDir(prefix: string): string; cleanup(): void; }`.
 
@@ -64,7 +64,7 @@ Returns `{ makeTempDir(prefix: string): string; cleanup(): void; }`.
 
 ### makeTestMemory
 
-*Exported Function* · [_helpers.ts:42–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L42-L44)
+*Exported Function* · [_helpers.ts:42–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L42-L44)
 
 Takes `root` (text); returns [`Memory`](/packages/vibestack/src/cache#memory).
 
@@ -72,7 +72,7 @@ Returns `{ root, fresh: false, used: new Set<string>() }`.
 
 ### makeTestOwnerConfig
 
-*Exported Function* · [_helpers.ts:46–63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L46-L63)
+*Exported Function* · [_helpers.ts:46–63](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L46-L63)
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)), `types` (`Exclude<TypesStageMode, "auto">`), `tests` (`Exclude<TestsStageMode, "auto">`), and optional `overrides` (`Partial<ResolvedOwnerConfig>`); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
 
@@ -80,7 +80,7 @@ Returns an object containing `area`, `dir`, `lang`, `runtime`, and `faces`.
 
 ### canonicalWireJson
 
-*Exported Function* · [_helpers.ts:65–74](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L65-L74)
+*Exported Function* · [_helpers.ts:65–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L65-L74)
 
 Takes `value`; returns text.
 
@@ -122,7 +122,7 @@ Validates conditions across 6 steps.
 
 ### typecheckSpecsWithQuint
 
-*Exported Function* · [_helpers.ts:76–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L76-L97)
+*Exported Function* · [_helpers.ts:76–97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L76-L97)
 
 Takes `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `dir` (text), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `{ irs: Map<string, any>; mainTyped: any; }`.
 
@@ -181,7 +181,7 @@ Returns `irs` and `mainTyped`.
 
 ### compileSpecsWithQuint
 
-*Exported Function* · [_helpers.ts:99–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L99-L112)
+*Exported Function* · [_helpers.ts:99–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L99-L112)
 
 Takes `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `dir` (text), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `{ models: Map<string, Model>; mainTyped: any; }`.
 
@@ -231,7 +231,7 @@ Returns `models` and `mainTyped`.
 
 ### compileSpecMarkdown
 
-*Exported Function* · [_helpers.ts:114–129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L114-L129)
+*Exported Function* · [_helpers.ts:114–129](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L114-L129)
 
 Takes `makeTempDir` (function returning text), [`specName`](/packages/vibestack/src/parse#specname) (text), `specMd` (text), `prefix` (text), and optional `relFile` (text); asynchronously returns `{ specs: Spec[]; models: Map<string, Model>; model: Model; }`.
 
@@ -254,7 +254,7 @@ Validates conditions across 8 steps.
 
 ### writeEmittedFiles
 
-*Exported Function* · [_helpers.ts:131–137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L131-L137)
+*Exported Function* · [_helpers.ts:131–137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L131-L137)
 
 Takes [`genDir`](/packages/vibestack/src/units#gendir) (text) and `files` (list of `{ path: string; content: string }`).
 
@@ -265,7 +265,7 @@ Takes [`genDir`](/packages/vibestack/src/units#gendir) (text) and `files` (list 
 
 ### loadGeneratedTsModule
 
-*Exported Function* · [_helpers.ts:139–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L139-L154)
+*Exported Function* · [_helpers.ts:139–154](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/test/_helpers.ts#L139-L154)
 
 Takes `dir` (text), `models` (map from text to [`Model`](/packages/vibestack/src/gen#model)), and `mainModule` (text); asynchronously returns map from text to any value.
 

@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Holds shared validation, redaction and size-limit helpers so the Durable Object worker can safely handle assistant input and state.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts","kind":"TypeScript","revision":"85f067f61411","exportedCount":17,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["PublicAssistantState","RedactedEffect","loadAssistantColdStateStrict","redactEffect","toPublicState"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts","kind":"TypeScript","revision":"85f067f61411","exportedCount":17,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["PublicAssistantState","RedactedEffect","loadAssistantColdStateStrict","redactEffect","toPublicState"]}]}} />
 
 ## Architecture
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ### PublicAssistantState
 
-*Data Shape* · [lib.ts:8–22](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L8-L22)
+*Data Shape* · [lib.ts:8–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L8-L22)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -50,7 +50,7 @@ flowchart LR
 
 ### ValidatedHearInput
 
-*Data Shape* · [lib.ts:24–28](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L24-L28)
+*Data Shape* · [lib.ts:24–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L24-L28)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -62,14 +62,14 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`RedactedEffect`** | type | `{ readonly tag: "Said"; readonly text: string } \| { readonly tag: "Filled"; readonly page: Model.Page; readonly cardRedacted: true } \| { readonly tag: "Submitted"; readonly page: Model.Page; readonly amount: number }` | [lib.ts:3–6](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L3-L6) |
-| **`CorruptStateError`** | class | `extends Error` | [lib.ts:34–39](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L34-L39) |
+| **`RedactedEffect`** | type | `{ readonly tag: "Said"; readonly text: string } \| { readonly tag: "Filled"; readonly page: Model.Page; readonly cardRedacted: true } \| { readonly tag: "Submitted"; readonly page: Model.Page; readonly amount: number }` | [lib.ts:3–6](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L3-L6) |
+| **`CorruptStateError`** | class | `extends Error` | [lib.ts:34–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L34-L39) |
 
 ## Public API
 
 ### MAX_BODY_BYTES
 
-*Exported Function* · [lib.ts:30](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L30)
+*Exported Function* · [lib.ts:30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L30)
 
 Returns `16384`.
 
@@ -77,7 +77,7 @@ Sets the maximum body bytes (`MAX_BODY_BYTES`) to `16_384`.
 
 ### MAX_CARD_LENGTH
 
-*Exported Function* · [lib.ts:31](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L31)
+*Exported Function* · [lib.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L31)
 
 Returns `128`.
 
@@ -85,7 +85,7 @@ Sets the maximum card length (`MAX_CARD_LENGTH`) to 128.
 
 ### SAFE_SESSION
 
-*Exported Function* · [lib.ts:32](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L32)
+*Exported Function* · [lib.ts:32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L32)
 
 Returns `RegExp`.
 
@@ -93,7 +93,7 @@ Sets the safe session (`SAFE_SESSION`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 ### isRecord
 
-*Exported Function* · [lib.ts:41–42](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L41-L42)
+*Exported Function* · [lib.ts:41–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L41-L42)
 
 Takes `value`; returns yes/no flag.
 
@@ -101,7 +101,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 ### isJsonContentType
 
-*Exported Function* · [lib.ts:44–47](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L44-L47)
+*Exported Function* · [lib.ts:44–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L44-L47)
 
 Takes `header` (text or none); returns yes/no flag.
 
@@ -109,7 +109,7 @@ Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized
 
 ### isPage
 
-*Exported Function* · [lib.ts:49–50](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L49-L50)
+*Exported Function* · [lib.ts:49–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L49-L50)
 
 Takes `value`; returns yes/no flag.
 
@@ -117,7 +117,7 @@ Returns value === "Unknown" || value === "Genuine" || value === "Lookalike.
 
 ### isSaid
 
-*Exported Function* · [lib.ts:52–53](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L52-L53)
+*Exported Function* · [lib.ts:52–53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L52-L53)
 
 Takes `value`; returns yes/no flag.
 
@@ -125,7 +125,7 @@ Returns value === "begin" || value === "confirm" || value === "decline" || value
 
 ### redactEffect
 
-*Exported Function* · [lib.ts:55–64](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L55-L64)
+*Exported Function* · [lib.ts:55–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L55-L64)
 
 Takes `effect` (`Model.Effect`); returns `RedactedEffect`.
 
@@ -135,7 +135,7 @@ Takes `effect` (`Model.Effect`); returns `RedactedEffect`.
 
 ### parseRedactedEffect
 
-*Exported Function* · [lib.ts:66–83](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L66-L83)
+*Exported Function* · [lib.ts:66–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L66-L83)
 
 Takes `raw`; returns optional `RedactedEffect`.
 
@@ -175,7 +175,7 @@ Validates conditions across 4 steps.
 
 ### toPublicState
 
-*Exported Function* · [lib.ts:85–102](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L85-L102)
+*Exported Function* · [lib.ts:85–102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L85-L102)
 
 Takes `state` (`Model.Assistant`) and `done` (list of `RedactedEffect`); returns [`PublicAssistantState`](#publicassistantstate).
 
@@ -183,7 +183,7 @@ Returns an object containing `seen`, `phase`, `budget`, and `page`.
 
 ### authenticateAssistantSender
 
-*Exported Function* · [lib.ts:125–172](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L125-L172)
+*Exported Function* · [lib.ts:125–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L125-L172)
 
 Takes `rawTokens` (optional text) and `authHeader` (text or none); asynchronously returns `{ readonly ok: true; readonly by: Model.Actor; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }`.
 
@@ -249,7 +249,7 @@ Validates conditions and iterates over entries across 9 steps.
 
 ### validateHearPayload
 
-*Exported Function* · [lib.ts:174–224](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L174-L224)
+*Exported Function* · [lib.ts:174–224](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L174-L224)
 
 Takes `payload`; returns `{ readonly ok: true; readonly input: ValidatedHearInput; } | { readonly ok: false; readonly status: 400 | 403; readonly error: string; }`.
 
@@ -317,7 +317,7 @@ Validates conditions across 9 steps.
 
 ### loadAssistantColdStateStrict
 
-*Exported Function* · [lib.ts:226–317](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L226-L317)
+*Exported Function* · [lib.ts:226–317](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L226-L317)
 
 Takes `rawState`, `doneRows` (list of `{ readonly entry: string }`), `receiptRows` (list of `{ readonly delivery: number }`), `legacyDone`, and `legacyReceipts`; returns `{ readonly state: Model.Assistant; readonly restarted: boolean; readonly done: RedactedEffect[]; readonly receipts: Set<number>; readonly migratedDone: RedactedEffect[]; readonly …`.
 
@@ -364,7 +364,7 @@ Iterates over entries and validates conditions across 14 steps.
 
 #### ParsedTokenTable
 
-*Data Shape* · [lib.ts:118–121](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L118-L121)
+*Data Shape* · [lib.ts:118–121](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L118-L121)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -377,7 +377,7 @@ Iterates over entries and validates conditions across 14 steps.
 
 #### sha256
 
-*Internal Helper* · [lib.ts:106–107](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L106-L107)
+*Internal Helper* · [lib.ts:106–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L106-L107)
 
 Takes `text` (text); asynchronously returns `Uint8Array<ArrayBufferLike>`.
 
@@ -385,7 +385,7 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 #### equalDigest
 
-*Internal Helper* · [lib.ts:109–116](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L109-L116)
+*Internal Helper* · [lib.ts:109–116](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/deploy/lib.ts#L109-L116)
 
 Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns yes/no flag.
 

@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Implements the Cloudflare Durable Object that persists dashboard tracker state in SQL tables and serves chat tasks when the dashboard is deployed.
 
-<ModuleBanner {...{"sourcePath":"examples/dashboard/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts","kind":"TypeScript","revision":"81ede11aee17","exportedCount":11,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/dashboard/deploy/worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts","kind":"TypeScript","revision":"81ede11aee17","exportedCount":11,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -33,7 +33,7 @@ classDiagram
 
 ### TrackerDO
 
-*Class* · [worker.ts:136–337](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L136-L337)
+*Class* · [worker.ts:136–337](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L136-L337)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -44,7 +44,7 @@ classDiagram
 
 ### TrackerDO.hasTables
 
-*Exported Function* · [worker.ts:140–152](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L140-L152)
+*Exported Function* · [worker.ts:140–152](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L140-L152)
 
 Returns yes/no flag.
 
@@ -78,7 +78,7 @@ Returns false.
 
 ### TrackerDO.ensureTables
 
-*Exported Function* · [worker.ts:154–166](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L154-L166)
+*Exported Function* · [worker.ts:154–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L154-L166)
 
 Validates conditions across 5 steps.
 
@@ -94,7 +94,7 @@ Validates conditions across 5 steps.
 
 ### TrackerDO.writeTrackerMeta
 
-*Exported Function* · [worker.ts:169–178](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L169-L178)
+*Exported Function* · [worker.ts:169–178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L169-L178)
 
 spec/kernel.md, "Story: An ID is never issued twice"
 
@@ -104,7 +104,7 @@ Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO tracker_meta (id, task
 
 ### TrackerDO.writeProjectsMeta
 
-*Exported Function* · [worker.ts:180–185](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L180-L185)
+*Exported Function* · [worker.ts:180–185](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L180-L185)
 
 Takes `projects` (`Projects.Registry`).
 
@@ -112,7 +112,7 @@ Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO projects_meta (id, sta
 
 ### TrackerDO.ensureLoaded
 
-*Exported Function* · [worker.ts:187–247](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L187-L247)
+*Exported Function* · [worker.ts:187–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L187-L247)
 
 Takes `createIfMissing` (yes/no flag); returns [`DashboardState`](#dashboardstate).
 
@@ -189,7 +189,7 @@ Validates conditions across 15 steps.
 
 ### TrackerDO.getState
 
-*Exported Function* · [worker.ts:249–251](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L249-L251)
+*Exported Function* · [worker.ts:249–251](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L249-L251)
 
 Asynchronously returns [`DashboardState`](#dashboardstate).
 
@@ -197,7 +197,7 @@ Delegates to `this.ensureLoaded(false)`.
 
 ### TrackerDO.chatTasks
 
-*Exported Function* · [worker.ts:254–256](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L254-L256)
+*Exported Function* · [worker.ts:254–256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L254-L256)
 
 spec/kernel.md, "Story: A list page never comes up empty"
 
@@ -207,7 +207,7 @@ Delegates to `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
 ### TrackerDO.purgeSmoke
 
-*Exported Function* · [worker.ts:258–262](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L258-L262)
+*Exported Function* · [worker.ts:258–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L258-L262)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -219,7 +219,7 @@ Delegates to `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
 ### TrackerDO.alarm
 
-*Exported Function* · [worker.ts:264–268](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L264-L268)
+*Exported Function* · [worker.ts:264–268](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L264-L268)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -231,7 +231,7 @@ Delegates to `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
 ### TrackerDO.applyEvent
 
-*Exported Function* · [worker.ts:270–336](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L270-L336)
+*Exported Function* · [worker.ts:270–336](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L270-L336)
 
 Takes `room` (text), `payload`, and `by` (text); asynchronously returns `EventResult`.
 
@@ -290,7 +290,7 @@ Validates conditions and handles failures across 14 steps.
 
 #### DashboardState
 
-*Data Shape* · [worker.ts:22–25](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L22-L25)
+*Data Shape* · [worker.ts:22–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L22-L25)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -301,7 +301,7 @@ Validates conditions and handles failures across 14 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`EventResult`** | type | `{ readonly ok: true; readonly target: "tracker"; readonly tracker: TrackerModel.Tracker… \| { readonly ok: true; readonly target: "projects"; readonly projects: Projects.Registry;… \| { readonly ok: false; readonly status: 400 \| 403 \| 409; readonly error: string; }` | [worker.ts:27–43](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L27-L43) |
+| **`EventResult`** | type | `{ readonly ok: true; readonly target: "tracker"; readonly tracker: TrackerModel.Tracker… \| { readonly ok: true; readonly target: "projects"; readonly projects: Projects.Registry;… \| { readonly ok: false; readonly status: 400 \| 403 \| 409; readonly error: string; }` | [worker.ts:27–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L27-L43) |
 
 :::
 
@@ -309,7 +309,7 @@ Validates conditions and handles failures across 14 steps.
 
 #### securityHeaders
 
-*Configuration Table* · [worker.ts:47–51](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L47-L51)
+*Configuration Table* · [worker.ts:47–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L47-L51)
 
 | Key | Value |
 | :--- | :--- |
@@ -319,7 +319,7 @@ Validates conditions and handles failures across 14 steps.
 
 #### jsonResponse
 
-*Internal Helper* · [worker.ts:65–66](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L65-L66)
+*Internal Helper* · [worker.ts:65–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L65-L66)
 
 Takes `body` and optional `status` (number); returns `Response`.
 
@@ -327,7 +327,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 #### readJsonBounded
 
-*Internal Helper* · [worker.ts:92–134](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L92-L134)
+*Internal Helper* · [worker.ts:92–134](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/worker.ts#L92-L134)
 
 Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
 

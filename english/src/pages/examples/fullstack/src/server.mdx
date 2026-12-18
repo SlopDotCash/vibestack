@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Implements the Vibe server that listens for connections and serves the todo protocol, rejecting invalid state files.
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/src/server.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe","kind":"VibeLang","revision":"6b3c0c307bb3","exportedCount":3,"internalCount":11,"uiCount":0,"testCount":3,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/server.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe","kind":"VibeLang","revision":"6b3c0c307bb3","exportedCount":3,"internalCount":11,"uiCount":0,"testCount":3,"usedBy":[]}} />
 
 ## Architecture
 
@@ -38,13 +38,13 @@ flowchart LR
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`NotAStateFile`** | payload `{ file: string; cause: unknown }` | [server.vibe:78](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L78) |
+| **`NotAStateFile`** | payload `{ file: string; cause: unknown }` | [server.vibe:78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L78) |
 
 ## Public API
 
 ### node.listening
 
-*Exported Function* · [server.vibe:10–12](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L10-L12)
+*Exported Function* · [server.vibe:10–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L10-L12)
 
 Takes `port` (number) and optional `create`.
 
@@ -52,7 +52,7 @@ Delegates to `NodeHttpServer.layer(create, { port, host: "127.0.0.1", gracefulSh
 
 ### server
 
-*Effect Function* · [server.vibe:152–155](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L152-L155)
+*Effect Function* · [server.vibe:152–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L152-L155)
 
 Takes `web` (text), `listener` (`ReturnType<typeof listening>`), and `file` (text).
 
@@ -66,7 +66,7 @@ Calls `Layer.mergeAll(Api, HttpStaticServer.layer({ root: web }))`, then delegat
 
 #### securityHeaders
 
-*Configuration Table* · [server.vibe:18–22](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L18-L22)
+*Configuration Table* · [server.vibe:18–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L18-L22)
 
 | Key | Value |
 | :--- | :--- |
@@ -76,7 +76,7 @@ Calls `Layer.mergeAll(Api, HttpStaticServer.layer({ root: web }))`, then delegat
 
 #### isJsonContentType
 
-*Internal Helper* · [server.vibe:27–30](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L27-L30)
+*Internal Helper* · [server.vibe:27–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L27-L30)
 
 Takes `header` (optional text); returns yes/no flag.
 
@@ -84,7 +84,7 @@ Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized
 
 #### snapshot
 
-*Internal Helper* · [server.vibe:32–34](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L32-L34)
+*Internal Helper* · [server.vibe:32–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L32-L34)
 
 Takes `s` (`Server`); returns [`Snapshot`](/packages/studio/src/project#snapshot).
 
@@ -92,7 +92,7 @@ Returns `{ version: s.version, todos: s.todos }`.
 
 #### answer
 
-*Effect Function* · [server.vibe:38–42](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L38-L42)
+*Effect Function* · [server.vibe:38–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L38-L42)
 
 spec/system.md, "Story: The server answers every request once"; spec/system.md, "Story: Nobody can answer for my edits" spec/todo.md, "Story: Edits survive being sent twice"
 
@@ -104,7 +104,7 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol)); returns [`Answe
 
 #### postEvent
 
-*Effect Function* · [server.vibe:44–56](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L44-L56)
+*Effect Function* · [server.vibe:44–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L44-L56)
 
 - Tries the following:
   - Obtains the `HttpServerRequest.HttpServerRequest` service.
@@ -116,13 +116,13 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol)); returns [`Answe
 
 #### getSnapshot
 
-*Effect Function* · [server.vibe:58–60](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L58-L60)
+*Effect Function* · [server.vibe:58–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L58-L60)
 
 Responds with JSON `snapshot( (try (try Machine).get()))))` (\{ headers: noStore \}).
 
 #### toJson
 
-*Internal Helper* · [server.vibe:62](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L62)
+*Internal Helper* · [server.vibe:62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L62)
 
 Takes `value`; returns text.
 
@@ -130,7 +130,7 @@ Takes `value`; returns text.
 
 #### getStream
 
-*Effect Function* · [server.vibe:64–70](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L64-L70)
+*Effect Function* · [server.vibe:64–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L64-L70)
 
 ```mermaid
 sequenceDiagram
@@ -145,13 +145,13 @@ Calls `Stream.changesWith(Stream.map((try Machine).changes, snapshot), (a, b) =>
 
 #### Api
 
-*Effect Layer* · [server.vibe:72–76](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L72-L76)
+*Effect Layer* · [server.vibe:72–76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L72-L76)
 
 Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provideService(postEv…`.
 
 #### randomHex16
 
-*Effect Function* · [server.vibe:80–88](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L80-L88)
+*Effect Function* · [server.vibe:80–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L80-L88)
 
 - Runs `Effect.serviceOption(SecureRandom.SecureRandom)`.
 - If the secure is present, runs `secure.value.uuidV4()`.
@@ -162,7 +162,7 @@ Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provide
 
 #### kept
 
-*Effect Function* · [server.vibe:91–150](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/server.vibe#L91-L150)
+*Effect Function* · [server.vibe:91–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L91-L150)
 
 spec/server.md, "Story: A to-do keeps its id for ever"
 

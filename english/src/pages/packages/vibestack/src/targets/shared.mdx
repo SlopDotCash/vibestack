@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # shared.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts","kind":"TypeScript","revision":"a801f550ec2c","exportedCount":21,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["collectOwnerFiles"]},{"relFile":"packages/vibestack/src/targets/kotlin.ts","route":"/packages/vibestack/src/targets/kotlin","symbols":["collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectOwnerFiles","computeOwnerFingerprint","isFormatSkipped","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/swift.ts","route":"/packages/vibestack/src/targets/swift","symbols":["EXE_SUFFIX","collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts","kind":"TypeScript","revision":"a801f550ec2c","exportedCount":21,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["collectOwnerFiles"]},{"relFile":"packages/vibestack/src/targets/kotlin.ts","route":"/packages/vibestack/src/targets/kotlin","symbols":["collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectOwnerFiles","computeOwnerFingerprint","isFormatSkipped","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/swift.ts","route":"/packages/vibestack/src/targets/swift","symbols":["EXE_SUFFIX","collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn"]}]}} />
 
 ## Architecture
 
@@ -35,7 +35,7 @@ flowchart LR
 
 ### ReplayItem
 
-*Data Shape* · [shared.ts:25–28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L25-L28)
+*Data Shape* · [shared.ts:25–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L25-L28)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -46,11 +46,11 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`PreparedReplay`** | type | `{ readonly immediate: StageOutcome } \| PreparedTrace` | [shared.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L23) |
+| **`PreparedReplay`** | type | `{ readonly immediate: StageOutcome } \| PreparedTrace` | [shared.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L23) |
 
 ### isFormatSkipped
 
-*Exported Function* · [shared.ts:13–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L13-L15)
+*Exported Function* · [shared.ts:13–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L13-L15)
 
 Takes `stages` (`ResolvedOwnerConfig["stages"]`); returns yes/no flag.
 
@@ -58,7 +58,7 @@ Returns stages.format === "skip" || (stages as \{ readonly lint?: string \}).lin
 
 ### missingReplayEvidence
 
-*Exported Function* · [shared.ts:30–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L30-L38)
+*Exported Function* · [shared.ts:30–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L30-L38)
 
 Takes `req` ([`ReplayRequest`](/packages/vibestack/src/targets/types#replayrequest)); returns optional [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
@@ -66,7 +66,7 @@ Returns nothing (`undefined`) when `req.traces.every((trace) => trace.length)` a
 
 ### runGroupedReplayBatch
 
-*Exported Function* · [shared.ts:40–77](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L40-L77)
+*Exported Function* · [shared.ts:40–77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L40-L77)
 
 Takes `reqs` (list of [`ReplayRequest`](/packages/vibestack/src/targets/types#replayrequest)), `prepare` (function returning `Promise<{ readonly immediate: Stage…`), and `runGroup` (`(items: readonly ({ readonly req: ReplayRequest; readonly r…`); asynchronously returns list of [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
@@ -140,7 +140,7 @@ Returns the outcomes.
 
 ### EXE_SUFFIX
 
-*Exported Function* · [shared.ts:80](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L80)
+*Exported Function* · [shared.ts:80](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L80)
 
 What a program's file name ends in: `.exe` on Windows, nothing elsewhere.
 
@@ -150,7 +150,7 @@ Sets the exe suffix (`EXE_SUFFIX`) to ".exe" when the process' platform is "win3
 
 ### findBinaryIn
 
-*Exported Function* · [shared.ts:82–95](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L82-L95)
+*Exported Function* · [shared.ts:82–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L82-L95)
 
 Takes `name` (text) and optional `extraDirs` (list of text); returns optional text.
 
@@ -203,7 +203,7 @@ Returns nothing (`undefined`).
 
 ### collectOwnerFiles
 
-*Exported Function* · [shared.ts:97–118](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L97-L118)
+*Exported Function* · [shared.ts:97–118](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L97-L118)
 
 Takes `dir` (text), `skipDirs` (set of text), `predicate` (function returning yes/no flag), optional `out` (list of text), and optional `onSymlink` (function returning nothing); returns list of text.
 
@@ -259,7 +259,7 @@ Returns the out.
 
 ### computeOwnerFastStamps
 
-*Exported Function* · [shared.ts:120–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L120-L147)
+*Exported Function* · [shared.ts:120–147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L120-L147)
 
 Takes `root` (text), `files` (list of text), optional `clock` (`{ maxCtimeMs: number }`), and optional `bins` (`{ name: string; path: string | undefined }[]`); returns list of `[string, string]`.
 
@@ -317,7 +317,7 @@ Returns the stamps.
 
 ### computeOwnerFingerprint
 
-*Exported Function* · [shared.ts:149–167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L149-L167)
+*Exported Function* · [shared.ts:149–167](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L149-L167)
 
 Takes `ownerDir` (text), `files` (list of text), `tag` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
@@ -360,13 +360,13 @@ Delegates to `hash.digest("hex")`.
 
 ### clearToolVersionCache
 
-*Exported Function* · [shared.ts:174–177](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L174-L177)
+*Exported Function* · [shared.ts:174–177](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L174-L177)
 
 Calls `toolVersionCache.clear()`, then calls `toolVersionInFlight.clear()`.
 
 ### probeToolVersion
 
-*Exported Function* · [shared.ts:264–299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L264-L299)
+*Exported Function* · [shared.ts:264–299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L264-L299)
 
 Takes `exe` (optional text), `args` (list of text), and `cwd` (text); asynchronously returns optional text.
 
@@ -434,7 +434,7 @@ Validates conditions across 10 steps.
 
 #### PreparedTrace
 
-*Data Shape* · [shared.ts:17–21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L17-L21)
+*Data Shape* · [shared.ts:17–21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L17-L21)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -448,7 +448,7 @@ Validates conditions across 10 steps.
 
 #### binaryStatKey
 
-*Internal Helper* · [shared.ts:179–186](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L179-L186)
+*Internal Helper* · [shared.ts:179–186](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L179-L186)
 
 Takes `file` (text); returns optional text.
 
@@ -460,7 +460,7 @@ Takes `file` (text); returns optional text.
 
 #### toolVersionCacheFile
 
-*Internal Helper* · [shared.ts:188–207](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L188-L207)
+*Internal Helper* · [shared.ts:188–207](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L188-L207)
 
 Takes `cwd` (text); returns optional text.
 
@@ -491,7 +491,7 @@ flowchart TD
 
 #### readDiskToolVersions
 
-*Internal Helper* · [shared.ts:209–217](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L209-L217)
+*Internal Helper* · [shared.ts:209–217](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L209-L217)
 
 Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text); returns map from text to text.
 
@@ -503,7 +503,7 @@ Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text); returns map
 
 #### writeDiskToolVersion
 
-*Internal Helper* · [shared.ts:219–230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L219-L230)
+*Internal Helper* · [shared.ts:219–230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L219-L230)
 
 Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text), `key` (text), and `version` (text).
 
@@ -518,7 +518,7 @@ Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text), `key` (text
 
 #### buildToolProbeKey
 
-*Internal Helper* · [shared.ts:245–262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L245-L262)
+*Internal Helper* · [shared.ts:245–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L245-L262)
 
 Takes `exe` (text), `args` (list of text), and `cwd` (text); returns `{ memKey: string; diskKey?: string; }`.
 
@@ -531,7 +531,7 @@ Takes `exe` (text), `args` (list of text), and `cwd` (text); returns `{ memKey: 
 
 #### tokenizeSimpleCommand
 
-*Internal Helper* · [shared.ts:387–410](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L387-L410)
+*Internal Helper* · [shared.ts:387–410](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L387-L410)
 
 Takes `command` (text); returns optional list of text.
 
@@ -595,7 +595,7 @@ flowchart TD
 
 #### shellQuoteArg
 
-*Internal Helper* · [shared.ts:477–482](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L477-L482)
+*Internal Helper* · [shared.ts:477–482](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/shared.ts#L477-L482)
 
 Takes `arg` (text); returns text.
 

@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 # docs.ts
 
-<ModuleBanner {...{"sourcePath":"selftest/selftests/docs.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts","kind":"TypeScript","revision":"5eaeb7eaa597","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"selftest/selftests/docs.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/docs.ts","kind":"TypeScript","revision":"5eaeb7eaa597","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -27,13 +27,13 @@ flowchart LR
 
 ### project
 
-*Internal Helper* · [docs.ts:14](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L14)
+*Internal Helper* · [docs.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/docs.ts#L14)
 
 Resolves path from `import.meta.dirname` / `"../.."`.
 
 ### read
 
-*Internal Helper* · [docs.ts:15](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L15)
+*Internal Helper* · [docs.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/docs.ts#L15)
 
 Takes `file` (text) and optional `from`; returns text.
 
@@ -41,7 +41,7 @@ Reads file `path.join(from, file)`.
 
 ### runPool
 
-*Internal Helper* · [docs.ts:22–33](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L22-L33)
+*Internal Helper* · [docs.ts:22–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/docs.ts#L22-L33)
 
 Takes `limit` (number) and `jobs` (function returning list of `Promise<T>)`); asynchronously returns list of `T`.
 
@@ -80,13 +80,13 @@ Returns the results.
 
 ### Module Initialization
 
-*Module Entrypoint* · [docs.ts:35–815](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L35-L815)
+*Module Entrypoint* · [docs.ts:35–815](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/docs.ts#L35-L815)
 
 Calls `describe("the documents name what exists", { concurrency: 4 }, () => { const DOCS = ["A…`.
 
 ### verifyGenerationInputs
 
-*Internal Helper* · [docs.ts:817–963](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L817-L963)
+*Internal Helper* · [docs.ts:817–963](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/selftest/selftests/docs.ts#L817-L963)
 
 Takes `root` (text).
 

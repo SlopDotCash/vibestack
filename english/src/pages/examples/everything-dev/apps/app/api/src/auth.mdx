@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 Centralizes session and authorization logic, resolving the sender and enforcing member or admin access for the plugin's API procedures.
 
-<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/auth.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts","kind":"TypeScript","revision":"4f5db89548bf","exportedCount":6,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["AuthorizationError","PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["PluginAuthContext"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/auth.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts","kind":"TypeScript","revision":"4f5db89548bf","exportedCount":6,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["AuthorizationError","PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["PluginAuthContext"]}]}} />
 
 ## Architecture
 
@@ -45,7 +45,7 @@ classDiagram
 
 ### BetterAuthSession
 
-*Data Shape* · [auth.ts:5–11](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts#L5-L11)
+*Data Shape* · [auth.ts:5–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L5-L11)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -54,7 +54,7 @@ classDiagram
 
 ### PluginAuthContext
 
-*Data Shape* · [auth.ts:13–15](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts#L13-L15)
+*Data Shape* · [auth.ts:13–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L13-L15)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -62,7 +62,7 @@ classDiagram
 
 ### AuthorizationError
 
-*Class* · [auth.ts:17–25](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts#L17-L25)
+*Class* · [auth.ts:17–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L17-L25)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -72,7 +72,7 @@ classDiagram
 
 ### resolveSender
 
-*Exported Function* · [auth.ts:27–37](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts#L27-L37)
+*Exported Function* · [auth.ts:27–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L27-L37)
 
 Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<Role>`.
 
@@ -90,7 +90,7 @@ Validates conditions across 5 steps.
 
 ### requireMember
 
-*Exported Function* · [auth.ts:39–46](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts#L39-L46)
+*Exported Function* · [auth.ts:39–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L39-L46)
 
 Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<"Member"` or `"Admin">`.
 
@@ -107,7 +107,7 @@ Validates conditions across 4 steps.
 
 ### requireAdmin
 
-*Exported Function* · [auth.ts:48–58](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts#L48-L58)
+*Exported Function* · [auth.ts:48–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L48-L58)
 
 Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<"Admin">`.
 

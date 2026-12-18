@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # bombadil.ts
 
-<ModuleBanner {...{"sourcePath":"template/apps/app/test/bombadil.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/bombadil.ts","kind":"TypeScript","revision":"bd4b6ffa3c64","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"template/apps/app/test/bombadil.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/bombadil.ts","kind":"TypeScript","revision":"bd4b6ffa3c64","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -26,7 +26,7 @@ flowchart LR
 
 ### greetingsAreNeverLost
 
-*Exported Function* · [bombadil.ts:20–23](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/bombadil.ts#L20-L23)
+*Exported Function* · [bombadil.ts:20–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/bombadil.ts#L20-L23)
 
 No action loses a greeting, a reload or a step back included. A page opened from a link greets once it has loaded, so the greeting it adds can land with the next action's: how many an action adds is the spec's to prove, not the page's.
 
@@ -34,7 +34,7 @@ Calls `always(now(() => { const before = greetings.current; return next(() => gr
 
 ### emptyNameCannotBeGreeted
 
-*Exported Function* · [bombadil.ts:26](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/bombadil.ts#L26)
+*Exported Function* · [bombadil.ts:26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/bombadil.ts#L26)
 
 Greet is never offered for an empty name.
 
@@ -44,13 +44,13 @@ Calls `always(() => emptyNameRefused.current)`.
 
 #### greetings
 
-*Internal Helper* · [bombadil.ts:8](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/bombadil.ts#L8)
+*Internal Helper* · [bombadil.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/bombadil.ts#L8)
 
 Calls `extract(({ window }) => (JSON.parse(window.localStorage.getItem("greeter") ?? "null") a…`.
 
 #### emptyNameRefused
 
-*Internal Helper* · [bombadil.ts:10–14](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/bombadil.ts#L10-L14)
+*Internal Helper* · [bombadil.ts:10–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/test/bombadil.ts#L10-L14)
 
 Calls `extract(({ document }) => { const name = document.querySelector<HTMLInputElement>('inpu…`.
 

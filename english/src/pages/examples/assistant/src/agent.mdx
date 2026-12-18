@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Defines the core assistant agent model: world, turns, answers, refusals, and deliver/remember behavior, shared by demo, deployment, and durable code.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/src/agent.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe","kind":"VibeLang","revision":"034c09219de4","exportedCount":9,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["World"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Said","World"]},{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["NoAnswer","Refusal","Said"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["World"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["World"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["Said"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Said"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["Turn"]},{"relFile":"template/apps/app/test/drivers/app.ts","route":"/template/apps/app/test/drivers/app","symbols":["Said"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["Refusal"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/agent.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe","kind":"VibeLang","revision":"034c09219de4","exportedCount":9,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["World"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Said","World"]},{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["NoAnswer","Refusal","Said"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["World"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["World"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["Said"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Said"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["Turn"]},{"relFile":"template/apps/app/test/drivers/app.ts","route":"/template/apps/app/test/drivers/app","symbols":["Said"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["Refusal"]}]}} />
 
 ## Architecture
 
@@ -31,7 +31,7 @@ flowchart LR
 
 ### Turn
 
-*Data Shape* · [agent.vibe:32–35](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L32-L35)
+*Data Shape* · [agent.vibe:32–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L32-L35)
 
 Where a turn stopped, and each answer of the model that ended it instead of becoming a choice.
 
@@ -42,7 +42,7 @@ Where a turn stopped, and each answer of the model that ended it instead of beco
 
 ### World
 
-*Service* · [agent.vibe:17–25](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L17-L25)
+*Service* · [agent.vibe:17–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L17-L25)
 
 Websites and devices: the biller's answer to a request, the page the browser shows, and what the program does to them.
 
@@ -56,24 +56,24 @@ Websites and devices: the biller's answer to a request, the page the browser sho
 
 | Service | Purpose / Operations | Source |
 | :--- | :--- | :--- |
-| **`Model`** | The model that chooses the agent's actions. What it returns is untrusted. — `choose(shown: T.Seen): unknown!NoAnswer` | [agent.vibe:11–14](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L11-L14) |
+| **`Model`** | The model that chooses the agent's actions. What it returns is untrusted. — `choose(shown: T.Seen): unknown!NoAnswer` | [agent.vibe:11–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L11-L14) |
 
 ### Typed Errors
 
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
-| **`NoAnswer`** | payload `{ from: T.Actor }` | [agent.vibe:8](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L8) |
+| **`NoAnswer`** | payload `{ from: T.Actor }` | [agent.vibe:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L8) |
 
 ### Type Definitions
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Said`** | type | What the person can say with a word: the events the spec lets the Person send that carry nothing more. (`Bare<SentBy<T.Event, typeof admits, "Person">>`) | [agent.vibe:28](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L28) |
-| **`Refusal`** | type | `Rejected` or `NotAnEvent` or `NoAnswer` | [agent.vibe:29](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L29) |
+| **`Said`** | type | What the person can say with a word: the events the spec lets the Person send that carry nothing more. (`Bare<SentBy<T.Event, typeof admits, "Person">>`) | [agent.vibe:28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L28) |
+| **`Refusal`** | type | `Rejected` or `NotAnEvent` or `NoAnswer` | [agent.vibe:29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L29) |
 
 ### deliver
 
-*Effect Function* · [agent.vibe:39–58](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L39-L58)
+*Effect Function* · [agent.vibe:39–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L39-L58)
 
 spec/assistant.md, "Story: Deliver promised effects after a restart"
 
@@ -120,7 +120,7 @@ While true exists:
 
 ### remember
 
-*Effect Function* · [agent.vibe:73–75](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L73-L75)
+*Effect Function* · [agent.vibe:73–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L73-L75)
 
 The card the person saves, sent as the Person (spec/assistant.md, "Only the person saves a card").
 
@@ -134,7 +134,7 @@ Calls `Machine.send({ type: "saveCard", card }, sentBy("Person"))` on the [`Mach
 
 ### hear
 
-*Effect Function* · [agent.vibe:81–108](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L81-L108)
+*Effect Function* · [agent.vibe:81–108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L81-L108)
 
 What the person said, then the agent's actions until the turn ends or asks the person. `Rejected` refuses what the person said; `NoAnswer` leaves an unconfirmed delivery queued for the next attempt.
 
@@ -166,7 +166,7 @@ Takes `said` (`Said`); returns [`Turn`](#turn).
 
 #### observe
 
-*Effect Function* · [agent.vibe:61–70](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L61-L70)
+*Effect Function* · [agent.vibe:61–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/agent.vibe#L61-L70)
 
 Offers the rules the page showing now and, for a request still waiting, the biller's answer.
 

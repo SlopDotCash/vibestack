@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # ts.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/ts.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts","kind":"TypeScript","revision":"c6dd4b72c16c","exportedCount":2,"internalCount":9,"uiCount":0,"testCount":14,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/ts.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts","kind":"TypeScript","revision":"c6dd4b72c16c","exportedCount":2,"internalCount":9,"uiCount":0,"testCount":14,"usedBy":[]}} />
 
 ## Architecture
 
@@ -31,7 +31,7 @@ flowchart LR
 
 ### vibelangTarget
 
-*Exported Function* · [ts.ts:231](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L231)
+*Exported Function* · [ts.ts:231](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L231)
 
 Returns [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
 
@@ -41,7 +41,7 @@ Calls `createTsTarget("vibelang", "VibeLang")`.
 
 ### tsTarget
 
-*Exported Function* · [ts.ts:232](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L232)
+*Exported Function* · [ts.ts:232](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L232)
 
 Returns [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
 
@@ -57,7 +57,7 @@ Calls `createTsTarget("ts", "TypeScript")`.
 
 #### TypecheckCache
 
-*Data Shape* · [ts.ts:20–25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L20-L25)
+*Data Shape* · [ts.ts:20–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L20-L25)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -72,19 +72,19 @@ Calls `createTsTarget("ts", "TypeScript")`.
 
 #### MACHINE_TEXT
 
-*Internal Helper* · [ts.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L17)
+*Internal Helper* · [ts.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L17)
 
 Reads file `path.join(import.meta.dirname, "..", "machine.ts")`.
 
 #### CONFORMANCE_TEXT
 
-*Internal Helper* · [ts.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L18)
+*Internal Helper* · [ts.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L18)
 
 Reads file `path.join(import.meta.dirname, "..", "conformance.ts")`.
 
 #### packageHasReact
 
-*Internal Helper* · [ts.ts:32–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L32-L35)
+*Internal Helper* · [ts.ts:32–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L32-L35)
 
 Takes `ownerDir` (text); returns yes/no flag.
 
@@ -92,7 +92,7 @@ Calls `manifest(ownerDir)`, then checks whether any item in `["dependencies", "d
 
 #### conformanceStub
 
-*Internal Helper* · [ts.ts:37–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L37-L48)
+*Internal Helper* · [ts.ts:37–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L37-L48)
 
 Takes `name` (text) and `source` (text); returns text.
 
@@ -100,7 +100,7 @@ Joins `[ `// Generated from $\{source\}; do not edit. What test/drivers/$\{name\
 
 #### emitTsOwner
 
-*Internal Helper* · [ts.ts:50–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L50-L97)
+*Internal Helper* · [ts.ts:50–97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L50-L97)
 
 Takes `ctx` ([`EmitContext`](/packages/vibestack/src/targets/types#emitcontext)); returns [`EmitResult`](/packages/vibestack/src/targets/types#emitresult).
 
@@ -163,7 +163,7 @@ flowchart TD
 
 #### typecheckTsOwner
 
-*Internal Helper* · [ts.ts:99–180](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L99-L180)
+*Internal Helper* · [ts.ts:99–180](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L99-L180)
 
 Takes `req` ([`TypecheckRequest`](/packages/vibestack/src/targets/types#typecheckrequest)); asynchronously returns optional [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
@@ -258,7 +258,7 @@ flowchart TD
 
 #### replayTsOwner
 
-*Internal Helper* · [ts.ts:182–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L182-L203)
+*Internal Helper* · [ts.ts:182–203](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L182-L203)
 
 Takes `req` ([`ReplayRequest`](/packages/vibestack/src/targets/types#replayrequest)); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
 
@@ -293,7 +293,7 @@ flowchart TD
 
 #### createTsTarget
 
-*Internal Helper* · [ts.ts:205–229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/ts.ts#L205-L229)
+*Internal Helper* · [ts.ts:205–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/ts.ts#L205-L229)
 
 Takes `id` (`Extract<TargetLang, "vibelang"` or `"ts">`) and `label` (text); returns [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
 

@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # project.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts","kind":"TypeScript","revision":"57455cdace09","exportedCount":4,"internalCount":1,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/fullstack/scripts/assets.ts","route":"/examples/fullstack/scripts/assets","symbols":["buildTokenProject"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["buildTokenProject","checkTokenProject","loadTokens"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["buildTokenProject"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["buildTokenProject"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/project.ts","kind":"TypeScript","revision":"57455cdace09","exportedCount":4,"internalCount":1,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/fullstack/scripts/assets.ts","route":"/examples/fullstack/scripts/assets","symbols":["buildTokenProject"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["buildTokenProject","checkTokenProject","loadTokens"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["buildTokenProject"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["buildTokenProject"]}]}} />
 
 ## Architecture
 
@@ -31,7 +31,7 @@ flowchart LR
 
 ### writeTextIfChanged
 
-*Exported Function* · [project.ts:10–14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L10-L14)
+*Exported Function* · [project.ts:10–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/project.ts#L10-L14)
 
 Writes `text` unless the file already holds it, and says whether it wrote.
 
@@ -47,7 +47,7 @@ Takes `file` (text) and `text` (text); returns yes/no flag.
 
 ### loadTokens
 
-*Exported Function* · [project.ts:16–18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L16-L18)
+*Exported Function* · [project.ts:16–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/project.ts#L16-L18)
 
 Takes `directory` (text); returns [`Tokens`](/packages/vibestack/src/design/tokens#tokens).
 
@@ -55,7 +55,7 @@ Delegates to `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
 
 ### buildTokenProject
 
-*Exported Function* · [project.ts:21–31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L21-L31)
+*Exported Function* · [project.ts:21–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/project.ts#L21-L31)
 
 Brings the generated CSS and design.md up to date with the tokens, and returns the files it rewrote.
 
@@ -76,7 +76,7 @@ Takes `directory` (text) and optional `tokens` ([`Tokens`](/packages/vibestack/s
 
 ### checkTokenProject
 
-*Exported Function* · [project.ts:33–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L33-L35)
+*Exported Function* · [project.ts:33–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/project.ts#L33-L35)
 
 Takes `directory` (text); returns list of text.
 
@@ -92,7 +92,7 @@ Delegates to `check(loadTokens(directory), read(join(directory, "design.md")))`.
 
 #### read
 
-*Internal Helper* · [project.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L7)
+*Internal Helper* · [project.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/project.ts#L7)
 
 Takes `file` (text).
 

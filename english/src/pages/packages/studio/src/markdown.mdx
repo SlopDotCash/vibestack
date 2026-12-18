@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # markdown.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/markdown.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts","kind":"TypeScript","revision":"0be129137d14","exportedCount":14,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["SIGN","nodeId","nodesOfOutline","outlineOf"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["itemsOf","outlineOf","ruleKey","storyKey"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["nodesOfOutline"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["itemsOf","nodesOfOutline"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["itemsOf","nodeId","ruleKey"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["bodyOf","itemsOf","nodesOfOutline","textBody","textOf"]},{"relFile":"packages/vibestack/src/review.ts","route":"/packages/vibestack/src/review","symbols":["storyKey"]},{"relFile":"packages/vibestack/src/testing/typescript-evidence.ts","route":"/packages/vibestack/src/testing/typescript-evidence","symbols":["bodyOf"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Item"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/markdown.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts","kind":"TypeScript","revision":"0be129137d14","exportedCount":14,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["SIGN","nodeId","nodesOfOutline","outlineOf"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["itemsOf","outlineOf","ruleKey","storyKey"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["nodesOfOutline"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["itemsOf","nodesOfOutline"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["itemsOf","nodeId","ruleKey"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["bodyOf","itemsOf","nodesOfOutline","textBody","textOf"]},{"relFile":"packages/vibestack/src/review.ts","route":"/packages/vibestack/src/review","symbols":["storyKey"]},{"relFile":"packages/vibestack/src/testing/typescript-evidence.ts","route":"/packages/vibestack/src/testing/typescript-evidence","symbols":["bodyOf"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Item"]}]}} />
 
 ## Architecture
 
@@ -28,7 +28,7 @@ flowchart LR
 
 ### Item
 
-*Data Shape* · [markdown.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L7)
+*Data Shape* · [markdown.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L7)
 
 A run of prose, or the code of one quint block.
 
@@ -39,7 +39,7 @@ A run of prose, or the code of one quint block.
 
 ### OutlineNode
 
-*Data Shape* · [markdown.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L18)
+*Data Shape* · [markdown.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L18)
 
 A story, or a rule with its story's id, of an outline in one spec, with its ledger key and node id.
 
@@ -55,7 +55,7 @@ A story, or a rule with its story's id, of an outline in one spec, with its ledg
 
 ### storyKey
 
-*Exported Function* · [markdown.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L10)
+*Exported Function* · [markdown.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L10)
 
 The key a story has in the review ledger, `## <title>`, and a rule's, `<story> / <heading>`.
 
@@ -65,7 +65,7 @@ Returns ``## ${title.trim()}``.
 
 ### ruleKey
 
-*Exported Function* · [markdown.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L11)
+*Exported Function* · [markdown.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L11)
 
 Takes `story` (text) and `title` (text); returns text.
 
@@ -73,7 +73,7 @@ Returns ``${story.trim()} / ${title.trim()}``.
 
 ### nodeId
 
-*Exported Function* · [markdown.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L13)
+*Exported Function* · [markdown.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L13)
 
 Which story or rule of which spec a node is, as the manifest and the page's origins name it.
 
@@ -83,7 +83,7 @@ Returns ``${file}\0${key}``.
 
 ### SIGN
 
-*Configuration Table* · [markdown.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L15)
+*Configuration Table* · [markdown.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L15)
 
 The mark of each kind of change in the manifest (./doc.ts), in the prompt and on the page.
 
@@ -95,7 +95,7 @@ The mark of each kind of change in the manifest (./doc.ts), in the prompt and on
 
 ### nodesOfOutline
 
-*Exported Function* · [markdown.ts:19–25](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L19-L25)
+*Exported Function* · [markdown.ts:19–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L19-L25)
 
 Takes `file` (text) and `o` (`Outline`); returns list of [`OutlineNode`](#outlinenode).
 
@@ -103,7 +103,7 @@ Delegates to `o.stories.flatMap((story) => { const parent = nodeId(file, storyKe
 
 ### edits
 
-*Exported Function* · [markdown.ts:28–40](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L28-L40)
+*Exported Function* · [markdown.ts:28–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L28-L40)
 
 How list `a` becomes `b`, by their longest common subsequence: each item kept (" "), removed ("-") or added ("+"), named by where it is in both.
 
@@ -178,7 +178,7 @@ Returns the out.
 
 ### specOrder
 
-*Exported Function* · [markdown.ts:48](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L48)
+*Exported Function* · [markdown.ts:48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L48)
 
 Takes `a` (text), `b` (text), and optional [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns number.
 
@@ -186,7 +186,7 @@ Delegates to `orderKey(a, specDir).localeCompare(orderKey(b, specDir))`.
 
 ### outlineOf
 
-*Exported Function* · [markdown.ts:55–78](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L55-L78)
+*Exported Function* · [markdown.ts:55–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L55-L78)
 
 The outline of a spec's text. Numbers run from 1 in the order of the text, and each story and rule keeps the key it has in `file` as its origin. Rules before the first story become a story with no heading, which cannot be published until it has one.
 
@@ -205,7 +205,7 @@ Takes `file` (text) and `text` (text); returns `Outline`.
 
 ### textOf
 
-*Exported Function* · [markdown.ts:84–97](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L84-L97)
+*Exported Function* · [markdown.ts:84–97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L84-L97)
 
 The text of an outline. `tidy` puts a blank line before every heading and ends the text with one newline, for a spec that was edited: a story or rule moved to the end of another may have had nothing after it.
 
@@ -261,7 +261,7 @@ Returns `tidy ? text.replace(/\n\n+$/, "\n") : text`.
 
 ### itemsOf
 
-*Exported Function* · [markdown.ts:100–112](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L100-L112)
+*Exported Function* · [markdown.ts:100–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L100-L112)
 
 A rule's body as alternating prose and quint code, trimmed, empty runs dropped.
 
@@ -315,7 +315,7 @@ Filters `items.map((i) => ({ quint: i.quint, text: i.quint ? i.text.replace(/\s+
 
 ### bodyOf
 
-*Exported Function* · [markdown.ts:116–120](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L116-L120)
+*Exported Function* · [markdown.ts:116–120](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L116-L120)
 
 A rule's body from its items: one blank line around each, prose trimmed, empty items dropped.
 
@@ -325,7 +325,7 @@ Returns `items.filter((i) => i.text.trim()).map((i) => { if (!i.quint) return `\
 
 ### textBody
 
-*Exported Function* · [markdown.ts:122](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L122)
+*Exported Function* · [markdown.ts:122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L122)
 
 A story's text, or a spec's introduction, from what was typed.
 
@@ -337,7 +337,7 @@ Returns text.trim() ? `\n${text.trim()}\n\n` : "\n.
 
 #### orderKey
 
-*Internal Helper* · [markdown.ts:43–47](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L43-L47)
+*Internal Helper* · [markdown.ts:43–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L43-L47)
 
 Specs in the order the rail lists them: a directory's index.md before the specs in it.
 
@@ -347,7 +347,7 @@ Sets the root index to ``${specDir}/index.md``, returns "/" if the file is the r
 
 #### fenceFor
 
-*Internal Helper* · [markdown.ts:114](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/markdown.ts#L114)
+*Internal Helper* · [markdown.ts:114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/markdown.ts#L114)
 
 Takes `code` (text); returns text.
 

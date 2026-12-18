@@ -8,11 +8,11 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # spec.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/spec.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts","kind":"TypeScript","revision":"c3f203b8c1c3","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/spec.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts","kind":"TypeScript","revision":"c3f203b8c1c3","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ### ParsedDeviceArgs
 
-*Data Shape* · [spec.ts:47–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L47-L65)
+*Data Shape* · [spec.ts:47–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L47-L65)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -33,7 +33,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 ### Module Initialization
 
-*Module Entrypoint* · [spec.ts:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L8)
+*Module Entrypoint* · [spec.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L8)
 
 Before anything runs: the check and every tool it starts run on PATH's absolute entries alone (path-entries.ts).
 
@@ -41,7 +41,7 @@ If the process's environment path is present, updates `process.env.PATH = absolu
 
 ### Module Initialization
 
-*Module Entrypoint* · [spec.ts:9–12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L9-L12)
+*Module Entrypoint* · [spec.ts:9–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L9-L12)
 
 - When the process's environment node compile cache is missing:
   - Calls `module.enableCompileCache?.()`.
@@ -49,7 +49,7 @@ If the process's environment path is present, updates `process.env.PATH = absolu
 
 ### needsNode26
 
-*Internal Helper* · [spec.ts:14–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L14-L29)
+*Internal Helper* · [spec.ts:14–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L14-L29)
 
 Returns yes/no flag.
 
@@ -121,7 +121,7 @@ Returns true.
 
 ### fastDir
 
-*Internal Helper* · [spec.ts:30–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L30-L44)
+*Internal Helper* · [spec.ts:30–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L30-L44)
 
 Takes `args` (list of text) and `allowed` (list of text); returns optional `{ root: string; flags: string[]; }`.
 
@@ -173,7 +173,7 @@ Validates conditions across 8 steps.
 
 ### parseDeviceArgs
 
-*Internal Helper* · [spec.ts:67–158](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L67-L158)
+*Internal Helper* · [spec.ts:67–158](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L67-L158)
 
 Takes `argv` (list of text); returns [`ParsedDeviceArgs`](#parseddeviceargs).
 
@@ -181,7 +181,7 @@ Validates conditions and iterates over entries across 23 steps.
 
 ### findLocalCapBin
 
-*Internal Helper* · [spec.ts:160–170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L160-L170)
+*Internal Helper* · [spec.ts:160–170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L160-L170)
 
 Takes `startDir` (text); returns optional text.
 
@@ -225,7 +225,7 @@ For ; ; :
 
 ### runDeviceCommand
 
-*Internal Helper* · [spec.ts:172–287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L172-L287)
+*Internal Helper* · [spec.ts:172–287](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L172-L287)
 
 Takes `argv` (list of text) and `cwd` (text); asynchronously returns number.
 
@@ -297,7 +297,7 @@ Validates conditions and handles failures across 13 steps.
 
 ### stripDoubleDash
 
-*Internal Helper* · [spec.ts:289–294](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L289-L294)
+*Internal Helper* · [spec.ts:289–294](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L289-L294)
 
 Takes `args` (list of text); returns list of text.
 
@@ -314,7 +314,7 @@ Validates conditions across 4 steps.
 
 ### extractSingleDir
 
-*Internal Helper* · [spec.ts:295–303](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L295-L303)
+*Internal Helper* · [spec.ts:295–303](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L295-L303)
 
 Takes `args` (list of text) and `allowedFlags` (list of text); returns optional text.
 
@@ -345,7 +345,7 @@ Returns nothing (`undefined`).
 
 ### fitsPattern
 
-*Internal Helper* · [spec.ts:304–305](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L304-L305)
+*Internal Helper* · [spec.ts:304–305](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L304-L305)
 
 Takes `given` (list of text) and `allowed` (list of `(readonly string[])`); returns yes/no flag.
 
@@ -353,13 +353,13 @@ Checks whether any item in the allowed has length matches `given.length && patte
 
 ### printUsageError
 
-*Internal Helper* · [spec.ts:306–309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L306-L309)
+*Internal Helper* · [spec.ts:306–309](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L306-L309)
 
 Calls `console.error((await import("./commands.ts")).USAGE)`, then updates `process.exitCode = 2`.
 
 ### Module Initialization
 
-*Module Entrypoint* · [spec.ts:311–557](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L311-L557)
+*Module Entrypoint* · [spec.ts:311–557](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/spec.ts#L311-L557)
 
 - When the command is missing:
   - Awaits `printUsageError()`.

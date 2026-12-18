@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # vitest.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/vitest.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts","kind":"TypeScript","revision":"5ef66b6a5de9","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":19,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/vitest.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts","kind":"TypeScript","revision":"5ef66b6a5de9","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":19,"usedBy":[]}} />
 
 ## Architecture
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ### Project
 
-*Data Shape* · [vitest.ts:11–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L11-L15)
+*Data Shape* · [vitest.ts:11–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L11-L15)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -41,7 +41,7 @@ flowchart LR
 
 ### project
 
-*Exported Function* · [vitest.ts:68–179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L68-L179)
+*Exported Function* · [vitest.ts:68–179](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L68-L179)
 
 Takes `root`, optional `tests`, and optional `plugins`.
 
@@ -55,7 +55,7 @@ Delegates to `defineConfig(async ({ mode }) => { const browser = wantsBrowserPro
 
 #### wantsBrowserProject
 
-*Internal Helper* · [vitest.ts:22–36](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L22-L36)
+*Internal Helper* · [vitest.ts:22–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L22-L36)
 
 Takes `argv` (list of text); returns yes/no flag.
 
@@ -87,7 +87,7 @@ flowchart TD
 
 #### entries
 
-*Internal Helper* · [vitest.ts:40–41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L40-L41)
+*Internal Helper* · [vitest.ts:40–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L40-L41)
 
 The files a package's `exports`, or its `main` and `module`, name under the conditions Node and Vite resolve a test's imports by.
 
@@ -97,7 +97,7 @@ Returns whether `typeof route` is `"string" ? [route] : Object.entries(route ?? 
 
 #### built
 
-*Internal Helper* · [vitest.ts:43–47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L43-L47)
+*Internal Helper* · [vitest.ts:43–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L43-L47)
 
 Whether every entry of a workspace package, but its static assets, is JavaScript built into its `dist/`.
 
@@ -107,7 +107,7 @@ Calls `manifest(directory)`, calls `entries(pkg.exports ?? [pkg.main ?? "index.j
 
 #### builtDependencies
 
-*Internal Helper* · [vitest.ts:54–56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L54-L56)
+*Internal Helper* · [vitest.ts:54–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L54-L56)
 
 The built JavaScript of each workspace package `root` depends on, for Node to load as it does an installed package's. None of a package that reaches, by the dependencies its built code may import, a workspace package not [`built`](#built): Node would load that one's source beside the copy Vite loads for the tests.
 
@@ -117,7 +117,7 @@ Transforms each item of `workspacePackages(root).slice(1) .filter(({ directory }
 
 #### usesVibe
 
-*Internal Helper* · [vitest.ts:58–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/vitest.ts#L58-L66)
+*Internal Helper* · [vitest.ts:58–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L58-L66)
 
 Takes `root` (text); returns yes/no flag.
 

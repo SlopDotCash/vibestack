@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Holds shared, testable deploy helpers such as limits, content-type checks, and strict todo SQL parsing used by the Cloudflare worker.
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts","kind":"TypeScript","revision":"e66ab8a5172e","exportedCount":9,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["MAX_EVENT_BODY_BYTES","MAX_SUBSCRIBERS","TodoLogRow","TodoMetaRow","parseLegacyTodoStrict"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts","kind":"TypeScript","revision":"e66ab8a5172e","exportedCount":9,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["MAX_EVENT_BODY_BYTES","MAX_SUBSCRIBERS","TodoLogRow","TodoMetaRow","parseLegacyTodoStrict"]}]}} />
 
 ## Architecture
 
@@ -27,7 +27,7 @@ flowchart LR
 
 ### TodoMetaRow
 
-*Data Shape* · [lib.ts:19–22](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L19-L22)
+*Data Shape* · [lib.ts:19–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L19-L22)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -36,7 +36,7 @@ flowchart LR
 
 ### TodoLogRow
 
-*Data Shape* · [lib.ts:24–29](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L24-L29)
+*Data Shape* · [lib.ts:24–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L24-L29)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -49,13 +49,13 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CorruptStateError`** | class | `extends Error` | [lib.ts:7–12](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L7-L12) |
+| **`CorruptStateError`** | class | `extends Error` | [lib.ts:7–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L7-L12) |
 
 ## Public API
 
 ### MAX_EVENT_BODY_BYTES
 
-*Exported Function* · [lib.ts:3](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L3)
+*Exported Function* · [lib.ts:3](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L3)
 
 Returns `65536`.
 
@@ -63,7 +63,7 @@ Sets the maximum event body bytes (`MAX_EVENT_BODY_BYTES`) to `65_536`.
 
 ### MAX_SUBSCRIBERS
 
-*Exported Function* · [lib.ts:4](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L4)
+*Exported Function* · [lib.ts:4](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L4)
 
 Returns `128`.
 
@@ -71,7 +71,7 @@ Sets the maximum subscribers (`MAX_SUBSCRIBERS`) to 128.
 
 ### SAFE_ROOM
 
-*Exported Function* · [lib.ts:5](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L5)
+*Exported Function* · [lib.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L5)
 
 Returns `RegExp`.
 
@@ -79,7 +79,7 @@ Sets the safe room (`SAFE_ROOM`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 ### isJsonContentType
 
-*Exported Function* · [lib.ts:14–17](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L14-L17)
+*Exported Function* · [lib.ts:14–17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L14-L17)
 
 Takes `header` (text or none); returns yes/no flag.
 
@@ -87,7 +87,7 @@ Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized
 
 ### parseTodoSqlStrict
 
-*Exported Function* · [lib.ts:31–61](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L31-L61)
+*Exported Function* · [lib.ts:31–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L31-L61)
 
 Takes `meta` (optional [`TodoMetaRow`](#todometarow)) and `logRows` (list of [`TodoLogRow`](#todologrow)).
 
@@ -150,7 +150,7 @@ Returns the parsed.
 
 ### parseLegacyTodoStrict
 
-*Exported Function* · [lib.ts:63–70](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/lib.ts#L63-L70)
+*Exported Function* · [lib.ts:63–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/deploy/lib.ts#L63-L70)
 
 Takes `rawLegacy`.
 

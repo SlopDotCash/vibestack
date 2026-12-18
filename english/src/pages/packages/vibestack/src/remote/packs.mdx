@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # packs.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/packs.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts","kind":"TypeScript","revision":"b011e240e9fc","exportedCount":24,"internalCount":33,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["Published"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["platformClass"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["PackRemote"]},{"relFile":"packages/vibestack/src/remote/depot.ts","route":"/packages/vibestack/src/remote/depot","symbols":["BoxCache","boxCache"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["PackRemote"]},{"relFile":"packages/vibestack/src/remote/warm.ts","route":"/packages/vibestack/src/remote/warm","symbols":["ENTRY_FORMATS","EntryFormat","Exchanged","Ledger","PackRemote"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["PackRemote"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/packs.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts","kind":"TypeScript","revision":"b011e240e9fc","exportedCount":24,"internalCount":33,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["Published"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["platformClass"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["PackRemote"]},{"relFile":"packages/vibestack/src/remote/depot.ts","route":"/packages/vibestack/src/remote/depot","symbols":["BoxCache","boxCache"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["PackRemote"]},{"relFile":"packages/vibestack/src/remote/warm.ts","route":"/packages/vibestack/src/remote/warm","symbols":["ENTRY_FORMATS","EntryFormat","Exchanged","Ledger","PackRemote"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["PackRemote"]}]}} />
 
 ## Architecture
 
@@ -75,7 +75,7 @@ classDiagram
 
 ### PackRemote
 
-*Data Shape* · [packs.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L13)
+*Data Shape* · [packs.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L13)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -86,7 +86,7 @@ classDiagram
 
 ### PackRef
 
-*Data Shape* · [packs.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L15)
+*Data Shape* · [packs.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L15)
 
 A published pack: its key, size, entry count and when it was published.
 
@@ -99,7 +99,7 @@ A published pack: its key, size, entry count and when it was published.
 
 ### Published
 
-*Data Shape* · [packs.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L24)
+*Data Shape* · [packs.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L24)
 
 A pack this box published, and the format of every entry in it.
 
@@ -109,7 +109,7 @@ A pack this box published, and the format of every entry in it.
 
 ### Ledger
 
-*Data Shape* · [packs.ts:32–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L32-L38)
+*Data Shape* · [packs.ts:32–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L32-L38)
 
 Per repo, per box: the box it belongs to, packs settled (sha256 -&gt; when: imported, refused, gone, or this box's own once merged or aged out), packs this box published, "&lt;slug&gt;/&lt;name&gt;" entries not yet published, and per slug the format its worktrees last wrote. A published pack settled after its `at` is no longer this box's, and a ledger of another `box` (the image this box was made from) owns none. exchange() returns the whole of `box`, `imported` and `published`: a caller stores them as returned and merges only `fresh`; `reads` is the caller's.
 
@@ -123,7 +123,7 @@ Per repo, per box: the box it belongs to, packs settled (sha256 -&gt; when: impo
 
 ### PackEntry
 
-*Data Shape* · [packs.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L41)
+*Data Shape* · [packs.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L41)
 
 One file in a pack: `name` is "&lt;slug&gt;/&lt;entry name&gt;".
 
@@ -134,7 +134,7 @@ One file in a pack: `name` is "&lt;slug&gt;/&lt;entry name&gt;".
 
 ### BoxCache
 
-*Data Shape* · [packs.ts:43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L43)
+*Data Shape* · [packs.ts:43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L43)
 
 The machine's cache credentials as a box holds them: the box token when the machine has one, else its write token.
 
@@ -146,7 +146,7 @@ The machine's cache credentials as a box holds them: the box token when the mach
 
 ### Exchanged
 
-*Data Shape* · [packs.ts:45–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L45-L61)
+*Data Shape* · [packs.ts:45–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L45-L61)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -164,13 +164,13 @@ The machine's cache credentials as a box holds them: the box token when the mach
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`EntryFormat`** | type | How a spec entry file holds its result, by the cache.ts that wrote it: "keyed" is a line of JSON saying how it was keyed and then the JSON of the result; "plain" is the JSON of the result alone, which older checkouts still write. A reader of one deletes an entry of the other, so they are never mixed in a pack or a slot. ("keyed" or "plain") | [packs.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L21) |
+| **`EntryFormat`** | type | How a spec entry file holds its result, by the cache.ts that wrote it: "keyed" is a line of JSON saying how it was keyed and then the JSON of the result; "plain" is the JSON of the result alone, which older checkouts still write. A reader of one deletes an entry of the other, so they are never mixed in a pack or a slot. ("keyed" or "plain") | [packs.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L21) |
 
 ## Public API
 
 ### ENTRY_FORMATS
 
-*Exported Function* · [packs.ts:22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L22)
+*Exported Function* · [packs.ts:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L22)
 
 Returns list of [`EntryFormat`](#entryformat).
 
@@ -178,7 +178,7 @@ Sets the entry formats (`ENTRY_FORMATS`) to `["keyed", "plain"]`.
 
 ### emptyLedger
 
-*Configuration Table* · [packs.ts:39](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L39)
+*Configuration Table* · [packs.ts:39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L39)
 
 | Key | Value |
 | :--- | :--- |
@@ -190,7 +190,7 @@ Sets the entry formats (`ENTRY_FORMATS`) to `["keyed", "plain"]`.
 
 ### pack
 
-*Exported Function* · [packs.ts:105–110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L105-L110)
+*Exported Function* · [packs.ts:105–110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L105-L110)
 
 The archive format: "vspack1", then per entry a u32 name length, the UTF-8 name, a u32 byte length and the bytes.
 
@@ -200,7 +200,7 @@ Delegates to `Buffer.concat([MAGIC, ...entries.flatMap(({ name, bytes }) => { co
 
 ### unpack
 
-*Exported Function* · [packs.ts:113–129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L113-L129)
+*Exported Function* · [packs.ts:113–129](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L113-L129)
 
 The entries of a pack, in order; throws on anything that is not exactly a pack.
 
@@ -249,7 +249,7 @@ flowchart TD
 
 ### entryFormat
 
-*Exported Function* · [packs.ts:161–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L161-L172)
+*Exported Function* · [packs.ts:161–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L161-L172)
 
 The format of an entry file, or null for anything a cache.ts would delete on read: the name is a spec entry's (printable ASCII, at most 255 bytes) and the bytes decompress, to a first line of JSON whose `stage` is the name's prefix and whose `parts` is an object followed by JSON ("keyed"), or to one JSON value ("plain"). A result past 16 MiB is not parsed: it must open and close as an object or an array, and decompressing it whole has already shown it was not cut short.
 
@@ -297,7 +297,7 @@ Tries the following:
 
 ### admit
 
-*Exported Function* · [packs.ts:175](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L175)
+*Exported Function* · [packs.ts:175](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L175)
 
 The boundary check for an entry file that came from another box, or goes to one: it is what a cache.ts reading `format` keeps.
 
@@ -307,7 +307,7 @@ Returns whether `entryFormat(name, bytes)` is the format.
 
 ### platformClass
 
-*Exported Function* · [packs.ts:181–185](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L181-L185)
+*Exported Function* · [packs.ts:181–185](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L181-L185)
 
 Boxes share spec results only within one class: OS release, CPU architecture and the exact Node version the commands run under (`node`, with or without a leading "v"), which is not the box agent's own.
 
@@ -337,7 +337,7 @@ Delegates to `sha256(["vs-platform-v1", field("ID"), field("VERSION_ID"), proces
 
 ### boxId
 
-*Exported Function* · [packs.ts:188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L188)
+*Exported Function* · [packs.ts:188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L188)
 
 What names this box among the boxes of its machine: boat's id for the sandbox, else the host's name.
 
@@ -349,7 +349,7 @@ Returns whether `process.env.BOAT_ID` or `os.hostname()`.
 
 ### slotOf
 
-*Exported Function* · [packs.ts:191](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L191)
+*Exported Function* · [packs.ts:191](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L191)
 
 The writer slot a box with this id publishes to.
 
@@ -361,7 +361,7 @@ Returns `createHash("sha256").update(id).digest().readUInt32BE(0) % SLOTS`.
 
 ### slotKey
 
-*Exported Function* · [packs.ts:194–195](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L194-L195)
+*Exported Function* · [packs.ts:194–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L194-L195)
 
 The remote key of one writer slot's index: the packs of one entry format.
 
@@ -373,7 +373,7 @@ Delegates to `sha256(`vs-spec-slot-v2\0$\{repoKey\}\0$\{platform\}\0$\{format\}\
 
 ### specPathPart
 
-*Exported Function* · [packs.ts:198](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L198)
+*Exported Function* · [packs.ts:198](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L198)
 
 Whether a directory name may lie on the way to a spec cache directory: never node_modules, and nothing hidden but `.spec-cache` itself.
 
@@ -383,7 +383,7 @@ Returns whether the part is the spec cache (`SPEC_CACHE`) or the part is not "no
 
 ### poolPath
 
-*Exported Function* · [packs.ts:205–210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L205-L210)
+*Exported Function* · [packs.ts:205–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L205-L210)
 
 Where "&lt;slug&gt;/&lt;name&gt;" belongs in a pool, or null. A slug is a worktree-relative spec cache directory with "/" as "~": at most 8 parts of letters, digits and "._@+-", one of them ".spec-cache", none of them "node_modules" or another hidden name (".", "..", ".git", ".cache"). Seeding turns a slug back into a directory, so nothing else may name one.
 
@@ -402,7 +402,7 @@ Takes `item` (text); returns `{ slug: string; name: string; }` or none.
 
 ### boxCache
 
-*Exported Function* · [packs.ts:213–219](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L213-L219)
+*Exported Function* · [packs.ts:213–219](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L213-L219)
 
 What a box's copy of turbo-cache.json grants: its box token when it has one, never the write token beside it.
 
@@ -453,7 +453,7 @@ Returns an object containing `apiUrl`, `token`, and `role` when the cache's box 
 
 ### refused
 
-*Exported Function* · [packs.ts:222–230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L222-L230)
+*Exported Function* · [packs.ts:222–230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L222-L230)
 
 Whether the cache worker turns this token away: true only when /v8/artifacts/status answers 401 or 403, so a worker that cannot be reached refuses nothing.
 
@@ -468,7 +468,7 @@ Takes `cache` (`Pick<PackRemote, "apiUrl"` or `"token">`); asynchronously return
 
 ### shareParts
 
-*Exported Function* · [packs.ts:499–507](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L499-L507)
+*Exported Function* · [packs.ts:499–507](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L499-L507)
 
 What rounds with the shared store did, as the parts of one line; [] when they did nothing worth a line.
 
@@ -478,7 +478,7 @@ Filters `[ did.pulled > 0 ? `pulled $\{did.pulled\} pack(s) ($\{mb(did.pulledByt
 
 ### exchange
 
-*Exported Function* · [packs.ts:520–634](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L520-L634)
+*Exported Function* · [packs.ts:520–634](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L520-L634)
 
 One round with the shared store for one repository. Both modes: import the packs this box lacks, of the formats its worktrees read (every format while none is known), into `pool`; an entry for a slug that reads another format is left out. Mode "rw", after that: republish the entries still in use of this box's packs that aged out, publish `fresh` as packs per format without the entries the imported packs already hold, merge this box's small packs once there are eight of a size, and list the result in this box's slot of each format. Mode "r" publishes nothing and returns no `fresh`. A ledger of another box hands over what it settled and nothing it published. Never throws and prints nothing: a refused entry or pack counts as rejected, a failed request leaves its work for the next round, and what went wrong is `trouble`. Past `deadline` (epoch ms) no request starts and those in flight are cut off, so a caller waiting on an exit is held no longer.
 
@@ -573,7 +573,7 @@ Takes `remote` ([`PackRemote`](#packremote)), `repo` (`{ readonly key: string; r
 
 #### Round
 
-*Data Shape* · [packs.ts:267–272](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L267-L272)
+*Data Shape* · [packs.ts:267–272](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L267-L272)
 
 One exchange's requests: none starts once `halted` says why (the deadline passed, or the worker turned the token away).
 
@@ -586,7 +586,7 @@ One exchange's requests: none starts once `halted` says why (the deadline passed
 
 #### Reply
 
-*Data Shape* · [packs.ts:274](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L274)
+*Data Shape* · [packs.ts:274](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L274)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -597,7 +597,7 @@ One exchange's requests: none starts once `halted` says why (the deadline passed
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Fetched`** | type | `{ readonly kind: "entries"; readonly entries: PackEntry[]; readonly bytes: number } \| { readonly kind: "gone" \| "bad" }` | [packs.ts:391](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L391) |
+| **`Fetched`** | type | `{ readonly kind: "entries"; readonly entries: PackEntry[]; readonly bytes: number } \| { readonly kind: "gone" \| "bad" }` | [packs.ts:391](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L391) |
 
 :::
 
@@ -605,13 +605,13 @@ One exchange's requests: none starts once `halted` says why (the deadline passed
 
 #### MAGIC
 
-*Internal Helper* · [packs.ts:63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L63)
+*Internal Helper* · [packs.ts:63](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L63)
 
 Calls `Buffer.from("vspack1")`.
 
 #### sha256
 
-*Internal Helper* · [packs.ts:95](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L95)
+*Internal Helper* · [packs.ts:95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L95)
 
 Takes `value` (text or `Uint8Array`).
 
@@ -619,7 +619,7 @@ Delegates to `createHash("sha256").update(value).digest("hex")`.
 
 #### isRecord
 
-*Internal Helper* · [packs.ts:96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L96)
+*Internal Helper* · [packs.ts:96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L96)
 
 Takes `value`; returns yes/no flag.
 
@@ -627,7 +627,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### sleep
 
-*Internal Helper* · [packs.ts:97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L97)
+*Internal Helper* · [packs.ts:97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L97)
 
 Takes `ms` (number); asynchronously returns any value.
 
@@ -635,7 +635,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 #### breathe
 
-*Internal Helper* · [packs.ts:99](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L99)
+*Internal Helper* · [packs.ts:99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L99)
 
 Lets the owner's other work (its client's link, its timers) run between two entries.
 
@@ -645,7 +645,7 @@ Returns `new Promise((resolve) => setImmediate(resolve))`.
 
 #### u32
 
-*Internal Helper* · [packs.ts:100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L100)
+*Internal Helper* · [packs.ts:100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L100)
 
 Takes `value` (number).
 
@@ -653,7 +653,7 @@ Calls `Buffer.alloc(4)`, calls `out.writeUInt32BE(value)`, and returns the out.
 
 #### framed
 
-*Internal Helper* · [packs.ts:101](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L101)
+*Internal Helper* · [packs.ts:101](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L101)
 
 Takes `name` (text) and `bytes` (number).
 
@@ -661,7 +661,7 @@ Returns `8 + Buffer.byteLength(name) + bytes`.
 
 #### endpoint
 
-*Internal Helper* · [packs.ts:102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L102)
+*Internal Helper* · [packs.ts:102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L102)
 
 Takes `apiUrl` (text), `target` (text), and optional `slug` (text); returns text.
 
@@ -669,7 +669,7 @@ Returns ``${apiUrl.replace(/\/+$/, "")}/v8/artifacts${target}?slug=${encodeURICo
 
 #### isAsciiSpace
 
-*Internal Helper* · [packs.ts:131](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L131)
+*Internal Helper* · [packs.ts:131](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L131)
 
 Takes `byte` (number); returns yes/no flag.
 
@@ -677,7 +677,7 @@ Returns whether the byte is `0x20` or the byte is `0x09` or the byte is `0x0a` o
 
 #### isJson
 
-*Internal Helper* · [packs.ts:133–142](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L133-L142)
+*Internal Helper* · [packs.ts:133–142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L133-L142)
 
 Takes `text` (`Buffer`); returns yes/no flag.
 
@@ -724,7 +724,7 @@ flowchart TD
 
 #### isWhy
 
-*Internal Helper* · [packs.ts:144–152](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L144-L152)
+*Internal Helper* · [packs.ts:144–152](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L144-L152)
 
 Takes `line` (`Buffer`) and `stage` (text); returns yes/no flag.
 
@@ -737,7 +737,7 @@ Takes `line` (`Buffer`) and `stage` (text); returns yes/no flag.
 
 #### isPackRef
 
-*Internal Helper* · [packs.ts:232–237](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L232-L237)
+*Internal Helper* · [packs.ts:232–237](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L232-L237)
 
 Takes `value`; returns yes/no flag.
 
@@ -745,7 +745,7 @@ Returns whether the value is a record and its sha256 is a string and `SHA256.tes
 
 #### oldestFirst
 
-*Internal Helper* · [packs.ts:239](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L239)
+*Internal Helper* · [packs.ts:239](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L239)
 
 Takes `refs` (list of `R`); returns list of `R`.
 
@@ -753,7 +753,7 @@ Sorts `[...refs]`.
 
 #### parseSlot
 
-*Internal Helper* · [packs.ts:242–250](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L242-L250)
+*Internal Helper* · [packs.ts:242–250](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L242-L250)
 
 A slot's packs, the newest SLOT_REFS of them; [] for a body that is not a slot.
 
@@ -767,7 +767,7 @@ Takes `body` (`Buffer`); returns list of [`PackRef`](#packref).
 
 #### union
 
-*Internal Helper* · [packs.ts:253–257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L253-L257)
+*Internal Helper* · [packs.ts:253–257](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L253-L257)
 
 Every listed pack once, younger than KEEP_MS, oldest first.
 
@@ -780,7 +780,7 @@ Takes `lists` (list of `(readonly PackRef[])`) and `now` (number); returns list 
 
 #### each
 
-*Internal Helper* · [packs.ts:259–264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L259-L264)
+*Internal Helper* · [packs.ts:259–264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L259-L264)
 
 Takes `items` (list of `T`), `width` (number), and `work` (function returning async completion).
 
@@ -788,7 +788,7 @@ Sets the next to 0, then runs `Array.from({ length: Math.min(width, items.length
 
 #### over
 
-*Internal Helper* · [packs.ts:276–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L276-L279)
+*Internal Helper* · [packs.ts:276–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L276-L279)
 
 Takes `round` ([`Round`](#round)); returns yes/no flag.
 
@@ -796,7 +796,7 @@ If the current time is at least its deadline, updates `round.halted ??= "stopped
 
 #### pause
 
-*Internal Helper* · [packs.ts:280](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L280)
+*Internal Helper* · [packs.ts:280](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L280)
 
 Takes `round` ([`Round`](#round)) and `ms` (number); asynchronously returns any value.
 
@@ -804,7 +804,7 @@ Delegates to `sleep(Math.max(0, Math.min(ms, round.deadline - Date.now())))`.
 
 #### readBoundedBody
 
-*Internal Helper* · [packs.ts:286–314](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L286-L314)
+*Internal Helper* · [packs.ts:286–314](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L286-L314)
 
 One Turbo v8 request, retried on a 5xx or a network failure and cut off at the round's deadline. Null when it did not happen (every try failed, or the round is halted); status 413 for an answer longer than `limit`.
 
@@ -857,7 +857,7 @@ flowchart TD
 
 #### send
 
-*Internal Helper* · [packs.ts:316–342](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L316-L342)
+*Internal Helper* · [packs.ts:316–342](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L316-L342)
 
 Takes `round` ([`Round`](#round)), `method` ("GET", "PUT", or "POST"), `target` (text), optional `body` (`Uint8Array` or text), and optional `limit` (number); asynchronously returns [`Reply`](#reply) or none.
 
@@ -897,7 +897,7 @@ flowchart TD
 
 #### publish
 
-*Internal Helper* · [packs.ts:349–380](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L349-L380)
+*Internal Helper* · [packs.ts:349–380](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L349-L380)
 
 Packs `fresh` from the pool, one pack per format at a time, and PUTs each: an entry no cache.ts would keep is dropped and counted, one that is gone or too large for a pack is dropped. Returns the published refs, the items still to publish and the count refused.
 
@@ -963,7 +963,7 @@ flowchart TD
 
 #### store
 
-*Internal Helper* · [packs.ts:383–389](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L383-L389)
+*Internal Helper* · [packs.ts:383–389](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L383-L389)
 
 PUTs `entries` as one pack under the sha256 of its bytes; null when the store did not take it.
 
@@ -978,7 +978,7 @@ Takes `round` ([`Round`](#round)) and `entries` (list of [`PackEntry`](#packentr
 
 #### fetchPack
 
-*Internal Helper* · [packs.ts:394–406](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L394-L406)
+*Internal Helper* · [packs.ts:394–406](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L394-L406)
 
 A pack's entries; "gone" when the store has none under that key, "bad" when its bytes are not that key's pack, null when it could not be read now.
 
@@ -1020,7 +1020,7 @@ flowchart TD
 
 #### recall
 
-*Internal Helper* · [packs.ts:409–422](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L409-L422)
+*Internal Helper* · [packs.ts:409–422](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L409-L422)
 
 Reads this box's own packs back, two at a time: hands the entries of each the store still has to `take` in `refs` order, and returns the refs that were read or are gone for good.
 
@@ -1053,7 +1053,7 @@ flowchart TD
 
 #### mergeable
 
-*Internal Helper* · [packs.ts:425–431](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L425-L431)
+*Internal Helper* · [packs.ts:425–431](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L425-L431)
 
 The oldest MERGE_AT of this box's packs in one small size class, once a class holds that many: merged, the slot lists one pack in their place.
 
@@ -1066,7 +1066,7 @@ Takes `published` (list of `R`); returns list of `R`.
 
 #### usedSince
 
-*Internal Helper* · [packs.ts:433](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L433)
+*Internal Helper* · [packs.ts:433](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L433)
 
 Takes `file` (text) and `since` (number); returns yes/no flag.
 
@@ -1074,7 +1074,7 @@ Takes `file` (text) and `since` (number); returns yes/no flag.
 
 #### readSlots
 
-*Internal Helper* · [packs.ts:436–451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L436-L451)
+*Internal Helper* · [packs.ts:436–451](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L436-L451)
 
 Each slot's packs: [] when the slot does not exist or is not a slot, null when it could not be read.
 
@@ -1120,7 +1120,7 @@ flowchart TD
 
 #### list
 
-*Internal Helper* · [packs.ts:458–476](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L458-L476)
+*Internal Helper* · [packs.ts:458–476](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L458-L476)
 
 Writes this box's slot as the newest SLOT_REFS of what it holds and `mine`, without `retired`, until a read after the write shows exactly that: a box writing the same slot in the same moment replaces it, and each then writes the union again after a random wait.
 
@@ -1155,7 +1155,7 @@ flowchart TD
 
 #### place
 
-*Internal Helper* · [packs.ts:479–494](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L479-L494)
+*Internal Helper* · [packs.ts:479–494](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L479-L494)
 
 Links `bytes` into &lt;pool&gt;/&lt;slug&gt;/&lt;name&gt; through a scratch file; false when that name is already there.
 
@@ -1193,7 +1193,7 @@ flowchart TD
 
 #### mb
 
-*Internal Helper* · [packs.ts:496](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/packs.ts#L496)
+*Internal Helper* · [packs.ts:496](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/packs.ts#L496)
 
 Takes `bytes` (number); returns text.
 

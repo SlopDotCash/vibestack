@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # build.mjs
 
-<ModuleBanner {...{"sourcePath":"packages/studio/scripts/build.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs","kind":"TypeScript","revision":"2df1d680be0d","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/scripts/build.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs","kind":"TypeScript","revision":"2df1d680be0d","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -54,73 +54,73 @@ flowchart LR
 
 ### execFileAsync
 
-*Internal Helper* · [build.mjs:11](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L11)
+*Internal Helper* · [build.mjs:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L11)
 
 Calls `promisify(execFile)`.
 
 ### studioDir
 
-*Internal Helper* · [build.mjs:13](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L13)
+*Internal Helper* · [build.mjs:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L13)
 
 Resolves path from `import.meta.dirname` / `".."`.
 
 ### packagesDir
 
-*Internal Helper* · [build.mjs:14](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L14)
+*Internal Helper* · [build.mjs:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L14)
 
 Resolves path from [`studioDir`](#studiodir) / `".."`.
 
 ### distDir
 
-*Internal Helper* · [build.mjs:15](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L15)
+*Internal Helper* · [build.mjs:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L15)
 
 Builds a temporary path alongside the destination.
 
 ### pageDir
 
-*Internal Helper* · [build.mjs:16](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L16)
+*Internal Helper* · [build.mjs:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L16)
 
 Builds a temporary path alongside the destination.
 
 ### serverOut
 
-*Internal Helper* · [build.mjs:17](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L17)
+*Internal Helper* · [build.mjs:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L17)
 
 Builds a temporary path alongside the destination.
 
 ### scratchDir
 
-*Internal Helper* · [build.mjs:18](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L18)
+*Internal Helper* · [build.mjs:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L18)
 
 Builds a temporary path alongside the destination.
 
 ### compiledOutDir
 
-*Internal Helper* · [build.mjs:19](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L19)
+*Internal Helper* · [build.mjs:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L19)
 
 Builds a temporary path alongside the destination.
 
 ### declarationsDir
 
-*Internal Helper* · [build.mjs:20](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L20)
+*Internal Helper* · [build.mjs:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L20)
 
 Builds a temporary path alongside the destination.
 
 ### buildTsconfig
 
-*Internal Helper* · [build.mjs:21](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L21)
+*Internal Helper* · [build.mjs:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L21)
 
 Builds a temporary path alongside the destination.
 
 ### requireFromStudio
 
-*Internal Helper* · [build.mjs:22](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L22)
+*Internal Helper* · [build.mjs:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L22)
 
 Calls `createRequire(path.join(studioDir, "package.json"))`.
 
 ### resolveVibelangBin
 
-*Internal Helper* · [build.mjs:24–30](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L24-L30)
+*Internal Helper* · [build.mjs:24–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L24-L30)
 
 Validates conditions across 5 steps.
 
@@ -136,19 +136,19 @@ Validates conditions across 5 steps.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:32](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L32)
+*Module Entrypoint* · [build.mjs:32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L32)
 
 Creates directory [`distDir`](#distdir).
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:33](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L33)
+*Module Entrypoint* · [build.mjs:33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L33)
 
 Creates directory [`scratchDir`](#scratchdir).
 
 ### pruneStaleCompiled
 
-*Internal Helper* · [build.mjs:35–50](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L35-L50)
+*Internal Helper* · [build.mjs:35–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L35-L50)
 
 Takes `dir`, [`rootDir`](/template/packages/cli/src/main#rootdir), and `sourceExts`.
 
@@ -182,7 +182,7 @@ Validates conditions and iterates over entries across 2 steps.
 
 ### copyStdSpecs
 
-*Internal Helper* · [build.mjs:52–55](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L52-L55)
+*Internal Helper* · [build.mjs:52–55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L52-L55)
 
 Takes [`srcDir`](/packages/vibestack/scripts/build#srcdir) and `destDir`.
 
@@ -190,19 +190,19 @@ Calls `fs.rmSync(destDir, { recursive: true, force: true })`, then calls `fs.cpS
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:57](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L57)
+*Module Entrypoint* · [build.mjs:57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L57)
 
 Calls `pruneStaleCompiled(compiledOutDir, compiledOutDir, [".ts", ".tsx", ".vibe", ".vibex"])`.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:58](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L58)
+*Module Entrypoint* · [build.mjs:58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L58)
 
 Calls `pruneStaleCompiled(declarationsDir, declarationsDir, [".vibe", ".vibex", ".ts", ".tsx"])`.
 
 ### tsconfig
 
-*Configuration Table* · [build.mjs:60–83](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L60-L83)
+*Configuration Table* · [build.mjs:60–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L60-L83)
 
 | Key | Value |
 | :--- | :--- |
@@ -212,66 +212,66 @@ Calls `pruneStaleCompiled(declarationsDir, declarationsDir, [".vibe", ".vibex", 
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:85–87](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L85-L87)
+*Module Entrypoint* · [build.mjs:85–87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L85-L87)
 
 If `!fs.existsSync(buildTsconfig)` or `fs.readFileSync(buildTsconfig, "utf8")` is not the tsconfig text, writes file [`buildTsconfig`](#buildtsconfig).
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:93](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L93)
+*Module Entrypoint* · [build.mjs:93](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L93)
 
 If the stdout exists, calls `process.stdout.write(stdout)`.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:94](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L94)
+*Module Entrypoint* · [build.mjs:94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L94)
 
 If the stderr exists, calls `process.stderr.write(stderr)`.
 
 ### mainEntry
 
-*Internal Helper* · [build.mjs:96](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L96)
+*Internal Helper* · [build.mjs:96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L96)
 
 Builds a temporary path alongside the destination.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:97–99](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L97-L99)
+*Module Entrypoint* · [build.mjs:97–99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L97-L99)
 
 Throws an error (`Expected compiled Studio entry at ${mainEntry}`) if `!fs.existsSync(mainEntry)`.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:101](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L101)
+*Module Entrypoint* · [build.mjs:101](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L101)
 
 Reads `process.env.STUDIO_VIBE_OUT = compiledOutDir`.
 
 ### buildPageTask
 
-*Internal Helper* · [build.mjs:103–106](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L103-L106)
+*Internal Helper* · [build.mjs:103–106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L103-L106)
 
 Awaits `viteBuild({ configFile: path.join(studioDir, "vite.config.ts") })`, then calls `verifyPageFiles(pageDir)`.
 
 ### buildServerTask
 
-*Internal Helper* · [build.mjs:108–132](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L108-L132)
+*Internal Helper* · [build.mjs:108–132](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L108-L132)
 
 Awaits `esbuild({ entryPoints: [mainEntry], nodePaths: [path.join(packagesDir, "vibestack", "no…`, then calls `fs.chmodSync(serverOut, 0o755)`.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:134](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L134)
+*Module Entrypoint* · [build.mjs:134](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L134)
 
 Runs `buildPageTask()` and `buildServerTask()` concurrently.
 
 ### stdSource
 
-*Internal Helper* · [build.mjs:135](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L135)
+*Internal Helper* · [build.mjs:135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L135)
 
 Builds a temporary path alongside the destination.
 
 ### Module Initialization
 
-*Module Entrypoint* · [build.mjs:136–138](https://github.com/lalalune/vibestack/blob/main/packages/studio/scripts/build.mjs#L136-L138)
+*Module Entrypoint* · [build.mjs:136–138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/scripts/build.mjs#L136-L138)
 
 If `fs.existsSync(stdSource)`, calls `copyStdSpecs(stdSource, path.join(distDir, "std"))`.

@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # wire.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/wire.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts","kind":"TypeScript","revision":"a2880db0d8ab","exportedCount":20,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Phase"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["FromBox","JobKey","LEASE_MS","RunRequest","Sha"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["RunRecord"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["FromBox","JobKey","Link","RunRecord","RunRequest"]},{"relFile":"packages/vibestack/src/remote/job.ts","route":"/packages/vibestack/src/remote/job","symbols":["JobKey","JobPhase","LEASE_MS","Sha","StayOn"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["RunRequest"]},{"relFile":"packages/vibestack/src/remote/ssh.ts","route":"/packages/vibestack/src/remote/ssh","symbols":["StayOn"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["FromBox","JobKey","Link","Numbered","RunRecord"]},{"relFile":"packages/vibestack/src/remote/tree.ts","route":"/packages/vibestack/src/remote/tree","symbols":["Sha"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Link"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Phase"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/wire.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts","kind":"TypeScript","revision":"a2880db0d8ab","exportedCount":20,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Phase"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["FromBox","JobKey","LEASE_MS","RunRequest","Sha"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["RunRecord"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["FromBox","JobKey","Link","RunRecord","RunRequest"]},{"relFile":"packages/vibestack/src/remote/job.ts","route":"/packages/vibestack/src/remote/job","symbols":["JobKey","JobPhase","LEASE_MS","Sha","StayOn"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["RunRequest"]},{"relFile":"packages/vibestack/src/remote/ssh.ts","route":"/packages/vibestack/src/remote/ssh","symbols":["StayOn"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["FromBox","JobKey","Link","Numbered","RunRecord"]},{"relFile":"packages/vibestack/src/remote/tree.ts","route":"/packages/vibestack/src/remote/tree","symbols":["Sha"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Link"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Phase"]}]}} />
 
 ## Architecture
 
@@ -64,7 +64,7 @@ classDiagram
 
 ### StayOn
 
-*Data Shape* · [wire.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L24)
+*Data Shape* · [wire.ts:24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L24)
 
 How a box keeps itself on while it has work: run `argv` every `everyMs`, which leaves it on for `idleMs`.
 
@@ -76,7 +76,7 @@ How a box keeps itself on while it has work: run `argv` every `everyMs`, which l
 
 ### RunRequest
 
-*Data Shape* · [wire.ts:26–56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L26-L56)
+*Data Shape* · [wire.ts:26–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L26-L56)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -102,7 +102,7 @@ How a box keeps itself on while it has work: run `argv` every `everyMs`, which l
 
 ### RunRecord
 
-*Data Shape* · [wire.ts:60–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L60-L94)
+*Data Shape* · [wire.ts:60–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L60-L94)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -130,7 +130,7 @@ How a box keeps itself on while it has work: run `argv` every `everyMs`, which l
 
 ### Numbered
 
-*Data Shape* · [wire.ts:132](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L132)
+*Data Shape* · [wire.ts:132](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L132)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -141,20 +141,20 @@ How a box keeps itself on while it has work: run `argv` every `everyMs`, which l
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Sha`** | type | text | [wire.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L17) |
-| **`JobKey`** | type | Same worktree, directory, command, environment and files: two starts with one JobKey are one job. (`string & { readonly __job: unique symbol }`) | [wire.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L20) |
-| **`Outcome`** | type | "exited", "oom", "cancelled", or "failed" | [wire.ts:58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L58) |
-| **`ToBox`** | type | `{ readonly t: "start"; readonly run: RunRequest } /** A state is in the box's repository under `ref`, which the box deletes once applied. */ \| { readonly t: …` | [wire.ts:96–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L96-L108) |
-| **`JobPhase`** | type | "preparing", "running", or "finished" | [wire.ts:110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L110) |
-| **`Link`** | type | Unnumbered, never replayed: opens a link, acknowledges frames, and says whose job it carries. (`{ readonly t: "hello"; readonly seen: number; readonly client: string; readonly tail?: number } /** Client: the last box frame it handled. Box: the last fram…`) | [wire.ts:113–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L113-L130) |
-| **`Phase`** | type | `"seeding" \| "worktree" \| "setup" \| "provision" \| "start" \| "waiting"` | [wire.ts:139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L139) |
-| **`FromBox`** | type | `{ readonly t: "need"; readonly state: Sha; readonly repo: string } /** The box is about to fetch from origin and asks for a token to do it with. */ \| { reado…` | [wire.ts:141–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L141-L153) |
+| **`Sha`** | type | text | [wire.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L17) |
+| **`JobKey`** | type | Same worktree, directory, command, environment and files: two starts with one JobKey are one job. (`string & { readonly __job: unique symbol }`) | [wire.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L20) |
+| **`Outcome`** | type | "exited", "oom", "cancelled", or "failed" | [wire.ts:58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L58) |
+| **`ToBox`** | type | `{ readonly t: "start"; readonly run: RunRequest } /** A state is in the box's repository under `ref`, which the box deletes once applied. */ \| { readonly t: …` | [wire.ts:96–108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L96-L108) |
+| **`JobPhase`** | type | "preparing", "running", or "finished" | [wire.ts:110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L110) |
+| **`Link`** | type | Unnumbered, never replayed: opens a link, acknowledges frames, and says whose job it carries. (`{ readonly t: "hello"; readonly seen: number; readonly client: string; readonly tail?: number } /** Client: the last box frame it handled. Box: the last fram…`) | [wire.ts:113–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L113-L130) |
+| **`Phase`** | type | `"seeding" \| "worktree" \| "setup" \| "provision" \| "start" \| "waiting"` | [wire.ts:139](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L139) |
+| **`FromBox`** | type | `{ readonly t: "need"; readonly state: Sha; readonly repo: string } /** The box is about to fetch from origin and asks for a token to do it with. */ \| { reado…` | [wire.ts:141–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L141-L153) |
 
 ## Public API
 
 ### isJobKey
 
-*Exported Function* · [wire.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L21)
+*Exported Function* · [wire.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L21)
 
 Takes `value`; returns yes/no flag.
 
@@ -162,7 +162,7 @@ Returns whether the value is a string and `/^[0-9a-f]{32}$/.test(value)`.
 
 ### PING_MS
 
-*Exported Function* · [wire.ts:135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L135)
+*Exported Function* · [wire.ts:135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L135)
 
 How often a linked client acknowledges; also its keepalive.
 
@@ -172,7 +172,7 @@ Sets the ping milliseconds (`PING_MS`) to `15_000`.
 
 ### LEASE_MS
 
-*Exported Function* · [wire.ts:137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L137)
+*Exported Function* · [wire.ts:137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L137)
 
 A job no client confirmed within this long is dropped: nothing of the user's ran for it.
 
@@ -182,7 +182,7 @@ Parses `process.env.VS_LEASE_MS ?? 240_000` as a number.
 
 ### encode
 
-*Exported Function* · [wire.ts:155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L155)
+*Exported Function* · [wire.ts:155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L155)
 
 Takes `frame` ([`ToBox`](#tobox) or [`FromBox`](#frombox) or `Link`) and optional `n` (number); returns text.
 
@@ -190,7 +190,7 @@ Returns JSON.stringify(n === undefined ? frame : \{ n, ...frame \}) + "\n.
 
 ### decodeToBox
 
-*Exported Function* · [wire.ts:205](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L205)
+*Exported Function* · [wire.ts:205](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L205)
 
 Takes `line` (text); returns `Link` or `Numbered<ToBox>`.
 
@@ -200,7 +200,7 @@ Delegates to `numbered(line, toBox)` (Splits a line into a control line or a num
 
 ### decodeFromBox
 
-*Exported Function* · [wire.ts:206](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L206)
+*Exported Function* · [wire.ts:206](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L206)
 
 Takes `line` (text); returns `Numbered<FromBox>` or `Link`.
 
@@ -210,7 +210,7 @@ Delegates to `numbered(line, fromBox)` (Splits a line into a control line or a n
 
 ### MAX_LINE_BYTES
 
-*Exported Function* · [wire.ts:261](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L261)
+*Exported Function* · [wire.ts:261](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L261)
 
 Returns number.
 
@@ -218,7 +218,7 @@ Sets the maximum line bytes (`MAX_LINE_BYTES`) to 16 MB.
 
 ### lineReader
 
-*Exported Function* · [wire.ts:264–296](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L264-L296)
+*Exported Function* · [wire.ts:264–296](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L264-L296)
 
 Splits a byte stream into lines and hands each complete one to `onLine`.
 
@@ -302,7 +302,7 @@ flowchart TD
 
 #### isRecord
 
-*Internal Helper* · [wire.ts:158](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L158)
+*Internal Helper* · [wire.ts:158](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L158)
 
 Takes `value`; returns yes/no flag.
 
@@ -310,7 +310,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### isSha
 
-*Internal Helper* · [wire.ts:159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L159)
+*Internal Helper* · [wire.ts:159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L159)
 
 Takes `value`; returns yes/no flag.
 
@@ -318,7 +318,7 @@ Returns whether the value is a string and `SHA.test(value)`.
 
 #### parse
 
-*Internal Helper* · [wire.ts:161–165](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L161-L165)
+*Internal Helper* · [wire.ts:161–165](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L161-L165)
 
 Takes `line` (text); returns map from text to any value.
 
@@ -326,7 +326,7 @@ Parses `line` as JSON, throws an error (`not a frame: ${line.slice(0, 80)}`) if 
 
 #### isSeq
 
-*Internal Helper* · [wire.ts:167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L167)
+*Internal Helper* · [wire.ts:167](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L167)
 
 Takes `value`; returns yes/no flag.
 
@@ -334,7 +334,7 @@ Returns whether the value is safe integer and `(value as number)` is at least 0.
 
 #### isName
 
-*Internal Helper* · [wire.ts:168](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L168)
+*Internal Helper* · [wire.ts:168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L168)
 
 Takes `value`; returns yes/no flag.
 
@@ -342,7 +342,7 @@ Returns whether the value is a string and `/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.
 
 #### isJobPhase
 
-*Internal Helper* · [wire.ts:170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L170)
+*Internal Helper* · [wire.ts:170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L170)
 
 Takes `value`; returns yes/no flag.
 
@@ -350,7 +350,7 @@ Delegates to `PHASES_OF_JOB.has(value)`.
 
 #### numbered
 
-*Internal Helper* · [wire.ts:173–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L173-L203)
+*Internal Helper* · [wire.ts:173–203](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L173-L203)
 
 Splits a line into a control line or a numbered run frame.
 
@@ -400,7 +400,7 @@ flowchart TD
 
 #### isMs
 
-*Internal Helper* · [wire.ts:208](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L208)
+*Internal Helper* · [wire.ts:208](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L208)
 
 Takes `value`; returns yes/no flag.
 
@@ -408,7 +408,7 @@ Returns whether the value is a number and the value is finite and the value exce
 
 #### isLifetime
 
-*Internal Helper* · [wire.ts:210–214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L210-L214)
+*Internal Helper* · [wire.ts:210–214](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L210-L214)
 
 Takes `value`; returns yes/no flag.
 
@@ -416,7 +416,7 @@ Returns false if the value is not a record, then returns whether the value's cei
 
 #### isStayOn
 
-*Internal Helper* · [wire.ts:216–217](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L216-L217)
+*Internal Helper* · [wire.ts:216–217](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L216-L217)
 
 Takes `value`; returns yes/no flag.
 
@@ -424,7 +424,7 @@ Returns whether the value is a record and its argv is an array and its argv is n
 
 #### isPackRemote
 
-*Internal Helper* · [wire.ts:219–220](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L219-L220)
+*Internal Helper* · [wire.ts:219–220](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L219-L220)
 
 Takes `value`; returns yes/no flag.
 
@@ -432,7 +432,7 @@ Returns whether the value is a record and its API URL is a string and its token 
 
 #### isRunRequest
 
-*Internal Helper* · [wire.ts:222–229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L222-L229)
+*Internal Helper* · [wire.ts:222–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L222-L229)
 
 Takes `run`; returns yes/no flag.
 
@@ -440,7 +440,7 @@ Returns whether the run is a record and its repository key is a name and its key
 
 #### toBox
 
-*Internal Helper* · [wire.ts:231–241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L231-L241)
+*Internal Helper* · [wire.ts:231–241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L231-L241)
 
 Takes `frame` (map from text to any value); returns [`ToBox`](#tobox).
 
@@ -495,7 +495,7 @@ flowchart TD
 
 #### fromBox
 
-*Internal Helper* · [wire.ts:245–259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L245-L259)
+*Internal Helper* · [wire.ts:245–259](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/wire.ts#L245-L259)
 
 Takes `frame` (map from text to any value); returns [`FromBox`](#frombox).
 

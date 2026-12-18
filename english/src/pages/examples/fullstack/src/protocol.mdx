@@ -11,13 +11,13 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Declares the shared Request, Answer, and Snapshot types so client, server, and workers agree on one message protocol.
 
-<ModuleBanner {...{"sourcePath":"examples/fullstack/src/protocol.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe","kind":"VibeLang","revision":"7b0e15d14099","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["Request"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["Request"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["Answer","Request"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Answer","Request"]},{"relFile":"examples/fullstack/test/served.vibe","route":"/examples/fullstack/test/served","symbols":["Answer"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["Request"]},{"relFile":"packages/vibestack/src/alchemy.ts","route":"/packages/vibestack/src/alchemy","symbols":["Request"]},{"relFile":"packages/vibestack/src/emulate/registry.ts","route":"/packages/vibestack/src/emulate/registry","symbols":["Request"]},{"relFile":"packages/vibestack/src/emulate/server.ts","route":"/packages/vibestack/src/emulate/server","symbols":["Request"]},{"relFile":"packages/vibestack/src/remote-cache.ts","route":"/packages/vibestack/src/remote-cache","symbols":["Request"]},{"relFile":"template/apps/app/src/echo.vibe","route":"/template/apps/app/src/echo","symbols":["Answer"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/protocol.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/protocol.vibe","kind":"VibeLang","revision":"7b0e15d14099","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["Request"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["Request"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["Answer","Request"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Answer","Request"]},{"relFile":"examples/fullstack/test/served.vibe","route":"/examples/fullstack/test/served","symbols":["Answer"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["Request"]},{"relFile":"packages/vibestack/src/alchemy.ts","route":"/packages/vibestack/src/alchemy","symbols":["Request"]},{"relFile":"packages/vibestack/src/emulate/registry.ts","route":"/packages/vibestack/src/emulate/registry","symbols":["Request"]},{"relFile":"packages/vibestack/src/emulate/server.ts","route":"/packages/vibestack/src/emulate/server","symbols":["Request"]},{"relFile":"packages/vibestack/src/remote-cache.ts","route":"/packages/vibestack/src/remote-cache","symbols":["Request"]},{"relFile":"template/apps/app/src/echo.vibe","route":"/template/apps/app/src/echo","symbols":["Answer"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### Answer
 
-*Data Shape* · [protocol.vibe:10](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe#L10)
+*Data Shape* · [protocol.vibe:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/protocol.vibe#L10)
 
 The server's answer to one request: was it applied, and the list as it now is.
 
@@ -30,7 +30,7 @@ The server's answer to one request: was it applied, and the list as it now is.
 
 ### Snapshot
 
-*Data Shape* · [protocol.vibe:13](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe#L13)
+*Data Shape* · [protocol.vibe:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/protocol.vibe#L13)
 
 The list at a version, as `GET /api/snapshot` returns it and `GET /api/stream` pushes it.
 
@@ -43,7 +43,7 @@ The list at a version, as `GET /api/snapshot` returns it and `GET /api/stream` p
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Request`** | type | What a client asks the server to do: one queued edit, under the client's name and number for it. (`Event`) | [protocol.vibe:7](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe#L7) |
+| **`Request`** | type | What a client asks the server to do: one queued edit, under the client's name and number for it. (`Event`) | [protocol.vibe:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/protocol.vibe#L7) |
 
 ## Related tests
 

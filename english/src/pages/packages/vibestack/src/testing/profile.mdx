@@ -9,17 +9,17 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # profile.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/profile.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/profile.ts","kind":"TypeScript","revision":"26ca2773f919","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/conform-worker.ts","route":"/packages/vibestack/src/conform-worker","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/kotlin.ts","route":"/packages/vibestack/src/targets/kotlin","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/shared.ts","route":"/packages/vibestack/src/targets/shared","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/swift.ts","route":"/packages/vibestack/src/targets/swift","symbols":["TestProfile"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/profile.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/profile.ts","kind":"TypeScript","revision":"26ca2773f919","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/conform-worker.ts","route":"/packages/vibestack/src/conform-worker","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/kotlin.ts","route":"/packages/vibestack/src/targets/kotlin","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/shared.ts","route":"/packages/vibestack/src/targets/shared","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["TestProfile"]},{"relFile":"packages/vibestack/src/targets/swift.ts","route":"/packages/vibestack/src/targets/swift","symbols":["TestProfile"]}]}} />
 
 ### Type Definitions
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`TestProfile`** | type | Fixed exploration profiles shared by Vitest and the spec command. `explore` is the seconds Bombadil runs on a page, Chrome's start included. ("normal" or "nightly") | [profile.ts:2](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/profile.ts#L2) |
+| **`TestProfile`** | type | Fixed exploration profiles shared by Vitest and the spec command. `explore` is the seconds Bombadil runs on a page, Chrome's start included. ("normal" or "nightly") | [profile.ts:2](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/profile.ts#L2) |
 
 ### profiles
 
-*Exported Function* · [profile.ts:4–7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/profile.ts#L4-L7)
+*Exported Function* · [profile.ts:4–7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/profile.ts#L4-L7)
 
 Returns `Readonly<{ normal: Readonly<{ runs: 1000; seed: 1; explore: 60; }>; nightly: Readonly<{ runs: 20000; seed: 2; explore: 300; }>; }>`.
 
@@ -27,7 +27,7 @@ Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60
 
 ### profile
 
-*Exported Function* · [profile.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/profile.ts#L9)
+*Exported Function* · [profile.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/profile.ts#L9)
 
 Takes optional `name` (`TestProfile`); returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.
 

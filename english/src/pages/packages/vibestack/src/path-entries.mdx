@@ -9,13 +9,13 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # path-entries.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/path-entries.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/path-entries.ts","kind":"TypeScript","revision":"263520c53d11","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["absoluteEntries"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/path-entries.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/path-entries.ts","kind":"TypeScript","revision":"263520c53d11","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["absoluteEntries"]}]}} />
 
 ## Public API
 
 ### absoluteEntries
 
-*Exported Function* · [path-entries.ts:10–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/path-entries.ts#L10-L15)
+*Exported Function* · [path-entries.ts:10–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/path-entries.ts#L10-L15)
 
 A PATH value with only its absolute entries, or `value` itself when it has no relative one, or no absolute one to keep. `pnpm exec` puts `./node_modules/.bin` first, and an empty entry is the working directory: a relative entry names another directory in each directory a tool runs in, so the `node` a tool's launcher runs could not be told apart, and none of its runs would be remembered (cache.ts, [`shimNode`](/packages/vibestack/src/cache#shimnode)). pnpm puts the absolute `<root>/node_modules/.bin` there too, so no program is lost.
 

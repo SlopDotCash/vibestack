@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 # alchemy.run.ts
 
-<ModuleBanner {...{"sourcePath":"examples/dashboard/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts","kind":"TypeScript","revision":"ecb18722acf9","exportedCount":1,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/dashboard/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts","kind":"TypeScript","revision":"ecb18722acf9","exportedCount":1,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Data Shapes & Contracts
 
@@ -16,7 +16,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DashboardWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof DashboardWorker>>` | [alchemy.run.ts:52](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts#L52) |
+| **`DashboardWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof DashboardWorker>>` | [alchemy.run.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts#L52) |
 
 :::details[Internal types & shapes (1)]
 
@@ -24,7 +24,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`SenderTokens`** | type | `Effect.Success<typeof SenderTokens>` | [alchemy.run.ts:27](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts#L27) |
+| **`SenderTokens`** | type | `Effect.Success<typeof SenderTokens>` | [alchemy.run.ts:27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts#L27) |
 
 :::
 
@@ -32,7 +32,7 @@ import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
 
 #### SenderTokens
 
-*Internal Helper* · [alchemy.run.ts:20–25](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts#L20-L25)
+*Internal Helper* · [alchemy.run.ts:20–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts#L20-L25)
 
 Returns `{ ana: unknown; clock: unknown; notifier: unknown; sheet: unknown; }`.
 
@@ -40,7 +40,7 @@ Runs `{ ana: Alchemy.makeRandom("AnaToken"), clock: Alchemy.makeR…` concurrent
 
 #### DashboardWorker
 
-*Internal Helper* · [alchemy.run.ts:29–50](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts#L29-L50)
+*Internal Helper* · [alchemy.run.ts:29–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts#L29-L50)
 
 Takes `tokens` ([`SenderTokens`](#sendertokens)).
 
@@ -48,7 +48,7 @@ Delegates to `Workers.Worker("DashboardWorker", { main: "./deploy/worker.ts", wo
 
 #### requestJson
 
-*Effect Function* · [alchemy.run.ts:54–76](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts#L54-L76)
+*Effect Function* · [alchemy.run.ts:54–76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts#L54-L76)
 
 Takes `url` (text) and optional `options` (`{ readonly method?: "GET" | "POST" | "DELETE"; readonly tok…`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
 
@@ -64,7 +64,7 @@ Can fail with `HttpClientError`.
 
 #### VerifyDashboardDeploy
 
-*Internal Helper* · [alchemy.run.ts:78–147](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/alchemy.run.ts#L78-L147)
+*Internal Helper* · [alchemy.run.ts:78–147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/alchemy.run.ts#L78-L147)
 
 Calls `Alchemy.Action( "VerifyDashboardDeploy", (input: { url: string; workerName: string; tok…`.
 

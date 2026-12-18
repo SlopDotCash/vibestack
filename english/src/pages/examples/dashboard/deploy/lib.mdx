@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Holds shared deploy-time helpers for the dashboard example, including request validation, sender authentication, and corrupt-state handling, so the worker and fullstack deploy reuse one implementation.
 
-<ModuleBanner {...{"sourcePath":"examples/dashboard/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts","kind":"TypeScript","revision":"a5add9c0b0ad","exportedCount":14,"internalCount":4,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TrackerMetaRow","authorizeProjectsEvent","authorizeTrackerEvent","listChatTasks","parseLegacyDashboardStrict"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["SAFE_ROOM"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/dashboard/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts","kind":"TypeScript","revision":"a5add9c0b0ad","exportedCount":14,"internalCount":4,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TrackerMetaRow","authorizeProjectsEvent","authorizeTrackerEvent","listChatTasks","parseLegacyDashboardStrict"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["SAFE_ROOM"]}]}} />
 
 ## Architecture
 
@@ -38,14 +38,14 @@ flowchart LR
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`CorruptStateError`** | class | `extends Error` | [lib.ts:8–13](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L8-L13) |
-| **`TrackerMetaRow`** | type | `{ readonly tasks: string; readonly owners: string; readonly last_id: number; readonly now: number; readonly last: string; }` | [lib.ts:166–172](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L166-L172) |
+| **`CorruptStateError`** | class | `extends Error` | [lib.ts:8–13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L8-L13) |
+| **`TrackerMetaRow`** | type | `{ readonly tasks: string; readonly owners: string; readonly last_id: number; readonly now: number; readonly last: string; }` | [lib.ts:166–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L166-L172) |
 
 ## Public API
 
 ### MAX_BODY_BYTES
 
-*Exported Function* · [lib.ts:5](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L5)
+*Exported Function* · [lib.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L5)
 
 Returns `16384`.
 
@@ -53,7 +53,7 @@ Sets the maximum body bytes (`MAX_BODY_BYTES`) to `16_384`.
 
 ### SAFE_ROOM
 
-*Exported Function* · [lib.ts:6](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L6)
+*Exported Function* · [lib.ts:6](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L6)
 
 Returns `RegExp`.
 
@@ -61,7 +61,7 @@ Sets the safe room (`SAFE_ROOM`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 ### isRecord
 
-*Exported Function* · [lib.ts:15–16](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L15-L16)
+*Exported Function* · [lib.ts:15–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L15-L16)
 
 Takes `value`; returns yes/no flag.
 
@@ -69,7 +69,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 ### isJsonContentType
 
-*Exported Function* · [lib.ts:18–21](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L18-L21)
+*Exported Function* · [lib.ts:18–21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L18-L21)
 
 Takes `header` (text or none); returns yes/no flag.
 
@@ -77,7 +77,7 @@ Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized
 
 ### authenticateDashboardSender
 
-*Exported Function* · [lib.ts:44–91](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L44-L91)
+*Exported Function* · [lib.ts:44–91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L44-L91)
 
 Takes `rawTokens` (optional text) and `authHeader` (text or none); asynchronously returns `{ readonly ok: true; readonly by: string; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }`.
 
@@ -143,7 +143,7 @@ Validates conditions and iterates over entries across 9 steps.
 
 ### readChatRequest
 
-*Exported Function* · [lib.ts:105–115](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L105-L115)
+*Exported Function* · [lib.ts:105–115](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L105-L115)
 
 spec/kernel.md, "Story: Only recent requests are accepted"
 
@@ -162,7 +162,7 @@ Takes `params` (`URLSearchParams`) and `nowSeconds` (number); returns `{ readonl
 
 ### listChatTasks
 
-*Exported Function* · [lib.ts:118–126](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L118-L126)
+*Exported Function* · [lib.ts:118–126](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L118-L126)
 
 spec/kernel.md, "Story: A list page never comes up empty"
 
@@ -182,7 +182,7 @@ Takes `tracker` (`TrackerModel.Tracker`), `by` (text), and `page` (number); retu
 
 ### authorizeProjectsEvent
 
-*Exported Function* · [lib.ts:136–148](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L136-L148)
+*Exported Function* · [lib.ts:136–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L136-L148)
 
 Takes `tracker` (`TrackerModel.Tracker`), `event` (`Projects.Event`), and `by` (text); returns optional text.
 
@@ -190,7 +190,7 @@ Returns whether the by is "sheet" ? undefined : `${by} may not ${event.type} on 
 
 ### authorizeTrackerEvent
 
-*Exported Function* · [lib.ts:150–164](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L150-L164)
+*Exported Function* · [lib.ts:150–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L150-L164)
 
 Takes `event` (`TrackerModel.Event`) and `by` (text); returns optional text.
 
@@ -225,7 +225,7 @@ Validates conditions across 3 steps.
 
 ### parseTrackerSqlStrict
 
-*Exported Function* · [lib.ts:174–208](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L174-L208)
+*Exported Function* · [lib.ts:174–208](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L174-L208)
 
 Takes `meta` (optional `TrackerMetaRow`) and `sentRows` (list of `{ readonly note: string }`).
 
@@ -279,7 +279,7 @@ Validates conditions and handles failures across 8 steps.
 
 ### parseProjectsSqlStrict
 
-*Exported Function* · [lib.ts:210–225](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L210-L225)
+*Exported Function* · [lib.ts:210–225](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L210-L225)
 
 Takes `row` (optional `{ readonly state: string }`).
 
@@ -340,7 +340,7 @@ Returns the parsed.
 
 ### parseLegacyDashboardStrict
 
-*Exported Function* · [lib.ts:227–246](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L227-L246)
+*Exported Function* · [lib.ts:227–246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L227-L246)
 
 Takes `rawTracker` and `rawProjects`; returns `{ readonly tracker?: TrackerModel.Tracker; readonly projects?: Projects.Registry; }`.
 
@@ -405,7 +405,7 @@ Returns `tracker` and `projects`.
 
 #### ParsedTokenTable
 
-*Data Shape* · [lib.ts:37–40](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L37-L40)
+*Data Shape* · [lib.ts:37–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L37-L40)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -418,7 +418,7 @@ Returns `tracker` and `projects`.
 
 #### sha256
 
-*Internal Helper* · [lib.ts:25–26](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L25-L26)
+*Internal Helper* · [lib.ts:25–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L25-L26)
 
 Takes `text` (text); asynchronously returns `Uint8Array<ArrayBufferLike>`.
 
@@ -426,7 +426,7 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 #### equalDigest
 
-*Internal Helper* · [lib.ts:28–35](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L28-L35)
+*Internal Helper* · [lib.ts:28–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L28-L35)
 
 Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns yes/no flag.
 
@@ -438,7 +438,7 @@ Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns yes/no flag.
 
 #### queryInteger
 
-*Internal Helper* · [lib.ts:96–102](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L96-L102)
+*Internal Helper* · [lib.ts:96–102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/deploy/lib.ts#L96-L102)
 
 Takes `params` (`URLSearchParams`), `key` (text), and optional `fallback` (number); returns optional number.
 

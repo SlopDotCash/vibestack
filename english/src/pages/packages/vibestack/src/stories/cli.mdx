@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # cli.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts","kind":"TypeScript","revision":"375c100329a0","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":11,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts","kind":"TypeScript","revision":"375c100329a0","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":11,"usedBy":[]}} />
 
 ## Architecture
 
@@ -26,7 +26,7 @@ flowchart LR
 
 ### Module Initialization
 
-*Module Entrypoint* · [cli.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L7)
+*Module Entrypoint* · [cli.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L7)
 
 Before the TypeScript compiler loads: most of a run that finds nothing changed is compiling it.
 
@@ -34,13 +34,13 @@ Calls `enableCompileCache()`.
 
 ### argv
 
-*Internal Helper* · [cli.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L10)
+*Internal Helper* · [cli.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L10)
 
 Calls `process.argv.slice(2)`.
 
 ### Module Initialization
 
-*Module Entrypoint* · [cli.ts:11–14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L11-L14)
+*Module Entrypoint* · [cli.ts:11–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L11-L14)
 
 - When the first item in the argv is not "gen":
   - Calls `console.error("usage: stories gen [--watch] [--check]")`.
@@ -48,13 +48,13 @@ Calls `process.argv.slice(2)`.
 
 ### root
 
-*Internal Helper* · [cli.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L16)
+*Internal Helper* · [cli.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L16)
 
 Calls `process.cwd()`.
 
 ### run
 
-*Internal Helper* · [cli.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L17)
+*Internal Helper* · [cli.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L17)
 
 Returns function returning `void) => Result`.
 
@@ -62,7 +62,7 @@ Calls `generator({ root })`.
 
 ### once
 
-*Internal Helper* · [cli.ts:19–27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L19-L27)
+*Internal Helper* · [cli.ts:19–27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L19-L27)
 
 Brings the output up to date and says what changed, if anything did; false when a component could not be given stories.
 
@@ -103,7 +103,7 @@ Returns whether the diagnostics is empty.
 
 ### Module Initialization
 
-*Module Entrypoint* · [cli.ts:29–33](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L29-L33)
+*Module Entrypoint* · [cli.ts:29–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/stories/cli.ts#L29-L33)
 
 - When `argv.includes("--watch")`:
   - Calls `listener(root, undefined, once)`.

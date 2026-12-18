@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Runs a local emulator of the assistant page and model endpoint so tests can run end-to-end without external services.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/test/emulator.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts","kind":"TypeScript","revision":"a7aca756590f","exportedCount":14,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/test/emulator.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts","kind":"TypeScript","revision":"a7aca756590f","exportedCount":14,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -73,7 +73,7 @@ classDiagram
 
 ### AssistantSeenPayload
 
-*Data Shape* · [emulator.ts:21–31](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L21-L31)
+*Data Shape* · [emulator.ts:21–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L21-L31)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -85,7 +85,7 @@ classDiagram
 
 ### ModelChooseRequest
 
-*Data Shape* · [emulator.ts:33–37](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L33-L37)
+*Data Shape* · [emulator.ts:33–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L33-L37)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -95,7 +95,7 @@ classDiagram
 
 ### AssistantEmulatorState
 
-*Data Shape* · [emulator.ts:39–45](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L39-L45)
+*Data Shape* · [emulator.ts:39–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L39-L45)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -107,7 +107,7 @@ classDiagram
 
 ### HttpJsonResponse
 
-*Data Shape* · [emulator.ts:47–51](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L47-L51)
+*Data Shape* · [emulator.ts:47–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L47-L51)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -117,7 +117,7 @@ classDiagram
 
 ### AssistantEmulatorInit
 
-*Data Shape* · [emulator.ts:53–56](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L53-L56)
+*Data Shape* · [emulator.ts:53–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L53-L56)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -128,13 +128,13 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`AssistantPage`** | type | "Unknown", "Genuine", or "Lookalike" | [emulator.ts:19](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L19) |
+| **`AssistantPage`** | type | "Unknown", "Genuine", or "Lookalike" | [emulator.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L19) |
 
 ## Public API
 
 ### startAssistantEmulator
 
-*Exported Function* · [emulator.ts:105–226](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L105-L226)
+*Exported Function* · [emulator.ts:105–226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L105-L226)
 
 Takes `rules` (list of `CannedRule<ModelChooseRequest, unknown>`) and optional `init` ([`AssistantEmulatorInit`](#assistantemulatorinit)); asynchronously returns `RunningEmulator<AssistantEmulatorState>`.
 
@@ -165,7 +165,7 @@ Delegates to `createEmulatorServer<AssistantEmulatorState>({ createInitial: () =
 
 ### postModelChoice
 
-*Exported Function* · [emulator.ts:253–266](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L253-L266)
+*Exported Function* · [emulator.ts:253–266](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L253-L266)
 
 Takes `origin` (text), `seen`, optional `model` (text), and optional `namespace` (text); asynchronously returns [`HttpJsonResponse`](#httpjsonresponse).
 
@@ -173,7 +173,7 @@ Delegates to `requestJson( origin, "POST", "/v1/model/choose", { model, seen }, 
 
 ### getWorldPage
 
-*Exported Function* · [emulator.ts:268–281](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L268-L281)
+*Exported Function* · [emulator.ts:268–281](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L268-L281)
 
 Takes `origin` (text) and optional `namespace` (text); asynchronously returns `AssistantPage`.
 
@@ -190,7 +190,7 @@ Validates conditions across 4 steps.
 
 ### setWorldPage
 
-*Exported Function* · [emulator.ts:283–298](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L283-L298)
+*Exported Function* · [emulator.ts:283–298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L283-L298)
 
 Takes `origin` (text), `page` (`AssistantPage`), and optional `namespace` (text).
 
@@ -198,7 +198,7 @@ Awaits `requestJson( origin, "POST", "/v1/world/page", { page }, namespace ? { "
 
 ### postWorldBill
 
-*Exported Function* · [emulator.ts:300–312](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L300-L312)
+*Exported Function* · [emulator.ts:300–312](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L300-L312)
 
 Takes `origin` (text), `request` (number), and optional `namespace` (text); asynchronously returns [`HttpJsonResponse`](#httpjsonresponse).
 
@@ -206,7 +206,7 @@ Delegates to `requestJson( origin, "POST", "/v1/world/bill", { request }, namesp
 
 ### postWorldPerform
 
-*Exported Function* · [emulator.ts:314–327](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L314-L327)
+*Exported Function* · [emulator.ts:314–327](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L314-L327)
 
 Takes `origin` (text), `delivery` (number), `carried`, and optional `namespace` (text); asynchronously returns [`HttpJsonResponse`](#httpjsonresponse).
 
@@ -214,7 +214,7 @@ Delegates to `requestJson( origin, "POST", "/v1/world/perform", { delivery, carr
 
 ### armEmulatorFault
 
-*Exported Function* · [emulator.ts:329–331](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L329-L331)
+*Exported Function* · [emulator.ts:329–331](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L329-L331)
 
 Takes `origin` (text) and `fault` ([`FaultRuleInput`](/packages/vibestack/src/emulate/server)).
 
@@ -222,7 +222,7 @@ Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 
 ### listControlRequests
 
-*Exported Function* · [emulator.ts:333–344](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L333-L344)
+*Exported Function* · [emulator.ts:333–344](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L333-L344)
 
 Takes `origin` (text) and optional `query` (text); asynchronously returns list of [`RecordedRequest`](/packages/vibestack/src/emulate/server#recordedrequest).
 
@@ -238,7 +238,7 @@ Takes `origin` (text) and optional `query` (text); asynchronously returns list o
 
 #### isAssistantPage
 
-*Internal Helper* · [emulator.ts:58–60](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L58-L60)
+*Internal Helper* · [emulator.ts:58–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L58-L60)
 
 Takes `value`; returns yes/no flag.
 
@@ -246,7 +246,7 @@ Returns value === "Unknown" || value === "Genuine" || value === "Lookalike.
 
 #### parseSeen
 
-*Internal Helper* · [emulator.ts:62–91](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L62-L91)
+*Internal Helper* · [emulator.ts:62–91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L62-L91)
 
 Takes `raw`; returns optional [`AssistantSeenPayload`](#assistantseenpayload).
 
@@ -264,7 +264,7 @@ Takes `raw`; returns optional [`AssistantSeenPayload`](#assistantseenpayload).
 
 #### seenSummary
 
-*Internal Helper* · [emulator.ts:93–103](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L93-L103)
+*Internal Helper* · [emulator.ts:93–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L93-L103)
 
 Takes `seen` ([`AssistantSeenPayload`](#assistantseenpayload)); returns text.
 
@@ -272,7 +272,7 @@ Joins `[ `phase=$\{seen.phase\}`, `budget=$\{seen.budget\}`, `page=$\{seen.page\
 
 #### requestJson
 
-*Internal Helper* · [emulator.ts:228–251](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L228-L251)
+*Internal Helper* · [emulator.ts:228–251](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/test/emulator.ts#L228-L251)
 
 Takes `origin` (text), `method` ("GET" or "POST"), `pathname` (text), optional `body`, and optional `headers` (`Readonly<Record<string, string>>`); asynchronously returns [`HttpJsonResponse`](#httpjsonresponse).
 

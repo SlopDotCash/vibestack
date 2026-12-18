@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # cli.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts","kind":"TypeScript","revision":"4e50b6e14baa","exportedCount":6,"internalCount":23,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runQaCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runQaCommand"]},{"relFile":"template/packages/cli/src/commands/qa.ts","route":"/template/packages/cli/src/commands/qa","symbols":["runQaCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts","kind":"TypeScript","revision":"4e50b6e14baa","exportedCount":6,"internalCount":23,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runQaCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runQaCommand"]},{"relFile":"template/packages/cli/src/commands/qa.ts","route":"/template/packages/cli/src/commands/qa","symbols":["runQaCommand"]}]}} />
 
 ## Architecture
 
@@ -98,7 +98,7 @@ classDiagram
 
 ### QaCliIo
 
-*Data Shape* · [cli.ts:41–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L41-L44)
+*Data Shape* · [cli.ts:41–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L41-L44)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -107,7 +107,7 @@ classDiagram
 
 ### SurgicalBlockMatcher
 
-*Data Shape* · [cli.ts:205–210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L205-L210)
+*Data Shape* · [cli.ts:205–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L205-L210)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -118,7 +118,7 @@ classDiagram
 
 ### SurgicalTestFilter
 
-*Data Shape* · [cli.ts:248–252](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L248-L252)
+*Data Shape* · [cli.ts:248–252](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L248-L252)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -128,7 +128,7 @@ classDiagram
 
 ### QA_USAGE
 
-*Exported Function* · [cli.ts:46–73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L46-L73)
+*Exported Function* · [cli.ts:46–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L46-L73)
 
 Returns `"usage: vibestack qa <command> [options]\n\nStory-driven cached QA engine keyed to spec/**/*.md stories.\n\n trace [--story <query>] [--branch <name>] [--json]\n Trace prototype a…`.
 
@@ -136,7 +136,7 @@ Sets the qa usage (`QA_USAGE`) to \`\`usage: vibestack qa &lt;command&gt; [optio
 
 ### resolveSurgicalTestFilter
 
-*Exported Function* · [cli.ts:284–378](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L284-L378)
+*Exported Function* · [cli.ts:284–378](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L284-L378)
 
 Resolve a surgical Vitest `-t` filter for `absTestFile` when every selected story's citations map cleanly to concrete `describe`/`it`/`test` blocks and at least one unselected block exists in the file. Returns `undefined` to safely run the whole file.
 
@@ -206,7 +206,7 @@ Takes `absTestFile` (text), `selectedStories` (list of [`QaStory`](/packages/vib
 
 ### runQaCommand
 
-*Exported Function* · [cli.ts:906–1097](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L906-L1097)
+*Exported Function* · [cli.ts:906–1097](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L906-L1097)
 
 CLI handler for `vibestack qa <plan|run|record|status|clean>`. Returns the process exit code (0 on success, 1 on failure/invalid usage).
 
@@ -335,7 +335,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 #### ParsedFlags
 
-*Data Shape* · [cli.ts:75–88](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L75-L88)
+*Data Shape* · [cli.ts:75–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L75-L88)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -354,7 +354,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 #### ParsedTestBlock
 
-*Data Shape* · [cli.ts:197–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L197-L203)
+*Data Shape* · [cli.ts:197–203](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L197-L203)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -366,7 +366,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 #### PlannedBatch
 
-*Data Shape* · [cli.ts:529–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L529-L538)
+*Data Shape* · [cli.ts:529–538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L529-L538)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -383,7 +383,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`TestRange`** | type | `{ first: TS.LineAndCharacter; last: TS.LineAndCharacter }` | [cli.ts:195](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L195) |
+| **`TestRange`** | type | `{ first: TS.LineAndCharacter; last: TS.LineAndCharacter }` | [cli.ts:195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L195) |
 
 :::
 
@@ -391,7 +391,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 #### VALUE_FLAG_KEYS
 
-*Configuration Table* · [cli.ts:90–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L90-L97)
+*Configuration Table* · [cli.ts:90–97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L90-L97)
 
 | Key | Value |
 | :--- | :--- |
@@ -404,7 +404,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 #### SWITCH_KEYS
 
-*Configuration Table* · [cli.ts:99–105](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L99-L105)
+*Configuration Table* · [cli.ts:99–105](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L99-L105)
 
 | Key | Value |
 | :--- | :--- |
@@ -416,7 +416,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 #### parseFlags
 
-*Internal Helper* · [cli.ts:107–145](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L107-L145)
+*Internal Helper* · [cli.ts:107–145](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L107-L145)
 
 Takes `args` (list of text); returns [`ParsedFlags`](#parsedflags).
 
@@ -460,7 +460,7 @@ flowchart TD
 
 #### isBrowserTestFile
 
-*Internal Helper* · [cli.ts:149–151](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L149-L151)
+*Internal Helper* · [cli.ts:149–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L149-L151)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -468,7 +468,7 @@ Delegates to `BROWSER_TEST_FILE_RE.test(file)`.
 
 #### findVitestConfig
 
-*Internal Helper* · [cli.ts:153–159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L153-L159)
+*Internal Helper* · [cli.ts:153–159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L153-L159)
 
 Takes `dir` (text); returns optional text.
 
@@ -479,7 +479,7 @@ Takes `dir` (text); returns optional text.
 
 #### findSubdirVitestConfig
 
-*Internal Helper* · [cli.ts:161–176](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L161-L176)
+*Internal Helper* · [cli.ts:161–176](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L161-L176)
 
 Takes `absFile` (text) and `ownerDir` (text); returns optional text.
 
@@ -511,7 +511,7 @@ flowchart TD
 
 #### hasVitestConfig
 
-*Internal Helper* · [cli.ts:178–180](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L178-L180)
+*Internal Helper* · [cli.ts:178–180](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L178-L180)
 
 Takes `dir` (text); returns yes/no flag.
 
@@ -519,7 +519,7 @@ Returns whether `findVitestConfig(dir)` is not undefined.
 
 #### hasBrowserProjectConfig
 
-*Internal Helper* · [cli.ts:182–193](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L182-L193)
+*Internal Helper* · [cli.ts:182–193](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L182-L193)
 
 Takes `dir` (text); returns yes/no flag.
 
@@ -533,7 +533,7 @@ Takes `dir` (text); returns yes/no flag.
 
 #### parseTestBlocks
 
-*Internal Helper* · [cli.ts:212–246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L212-L246)
+*Internal Helper* · [cli.ts:212–246](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L212-L246)
 
 Takes `filePath` (text), `text` (text), `tokens`, `registrations`, and `statements`; returns `{ blocks: ParsedTestBlock[]; hasDynamicBlock: boolean; }`.
 
@@ -590,7 +590,7 @@ flowchart TD
 
 #### formatSurgicalAnchor
 
-*Internal Helper* · [cli.ts:254–256](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L254-L256)
+*Internal Helper* · [cli.ts:254–256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L254-L256)
 
 Takes `block` ([`ParsedTestBlock`](#parsedtestblock)); returns text.
 
@@ -598,7 +598,7 @@ Returns ^" + escapeRegex(block.runnerName) + (block.kind === "describe" ? " &gt;
 
 #### matchesSurgicalBlock
 
-*Internal Helper* · [cli.ts:258–277](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L258-L277)
+*Internal Helper* · [cli.ts:258–277](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L258-L277)
 
 Takes `assertion` ([`QaAssertionResult`](/packages/vibestack/src/qa/runners#qaassertionresult)) and `block` ([`SurgicalBlockMatcher`](#surgicalblockmatcher)); returns yes/no flag.
 
@@ -638,7 +638,7 @@ flowchart TD
 
 #### summarizeStoryForJson
 
-*Internal Helper* · [cli.ts:380–404](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L380-L404)
+*Internal Helper* · [cli.ts:380–404](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L380-L404)
 
 Takes `entry` ([`QaPlanEntry`](/packages/vibestack/src/qa/cache#qaplanentry)); returns `{ receipt?: QaReceipt | undefined; id: string; slug: string; spec: string; title: string; line: number; coverage: StoryCoverage; status: QaStoryPlanStatus; selected: boolean; fing…`.
 
@@ -646,7 +646,7 @@ Returns an object containing `id`, `slug`, `spec`, and `title`.
 
 #### serializePlan
 
-*Internal Helper* · [cli.ts:406–427](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L406-L427)
+*Internal Helper* · [cli.ts:406–427](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L406-L427)
 
 Takes `plan` ([`QaPlan`](/packages/vibestack/src/qa/cache#qaplan)) and optional `compact` (yes/no flag); returns `{ selectedStoryIds: string[]; summary: { total: number; cached: number; stale: number; failed: number; new: number; uncovered: number; selected: number; }; selectedTestFiles: stri…`.
 
@@ -654,7 +654,7 @@ Sets the base to an object containing `root`, `branch`, and `defaultBranch`, the
 
 #### formatPlanText
 
-*Internal Helper* · [cli.ts:429–451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L429-L451)
+*Internal Helper* · [cli.ts:429–451](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L429-L451)
 
 Takes `plan` ([`QaPlan`](/packages/vibestack/src/qa/cache#qaplan)), `title` (text), and optional `compact` (yes/no flag); returns text.
 
@@ -697,7 +697,7 @@ flowchart TD
 
 #### formatStoryRef
 
-*Internal Helper* · [cli.ts:453–462](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L453-L462)
+*Internal Helper* · [cli.ts:453–462](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L453-L462)
 
 Takes `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qastory)); returns `{ id: string; slug: string; spec: string; title: string; line: number; coverage: StoryCoverage; }`.
 
@@ -705,7 +705,7 @@ Returns an object containing `id`, `slug`, `spec`, `title`, and `line`.
 
 #### attributeStoryFileOutcome
 
-*Internal Helper* · [cli.ts:464–527](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L464-L527)
+*Internal Helper* · [cli.ts:464–527](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L464-L527)
 
 Takes `planRoot` (text), [`specDir`](/packages/studio/src/page/studio#specdir) (text), [`storyId`](/packages/vibestack/src/stories/variants#storyid) (text), `testFile` (text), `batch` (optional [`QaBatchOutcome`](/packages/vibestack/src/qa/runners)), `fileRes` ([`QaFileOutcome`](/packages/vibestack/src/qa/runners#qafileoutcome)), `surgicalFilters` (`ReadonlyMap<string, SurgicalTestFilter>`), `storiesByTestFile` (`ReadonlyMap<string, QaStory[]>`), and `polyglotStoryTestsCache` (map from text to optional map from text to list of text); returns `{ passed: boolean; durationMs: number; messages: string[]; }`.
 
@@ -750,7 +750,7 @@ flowchart TD
 
 #### planQaBatches
 
-*Internal Helper* · [cli.ts:540–619](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L540-L619)
+*Internal Helper* · [cli.ts:540–619](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L540-L619)
 
 Takes `root` (text), [`specDir`](/packages/studio/src/page/studio#specdir) (text), `testFiles` (list of text), and `storiesByTestFile` (`ReadonlyMap<string, readonly QaStory[]>`); returns `{ plannedBatches: PlannedBatch[]; surgicalFilters: Map<string, SurgicalTestFilter>; }`.
 
@@ -810,7 +810,7 @@ flowchart TD
 
 #### qaCommands
 
-*Internal Helper* · [cli.ts:621–633](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L621-L633)
+*Internal Helper* · [cli.ts:621–633](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L621-L633)
 
 Takes `cwd` (text), `root` (text), `flags` ([`ParsedFlags`](#parsedflags)), and optional `tracing` (yes/no flag); returns `{ run: string; trace: string; check: string; }`.
 
@@ -825,7 +825,7 @@ Takes `cwd` (text), `root` (text), `flags` ([`ParsedFlags`](#parsedflags)), and 
 
 #### executeQaRun
 
-*Internal Helper* · [cli.ts:635–900](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L635-L900)
+*Internal Helper* · [cli.ts:635–900](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/cli.ts#L635-L900)
 
 Takes `targetRoot` (text), `flags` ([`ParsedFlags`](#parsedflags)), `cmd` (`ReturnType<typeof qaCommands>`), `out` (function returning nothing), `err` (function returning nothing), and optional `retry` (`{ plan: QaPlan; started: number }`); asynchronously returns number.
 

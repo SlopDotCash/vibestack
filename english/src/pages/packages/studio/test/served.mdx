@@ -9,13 +9,13 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # served.vibe
 
-<ModuleBanner {...{"sourcePath":"packages/studio/test/served.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/test/served.vibe","kind":"VibeLang","revision":"315daf12b124","exportedCount":2,"internalCount":3,"uiCount":0,"testCount":14,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/test/served.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/test/served.vibe","kind":"VibeLang","revision":"315daf12b124","exportedCount":2,"internalCount":3,"uiCount":0,"testCount":14,"usedBy":[]}} />
 
 ## Public API
 
 ### agents
 
-*Configuration Table* · [served.vibe:11–17](https://github.com/lalalune/vibestack/blob/main/packages/studio/test/served.vibe#L11-L17)
+*Configuration Table* · [served.vibe:11–17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/test/served.vibe#L11-L17)
 
 | Key | Value |
 | :--- | :--- |
@@ -25,7 +25,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 ### scratch
 
-*Effect Function* · [served.vibe:20–30](https://github.com/lalalune/vibestack/blob/main/packages/studio/test/served.vibe#L20-L30)
+*Effect Function* · [served.vibe:20–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/test/served.vibe#L20-L30)
 
 A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.
 
@@ -73,7 +73,7 @@ Returns the root.
 
 #### agent
 
-*Internal Helper* · [served.vibe:10](https://github.com/lalalune/vibestack/blob/main/packages/studio/test/served.vibe#L10)
+*Internal Helper* · [served.vibe:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/test/served.vibe#L10)
 
 A stand-in for an agent's command line, at its boundary: it runs `script` in the project with the prompt on standard input.
 
@@ -83,7 +83,7 @@ Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
 #### scratchDoor
 
-*Effect Function* · [served.vibe:33–35](https://github.com/lalalune/vibestack/blob/main/packages/studio/test/served.vibe#L33-L35)
+*Effect Function* · [served.vibe:33–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/test/served.vibe#L33-L35)
 
 The door, from the fixtures, as a scratch project's only spec.
 
@@ -93,7 +93,7 @@ Runs `scratch({ "spec/door.md": (try (try FileSystem.FileSystem).readFileString(
 
 #### Module Initialization
 
-*Module Entrypoint* · [served.vibe:37–41](https://github.com/lalalune/vibestack/blob/main/packages/studio/test/served.vibe#L37-L41)
+*Module Entrypoint* · [served.vibe:37–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/test/served.vibe#L37-L41)
 
 If `import.meta.main`, calls `NodeRuntime.runMain(Effect.provide(scoped(()=> { return $gen(function* () { const { url…`.
 

@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 Prerenders the home, docs and not-found routes to static HTML so the site loads fast and is crawlable.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/docs/prerender.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx","kind":"TypeScript","revision":"ed3ab48d77e2","exportedCount":6,"internalCount":6,"uiCount":0,"testCount":8,"usedBy":[{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["RoutePreloads","prerenderSite"]}]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/docs/prerender.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx","kind":"TypeScript","revision":"ed3ab48d77e2","exportedCount":6,"internalCount":6,"uiCount":0,"testCount":8,"usedBy":[{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["RoutePreloads","prerenderSite"]}]}} />
 
 ## Architecture
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ### PrerenderedPage
 
-*Data Shape* · [prerender.tsx:9–13](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L9-L13)
+*Data Shape* · [prerender.tsx:9–13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L9-L13)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -47,7 +47,7 @@ flowchart LR
 
 ### RoutePreloads
 
-*Data Shape* · [prerender.tsx:15–20](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L15-L20)
+*Data Shape* · [prerender.tsx:15–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L15-L20)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -60,7 +60,7 @@ flowchart LR
 
 ### prerenderHome
 
-*Exported Function* · [prerender.tsx:73–79](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L73-L79)
+*Exported Function* · [prerender.tsx:73–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L73-L79)
 
 Takes `template` (text) and optional `preloads` (list of text); returns [`PrerenderedPage`](#prerenderedpage).
 
@@ -70,7 +70,7 @@ Returns an object containing `path`, `file`, and `html`.
 
 ### prerenderDocs
 
-*Exported Function* · [prerender.tsx:81–100](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L81-L100)
+*Exported Function* · [prerender.tsx:81–100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L81-L100)
 
 Takes `template` (text) and optional `preloads` ([`RoutePreloads`](#routepreloads)); returns list of [`PrerenderedPage`](#prerenderedpage).
 
@@ -78,7 +78,7 @@ Transforms each item of the doc pages (`DOC_PAGES`).
 
 ### prerenderNotFound
 
-*Exported Function* · [prerender.tsx:102–109](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L102-L109)
+*Exported Function* · [prerender.tsx:102–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L102-L109)
 
 Takes `template` (text) and optional `preloads` (list of text); returns [`PrerenderedPage`](#prerenderedpage).
 
@@ -88,7 +88,7 @@ Calls `replaced(template, /(<title>)[^<]*(?=<\/title>)/, "Not found · Vibestack
 
 ### prerenderSite
 
-*Exported Function* · [prerender.tsx:111–113](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L111-L113)
+*Exported Function* · [prerender.tsx:111–113](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L111-L113)
 
 Takes `template` (text) and optional `preloads` ([`RoutePreloads`](#routepreloads)); returns list of [`PrerenderedPage`](#prerenderedpage).
 
@@ -102,7 +102,7 @@ Returns `[prerenderHome(template, preloads?.home), ...prerenderDocs(template, pr
 
 #### escapeHtml
 
-*Internal Helper* · [prerender.tsx:25](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L25)
+*Internal Helper* · [prerender.tsx:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L25)
 
 Takes `text` (text); returns text.
 
@@ -110,7 +110,7 @@ Delegates to `text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("
 
 #### descriptionOf
 
-*Internal Helper* · [prerender.tsx:27–32](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L27-L32)
+*Internal Helper* · [prerender.tsx:27–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L27-L32)
 
 Takes `page` (`DocPage`); returns optional text.
 
@@ -118,7 +118,7 @@ Finds the entry in its blocks whose kind matches "paragraph", sets the text to w
 
 #### replaced
 
-*Internal Helper* · [prerender.tsx:34–37](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L34-L37)
+*Internal Helper* · [prerender.tsx:34–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L34-L37)
 
 Takes `html` (text), `pattern` (`RegExp`), and `value` (text); returns text.
 
@@ -126,7 +126,7 @@ Throws an error if `!pattern.test(html)`, then delegates to `html.replace(patter
 
 #### withPreloads
 
-*Internal Helper* · [prerender.tsx:39–47](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L39-L47)
+*Internal Helper* · [prerender.tsx:39–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L39-L47)
 
 Takes `html` (text) and `preloads` (optional list of text); returns text.
 
@@ -134,7 +134,7 @@ Returns the html if the preloads is missing or the preloads is empty, joins `pre
 
 #### withBody
 
-*Internal Helper* · [prerender.tsx:49–53](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L49-L53)
+*Internal Helper* · [prerender.tsx:49–53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L49-L53)
 
 Takes `html` (text), `route` ([`RouteKind`](/apps/site/src/Site) or `"not-found"`), and `body` (text); returns text.
 
@@ -142,7 +142,7 @@ Sets the pattern to `/<div id="root"><\/div>/`, throws an error ('index.html has
 
 #### documentOf
 
-*Internal Helper* · [prerender.tsx:55–71](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/prerender.tsx#L55-L71)
+*Internal Helper* · [prerender.tsx:55–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/prerender.tsx#L55-L71)
 
 Takes `template` (text), `page` (`DocPage`), `body` (text), and optional `preloads` (list of text); returns text.
 

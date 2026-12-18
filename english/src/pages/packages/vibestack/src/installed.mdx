@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # installed.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/installed.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts","kind":"TypeScript","revision":"bdc5245cd6aa","exportedCount":18,"internalCount":15,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["InstallationChanged","executableDigest"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["Evaluator","InstallationChanged","LASTING","checkEvaluator","executableDigest"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["evaluatorIdentity"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["currentCheckMemo"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["InstallationChanged"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["stampsMatchRestored"]},{"relFile":"packages/vibestack/src/simulator.ts","route":"/packages/vibestack/src/simulator","symbols":["Evaluator"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["evaluatorIdentity"]},{"relFile":"packages/vibestack/src/testing/check.ts","route":"/packages/vibestack/src/testing/check","symbols":["InstallationChanged","invalidateCheckInputs"]},{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["currentCheckMemo"]},{"relFile":"packages/vibestack/src/toolchain.ts","route":"/packages/vibestack/src/toolchain","symbols":["InstallationChanged","isRestoredCiCache"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["currentCheckMemo","evaluatorIdentity","packageLocation"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/installed.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts","kind":"TypeScript","revision":"bdc5245cd6aa","exportedCount":18,"internalCount":15,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["InstallationChanged","executableDigest"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["Evaluator","InstallationChanged","LASTING","checkEvaluator","executableDigest"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["evaluatorIdentity"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["currentCheckMemo"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["InstallationChanged"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["stampsMatchRestored"]},{"relFile":"packages/vibestack/src/simulator.ts","route":"/packages/vibestack/src/simulator","symbols":["Evaluator"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["evaluatorIdentity"]},{"relFile":"packages/vibestack/src/testing/check.ts","route":"/packages/vibestack/src/testing/check","symbols":["InstallationChanged","invalidateCheckInputs"]},{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["currentCheckMemo"]},{"relFile":"packages/vibestack/src/toolchain.ts","route":"/packages/vibestack/src/toolchain","symbols":["InstallationChanged","isRestoredCiCache"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["currentCheckMemo","evaluatorIdentity","packageLocation"]}]}} />
 
 ## Architecture
 
@@ -93,7 +93,7 @@ classDiagram
 
 ### CheckMemo
 
-*Data Shape* · [installed.ts:271–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L271-L279)
+*Data Shape* · [installed.ts:271–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L271-L279)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -107,7 +107,7 @@ classDiagram
 
 ### Evaluator
 
-*Data Shape* · [installed.ts:336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L336)
+*Data Shape* · [installed.ts:336](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L336)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -118,11 +118,11 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`InstallationChanged`** | class | `extends Error` | [installed.ts:8–10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L8-L10) |
+| **`InstallationChanged`** | class | `extends Error` | [installed.ts:8–10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L8-L10) |
 
 ### LASTING
 
-*Exported Function* · [installed.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L16)
+*Exported Function* · [installed.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L16)
 
 What was said of installed files, remembered across processes while each is unchanged: the same device, inode, size, and modification and change times, which a copy or an archive cannot set back. An unchanged toolchain is not read again.
 
@@ -130,7 +130,7 @@ Builds a temporary path alongside the destination.
 
 ### isRestoredCiCache
 
-*Exported Function* · [installed.ts:99–101](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L99-L101)
+*Exported Function* · [installed.ts:99–101](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L99-L101)
 
 Returns yes/no flag.
 
@@ -138,7 +138,7 @@ Returns process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true.
 
 ### stampsMatchRestored
 
-*Exported Function* · [installed.ts:103–129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L103-L129)
+*Exported Function* · [installed.ts:103–129](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L103-L129)
 
 Takes `recorded` (text) and `current` (text); returns yes/no flag.
 
@@ -223,7 +223,7 @@ Returns true.
 
 ### lasting
 
-*Exported Function* · [installed.ts:131–162](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L131-L162)
+*Exported Function* · [installed.ts:131–162](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L131-L162)
 
 Takes `key` (text), `files` (list of text), and optional `now` (text); returns `{ value: string | undefined; keep: (value: string) => string; }`.
 
@@ -307,7 +307,7 @@ When the hit exists:
 
 ### executableDigest
 
-*Exported Function* · [installed.ts:181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L181)
+*Exported Function* · [installed.ts:181](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L181)
 
 The executable's bytes, independent of the directory its installation lives in.
 
@@ -317,7 +317,7 @@ Delegates to `digestFile(file, knownStamp)`.
 
 ### packageLocation
 
-*Exported Function* · [installed.ts:183–192](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L183-L192)
+*Exported Function* · [installed.ts:183–192](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L183-L192)
 
 Takes `name` (text), `from` (text), and optional `exists` (function returning yes/no flag); returns optional text.
 
@@ -330,7 +330,7 @@ Takes `name` (text), `from` (text), and optional `exists` (function returning ye
 
 ### packageRoots
 
-*Exported Function* · [installed.ts:194–197](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L194-L197)
+*Exported Function* · [installed.ts:194–197](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L194-L197)
 
 Takes `exe` (text), `name` (text), and optional `exists` (function returning yes/no flag); returns `[string | undefined, string | undefined]`.
 
@@ -338,7 +338,7 @@ Calls `packageLocation(name, import.meta.dirname, exists)`, then returns `[packa
 
 ### withCheckMemo
 
-*Exported Function* · [installed.ts:283–293](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L283-L293)
+*Exported Function* · [installed.ts:283–293](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L283-L293)
 
 Takes `run` (function returning `T`); returns `T`.
 
@@ -346,7 +346,7 @@ Sets the memo to an object containing `evaluators`, `packageManagers`, and [`git
 
 ### currentCheckMemo
 
-*Exported Function* · [installed.ts:295](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L295)
+*Exported Function* · [installed.ts:295](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L295)
 
 Returns optional [`CheckMemo`](#checkmemo).
 
@@ -354,7 +354,7 @@ Delegates to `checkMemoStore.getStore()`.
 
 ### invalidateCheckInputs
 
-*Exported Function* · [installed.ts:297–319](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L297-L319)
+*Exported Function* · [installed.ts:297–319](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L297-L319)
 
 Takes optional `root` (text).
 
@@ -415,7 +415,7 @@ Validates conditions across 11 steps.
 
 ### checkEvaluator
 
-*Exported Function* · [installed.ts:321–328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L321-L328)
+*Exported Function* · [installed.ts:321–328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L321-L328)
 
 Takes `root` (text); returns optional [`Evaluator`](#evaluator).
 
@@ -434,7 +434,7 @@ Validates conditions across 6 steps.
 
 ### evaluatorIdentity
 
-*Exported Function* · [installed.ts:330–334](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L330-L334)
+*Exported Function* · [installed.ts:330–334](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L330-L334)
 
 Takes `root` (text); returns optional text.
 
@@ -450,7 +450,7 @@ Validates conditions across 3 steps.
 
 ### installedEvaluator
 
-*Exported Function* · [installed.ts:338–360](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L338-L360)
+*Exported Function* · [installed.ts:338–360](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L338-L360)
 
 Tracks the evaluator runtime and returns an identity with a check for installation changes.
 
@@ -462,7 +462,7 @@ Tracks the evaluator runtime and returns an identity with a check for installati
 
 #### Known
 
-*Data Shape* · [installed.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L21)
+*Data Shape* · [installed.ts:21](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L21)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -473,7 +473,7 @@ Tracks the evaluator runtime and returns an identity with a check for installati
 
 #### ObservedManager
 
-*Data Shape* · [installed.ts:222–231](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L222-L231)
+*Data Shape* · [installed.ts:222–231](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L222-L231)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -490,7 +490,7 @@ Tracks the evaluator runtime and returns an identity with a check for installati
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Said`** | type | map from text to [`Known`](#known) | [installed.ts:22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L22) |
+| **`Said`** | type | map from text to [`Known`](#known) | [installed.ts:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L22) |
 
 :::
 
@@ -498,7 +498,7 @@ Tracks the evaluator runtime and returns an identity with a check for installati
 
 #### isKnown
 
-*Internal Helper* · [installed.ts:23–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L23-L26)
+*Internal Helper* · [installed.ts:23–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L23-L26)
 
 Takes `k`; returns yes/no flag.
 
@@ -506,7 +506,7 @@ Returns whether `k` is an object and `k` is set and `"files" in k` and its files
 
 #### isLegacyBlottedKey
 
-*Internal Helper* · [installed.ts:27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L27)
+*Internal Helper* · [installed.ts:27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L27)
 
 Takes `key` (text); returns yes/no flag.
 
@@ -514,7 +514,7 @@ Delegates to `key.startsWith("package contents ")`.
 
 #### readSaid
 
-*Internal Helper* · [installed.ts:33–46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L33-L46)
+*Internal Helper* · [installed.ts:33–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L33-L46)
 
 Takes optional `inspect` (yes/no flag); returns `Said`.
 
@@ -529,7 +529,7 @@ Takes optional `inspect` (yes/no flag); returns `Said`.
 
 #### pruneStaleLastingTemps
 
-*Internal Helper* · [installed.ts:48–59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L48-L59)
+*Internal Helper* · [installed.ts:48–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L48-L59)
 
 Takes `now` (number).
 
@@ -556,7 +556,7 @@ flowchart TD
 
 #### sleepBrief
 
-*Internal Helper* · [installed.ts:60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L60)
+*Internal Helper* · [installed.ts:60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L60)
 
 Takes `ms` (number); returns "ok", "not-equal", or "timed-out".
 
@@ -564,7 +564,7 @@ Delegates to `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`.
 
 #### acquireLastingLock
 
-*Internal Helper* · [installed.ts:61–69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L61-L69)
+*Internal Helper* · [installed.ts:61–69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L61-L69)
 
 Returns optional function returning `void)`.
 
@@ -588,7 +588,7 @@ flowchart TD
 
 #### keepSaid
 
-*Internal Helper* · [installed.ts:70–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L70-L96)
+*Internal Helper* · [installed.ts:70–96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L70-L96)
 
 Returns yes/no flag.
 
@@ -627,7 +627,7 @@ flowchart TD
 
 #### hookExit
 
-*Internal Helper* · [installed.ts:97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L97)
+*Internal Helper* · [installed.ts:97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L97)
 
 - When the exit hooked is missing:
   - Updates the exit hooked to true.
@@ -635,7 +635,7 @@ flowchart TD
 
 #### lastingFile
 
-*Internal Helper* · [installed.ts:164–176](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L164-L176)
+*Internal Helper* · [installed.ts:164–176](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L164-L176)
 
 Takes `prefix` (text) and `read` (optional function returning text); returns optional function returning text.
 
@@ -651,7 +651,7 @@ Takes `prefix` (text) and `read` (optional function returning text); returns opt
 
 #### digestFile
 
-*Internal Helper* · [installed.ts:178](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L178)
+*Internal Helper* · [installed.ts:178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L178)
 
 Returns optional function returning text.
 
@@ -659,7 +659,7 @@ Calls `lastingFile("sha256", (bytes) => createHash("sha256").update(bytes).diges
 
 #### readEvaluator
 
-*Internal Helper* · [installed.ts:233–269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/installed.ts#L233-L269)
+*Internal Helper* · [installed.ts:233–269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/installed.ts#L233-L269)
 
 Computes the identity of installed runtime files. The pipeline checks for changes before reusing results.
 

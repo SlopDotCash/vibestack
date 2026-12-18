@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # lock.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/lock.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts","kind":"TypeScript","revision":"22f6f999b41a","exportedCount":4,"internalCount":13,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/adopt.ts","route":"/packages/vibestack/src/remote/adopt","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["writeAtomically"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["appendJsonlRotated","withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["appendJsonlRotated"]},{"relFile":"packages/vibestack/src/remote/depot.ts","route":"/packages/vibestack/src/remote/depot","symbols":["withLock"]},{"relFile":"packages/vibestack/src/remote/job.ts","route":"/packages/vibestack/src/remote/job","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/warm.ts","route":"/packages/vibestack/src/remote/warm","symbols":["withLock","withLockBy"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/lock.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts","kind":"TypeScript","revision":"22f6f999b41a","exportedCount":4,"internalCount":13,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/adopt.ts","route":"/packages/vibestack/src/remote/adopt","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["writeAtomically"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["appendJsonlRotated","withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["appendJsonlRotated"]},{"relFile":"packages/vibestack/src/remote/depot.ts","route":"/packages/vibestack/src/remote/depot","symbols":["withLock"]},{"relFile":"packages/vibestack/src/remote/job.ts","route":"/packages/vibestack/src/remote/job","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["withLock","writeAtomically"]},{"relFile":"packages/vibestack/src/remote/warm.ts","route":"/packages/vibestack/src/remote/warm","symbols":["withLock","withLockBy"]}]}} />
 
 ## Architecture
 
@@ -50,7 +50,7 @@ flowchart LR
 
 ### writeAtomically
 
-*Exported Function* · [lock.ts:21–32](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L21-L32)
+*Exported Function* · [lock.ts:21–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L21-L32)
 
 Takes `file` (text), `content` (text or `Buffer`), and optional `options` (`{ mode?: number; dirMode?: number }`).
 
@@ -86,7 +86,7 @@ Tries the following:
 
 ### appendJsonlRotated
 
-*Exported Function* · [lock.ts:34–46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L34-L46)
+*Exported Function* · [lock.ts:34–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L34-L46)
 
 Takes `file` (text), `entry`, `lockPath` (text), optional `maxBytes` (number), and optional `keepLines` (number).
 
@@ -117,7 +117,7 @@ Tries the following:
 
 ### withLock
 
-*Exported Function* · [lock.ts:199–202](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L199-L202)
+*Exported Function* · [lock.ts:199–202](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L199-L202)
 
 Takes `lock` (text), `body` (function returning `T` or async `T`), and optional `staleMs` (number); asynchronously returns `T`.
 
@@ -127,7 +127,7 @@ Awaits `acquire(lock, staleMs, Infinity)` (Takes `lock`, waiting for a live hold
 
 ### withLockBy
 
-*Exported Function* · [lock.ts:205–208](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L205-L208)
+*Exported Function* · [lock.ts:205–208](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L205-L208)
 
 withLock for a caller with a deadline (epoch ms): `missed` when a live holder kept the lock past it, and `body` never ran.
 
@@ -145,7 +145,7 @@ Awaits `acquire(lock, staleMs, deadline)` (Takes `lock`, waiting for a live hold
 
 #### sleep
 
-*Internal Helper* · [lock.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L14)
+*Internal Helper* · [lock.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L14)
 
 Takes `ms` (number); asynchronously returns any value.
 
@@ -153,7 +153,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 #### unique
 
-*Internal Helper* · [lock.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L19)
+*Internal Helper* · [lock.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L19)
 
 Takes `lock` (text); returns text.
 
@@ -161,7 +161,7 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 #### read
 
-*Internal Helper* · [lock.ts:47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L47)
+*Internal Helper* · [lock.ts:47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L47)
 
 Takes `file` (text).
 
@@ -169,7 +169,7 @@ Takes `file` (text).
 
 #### touch
 
-*Internal Helper* · [lock.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L52)
+*Internal Helper* · [lock.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L52)
 
 Marks a lock as held now: a waiter takes its lock with the time it last waited, not the time it began to.
 
@@ -180,7 +180,7 @@ Takes `dir` (text).
 
 #### holderAlive
 
-*Internal Helper* · [lock.ts:54–62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L54-L62)
+*Internal Helper* · [lock.ts:54–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L54-L62)
 
 Takes `pid` (number); returns yes/no flag.
 
@@ -193,7 +193,7 @@ Takes `pid` (number); returns yes/no flag.
 
 #### isContentionError
 
-*Internal Helper* · [lock.ts:64–69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L64-L69)
+*Internal Helper* · [lock.ts:64–69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L64-L69)
 
 Takes `error`; returns yes/no flag.
 
@@ -201,7 +201,7 @@ Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`, returns f
 
 #### removeUnchecked
 
-*Internal Helper* · [lock.ts:71–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L71-L75)
+*Internal Helper* · [lock.ts:71–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L71-L75)
 
 Takes `lock` (text).
 
@@ -211,7 +211,7 @@ Takes `lock` (text).
 
 #### readOwner
 
-*Internal Helper* · [lock.ts:77–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L77-L79)
+*Internal Helper* · [lock.ts:77–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L77-L79)
 
 Takes `lock` (text); returns optional text.
 
@@ -219,7 +219,7 @@ Takes `lock` (text); returns optional text.
 
 #### withBreakerLock
 
-*Internal Helper* · [lock.ts:81–106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L81-L106)
+*Internal Helper* · [lock.ts:81–106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L81-L106)
 
 Takes `lock` (text) and `body` (function returning nothing).
 
@@ -258,7 +258,7 @@ flowchart TD
 
 #### refreshMsOf
 
-*Internal Helper* · [lock.ts:109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L109)
+*Internal Helper* · [lock.ts:109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L109)
 
 How often a holder touches its lock.
 
@@ -268,7 +268,7 @@ Takes the smaller of `60_000` and `Math.max(10, Math.floor(staleMs / 4))`.
 
 #### staleness
 
-*Internal Helper* · [lock.ts:117–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L117-L130)
+*Internal Helper* · [lock.ts:117–130](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L117-L130)
 
 One waiter's view of a lock: true when it may take it over, false while its holder lives, null when it vanished. A live holder's lock older than `staleMs` is taken over only once it stayed untouched for two of the holder's touches by this waiter's awake clock: after a machine resumes from a suspend every lock looks old until its holder, resumed too, touches it again.
 
@@ -290,7 +290,7 @@ Takes `lock` (text) and `staleMs` (number); returns function returning yes/no fl
 
 #### acquire
 
-*Internal Helper* · [lock.ts:138–179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L138-L179)
+*Internal Helper* · [lock.ts:138–179](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L138-L179)
 
 Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock.
 
@@ -358,7 +358,7 @@ flowchart TD
 
 #### holding
 
-*Internal Helper* · [lock.ts:181–197](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/lock.ts#L181-L197)
+*Internal Helper* · [lock.ts:181–197](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/lock.ts#L181-L197)
 
 Takes `lock` (text), `owner` (text), `staleMs` (number), and `body` (function returning `T` or async `T`); asynchronously returns `T`.
 

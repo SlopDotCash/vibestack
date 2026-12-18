@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # client.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/client.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts","kind":"TypeScript","revision":"b09ea5574944","exportedCount":20,"internalCount":62,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["NoBox","acquireBox","attachJob","boxJobs","cancelJob"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["defaultProvision"]},{"relFile":"packages/vibestack/src/remote/presets.ts","route":"/packages/vibestack/src/remote/presets","symbols":["defaultProvision"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["jobKey"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/client.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts","kind":"TypeScript","revision":"b09ea5574944","exportedCount":20,"internalCount":62,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["NoBox","acquireBox","attachJob","boxJobs","cancelJob"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["defaultProvision"]},{"relFile":"packages/vibestack/src/remote/presets.ts","route":"/packages/vibestack/src/remote/presets","symbols":["defaultProvision"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["jobKey"]}]}} />
 
 ### Data Shape Relationships
 
@@ -77,7 +77,7 @@ classDiagram
 
 ### Invocation
 
-*Data Shape* · [client.ts:24–30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L24-L30)
+*Data Shape* · [client.ts:24–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L24-L30)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -89,7 +89,7 @@ classDiagram
 
 ### Outage
 
-*Class* · [client.ts:522–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L522-L538)
+*Class* · [client.ts:522–538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L522-L538)
 
 How long the box has been out of reach, in awake time, and how often it failed since this machine last woke.
 
@@ -101,7 +101,7 @@ How long the box has been out of reach, in awake time, and how often it failed s
 
 ### NoBox
 
-*Class* · [client.ts:1141–1147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1141-L1147)
+*Class* · [client.ts:1141–1147](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1141-L1147)
 
 Why a question about a worktree's box has no box to ask: the worktree has none yet, or its sandbox is stopped.
 
@@ -111,7 +111,7 @@ Why a question about a worktree's box has no box to ask: the worktree has none y
 
 ### note
 
-*Exported Function* · [client.ts:34](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L34)
+*Exported Function* · [client.ts:34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L34)
 
 Takes `text` (text).
 
@@ -119,7 +119,7 @@ Calls `process.stderr.write(dim(`[remote] $\{text\}`) + "\n")`.
 
 ### debug
 
-*Exported Function* · [client.ts:36](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L36)
+*Exported Function* · [client.ts:36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L36)
 
 VIBESTACK_REMOTE_DEBUG=1 traces frames and phases with milliseconds since start.
 
@@ -129,7 +129,7 @@ Sets the debug to `process.env.VIBESTACK_REMOTE_DEBUG ? (text: string) => note(`
 
 ### refusesUpload
 
-*Exported Function* · [client.ts:280–281](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L280-L281)
+*Exported Function* · [client.ts:280–281](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L280-L281)
 
 Pure. Whether an upload of `bytes` of history the box lacks is refused: past the limit, and not when the user asked for it.
 
@@ -141,7 +141,7 @@ Returns whether the bytes exceeds the history bytes (`HISTORY_BYTES`) and `!/^(?
 
 ### Outage.failed
 
-*Exported Function* · [client.ts:527–532](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L527-L532)
+*Exported Function* · [client.ts:527–532](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L527-L532)
 
 :::details[Step-by-step logic (4 steps)]
 
@@ -154,13 +154,13 @@ Returns whether the bytes exceeds the history bytes (`HISTORY_BYTES`) and `!/^(?
 
 ### Outage.over
 
-*Exported Function* · [client.ts:534](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L534)
+*Exported Function* · [client.ts:534](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L534)
 
 Updates `this.began = null`, then updates `this.tries = 0`.
 
 ### Outage.lasted
 
-*Exported Function* · [client.ts:535](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L535)
+*Exported Function* · [client.ts:535](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L535)
 
 Takes `ms` (number); returns yes/no flag.
 
@@ -168,7 +168,7 @@ Returns whether its began is set and `awake()` exceeds `this.began + ms`.
 
 ### Outage.hopeless
 
-*Exported Function* · [client.ts:536](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L536)
+*Exported Function* · [client.ts:536](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L536)
 
 Returns yes/no flag.
 
@@ -176,7 +176,7 @@ Returns whether `this.lasted(GIVE_UP_MS)` and its tries is at least the give up 
 
 ### indexFileOf
 
-*Exported Function* · [client.ts:891](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L891)
+*Exported Function* · [client.ts:891](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L891)
 
 Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)).
 
@@ -184,7 +184,7 @@ Builds a temporary path alongside the destination.
 
 ### acquireBox
 
-*Exported Function* · [client.ts:906–909](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L906-L909)
+*Exported Function* · [client.ts:906–909](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L906-L909)
 
 Resolves the box this worktree runs on, sized for the project's largest remote command: a worktree keeps one box, so sizing it for whichever command happened to run first would leave later, larger ones without room.
 
@@ -194,7 +194,7 @@ Calls `boxContext(worktree)`, then returns an object containing `box`, `provider
 
 ### defaultProvision
 
-*Exported Function* · [client.ts:961–972](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L961-L972)
+*Exported Function* · [client.ts:961–972](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L961-L972)
 
 Takes `root` (text); returns list of text.
 
@@ -202,7 +202,7 @@ Takes `root` (text); returns list of text.
 
 ### runRemote
 
-*Exported Function* · [client.ts:1008–1106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1008-L1106)
+*Exported Function* · [client.ts:1008–1106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1008-L1106)
 
 Takes `inv` ([`Invocation`](#invocation)); asynchronously returns number.
 
@@ -284,7 +284,7 @@ Runs work concurrently, validates conditions, and handles failures across 22 ste
 
 ### jobKey
 
-*Exported Function* · [client.ts:1134–1138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1134-L1138)
+*Exported Function* · [client.ts:1134–1138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1134-L1138)
 
 Pure. The job a run is: the same worktree, directory, command, script, files and environment make the same job. The files are the snapshot's tree, not its commit, so a `git commit` of them between two runs keeps the job.
 
@@ -302,7 +302,7 @@ Takes `inv` ([`Invocation`](#invocation)), `snap` (`Pick<Snapshot, "tree">`), an
 
 ### boxJobs
 
-*Exported Function* · [client.ts:1184–1188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1184-L1188)
+*Exported Function* · [client.ts:1184–1188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1184-L1188)
 
 This worktree's jobs on its box: the live ones and the finished ones no client collected, oldest first. `resume`: wake a stopped sandbox to ask.
 
@@ -318,7 +318,7 @@ Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree))
 
 ### cancelJob
 
-*Exported Function* · [client.ts:1191–1193](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1191-L1193)
+*Exported Function* · [client.ts:1191–1193](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1191-L1193)
 
 Stops a job on this worktree's box, or forgets a finished one; false when the box has no such job.
 
@@ -328,7 +328,7 @@ Returns `(JSON.parse((await onBox(worktree, ["cancel", runId])).stdout) as { sto
 
 ### sealBox
 
-*Exported Function* · [client.ts:1199–1205](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1199-L1205)
+*Exported Function* · [client.ts:1199–1205](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1199-L1205)
 
 Settles this worktree's box for a snapshot (`box.ts seal`): what the snapshot will hold, or how many runs keep the box from being saved now. Resumes a stopped sandbox, and never creates one: an image is of a box that ran.
 
@@ -346,7 +346,7 @@ Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree))
 
 ### attachJob
 
-*Exported Function* · [client.ts:1211–1237](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1211-L1237)
+*Exported Function* · [client.ts:1211–1237](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1211-L1237)
 
 `vibestack-remote attach`: follows a job to its end as the command that started it would, exit code included. Its files come back when this worktree still has the files the job runs on.
 
@@ -411,7 +411,7 @@ flowchart TD
 
 ### pullOutputs
 
-*Exported Function* · [client.ts:1246–1257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1246-L1257)
+*Exported Function* · [client.ts:1246–1257](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1246-L1257)
 
 `vsr pull [glob...]`: brings back the lazy outputs this worktree's box holds now, all of them or the ones the globs match, resuming a stopped sandbox for it. A file edited here keeps this machine's version.
 
@@ -463,7 +463,7 @@ Returns 0.
 
 #### BoxInstall
 
-*Data Shape* · [client.ts:60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L60)
+*Data Shape* · [client.ts:60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L60)
 
 What a box holds, keyed by its name: a boat sandbox keeps its disk across a stop, not its address.
 
@@ -475,7 +475,7 @@ What a box holds, keyed by its name: a boat sandbox keeps its disk across a stop
 
 #### Forwards
 
-*Class* · [client.ts:178–210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L178-L210)
+*Class* · [client.ts:178–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L178-L210)
 
 Forwards box ports to this machine. The box side is `localhost`, so sshd reaches a server bound to ::1 or 127.0.0.1. Only dev servers announce their URL: test runs start throwaway servers whose addresses are noise.
 
@@ -487,7 +487,7 @@ Forwards box ports to this machine. The box side is `localhost`, so sshd reaches
 
 #### Sent
 
-*Data Shape* · [client.ts:340](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L340)
+*Data Shape* · [client.ts:340](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L340)
 
 What a run's result is applied to: the tree this client last sent the box, and the project's output globs.
 
@@ -498,7 +498,7 @@ What a run's result is applied to: the tree this client last sent the box, and t
 
 #### Session
 
-*Data Shape* · [client.ts:459–475](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L459-L475)
+*Data Shape* · [client.ts:459–475](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L459-L475)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -515,7 +515,7 @@ What a run's result is applied to: the tree this client last sent the box, and t
 
 #### Input
 
-*Data Shape* · [client.ts:478](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L478)
+*Data Shape* · [client.ts:478](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L478)
 
 Piped stdin, read once for the whole run so a retried attempt still gets all of it; discarded once the box accepts the run.
 
@@ -530,7 +530,7 @@ Piped stdin, read once for the whole run so a retried attempt still gets all of 
 
 #### LinkEnd
 
-*Data Shape* · [client.ts:483](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L483)
+*Data Shape* · [client.ts:483](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L483)
 
 How one ssh link ended: `gone`, `left` and `down` are the box's own last word on it.
 
@@ -545,7 +545,7 @@ How one ssh link ended: `gone`, `left` and `down` are the box's own last word on
 
 #### Seeded
 
-*Data Shape* · [client.ts:975](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L975)
+*Data Shape* · [client.ts:975](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L975)
 
 A box that has finished a run of a repository, and the upstream commits its runs were based on: the box holds those.
 
@@ -558,10 +558,10 @@ A box that has finished a run of a repository, and the upstream commits its runs
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Gone`** | type | ------------------------------------------------------------- run (`Extract<Link, { t: "gone" }>`) | [client.ts:214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L214) |
-| **`Attempt`** | type | How a run ended for this client. `unreachable`: no link ever reached the job, so the box ran nothing for it. `down`: the box answered, but is shutting down and ran nothing for it. `left`: this client left the job, which goes on or still waits for this worktree's files; the same command again picks it up. `gone`: the box no longer has the job. (`{ kind: "done"; code: number; facts?: BoxFacts } \| { kind: "no-agent" } \| { kind: "unreachable"; detail: string } \| { kind: "down"; detail: string } \| { kind: "left"; message: string } \| { kind: "gone"; gone: Gone }`) | [client.ts:223–230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L223-L230) |
-| **`Applied`** | type | Contents this machine last received from a box, per path: a file still holding one was not edited here. (map from text to text) | [client.ts:324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L324) |
-| **`Offer`** | type | What the box offers this worktree: the commits `base` and `result` under `ref`, whose difference is the files to bring. (`Pick<Extract<FromBox, { t: "result" }>, "base" \| "result" \| "ref">`) | [client.ts:343](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L343) |
+| **`Gone`** | type | ------------------------------------------------------------- run (`Extract<Link, { t: "gone" }>`) | [client.ts:214](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L214) |
+| **`Attempt`** | type | How a run ended for this client. `unreachable`: no link ever reached the job, so the box ran nothing for it. `down`: the box answered, but is shutting down and ran nothing for it. `left`: this client left the job, which goes on or still waits for this worktree's files; the same command again picks it up. `gone`: the box no longer has the job. (`{ kind: "done"; code: number; facts?: BoxFacts } \| { kind: "no-agent" } \| { kind: "unreachable"; detail: string } \| { kind: "down"; detail: string } \| { kind: "left"; message: string } \| { kind: "gone"; gone: Gone }`) | [client.ts:223–230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L223-L230) |
+| **`Applied`** | type | Contents this machine last received from a box, per path: a file still holding one was not edited here. (map from text to text) | [client.ts:324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L324) |
+| **`Offer`** | type | What the box offers this worktree: the commits `base` and `result` under `ref`, whose difference is the files to bring. (`Pick<Extract<FromBox, { t: "result" }>, "base" \| "result" \| "ref">`) | [client.ts:343](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L343) |
 
 :::
 
@@ -569,7 +569,7 @@ A box that has finished a run of a repository, and the upstream commits its runs
 
 #### dim
 
-*Internal Helper* · [client.ts:33](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L33)
+*Internal Helper* · [client.ts:33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L33)
 
 Takes `text` (text); returns text.
 
@@ -577,7 +577,7 @@ Returns `process.stderr.isTTY ? `\u001b[2m$\{text\}\u001b[0m` : text`.
 
 #### runEnv
 
-*Internal Helper* · [client.ts:39–47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L39-L47)
+*Internal Helper* · [client.ts:39–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L39-L47)
 
 Environment the run inherits: the project's named variables and terminal hints from the shell, then the values the project sets itself.
 
@@ -607,7 +607,7 @@ flowchart TD
 
 #### githubToken
 
-*Internal Helper* · [client.ts:49–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L49-L52)
+*Internal Helper* · [client.ts:49–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L49-L52)
 
 Takes `origin` (text or none); asynchronously returns text or none.
 
@@ -615,7 +615,7 @@ If the origin is missing or `!/^https:\/\/github\.com\//.test(origin)`, delegate
 
 #### originOf
 
-*Internal Helper* · [client.ts:55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L55)
+*Internal Helper* · [client.ts:55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L55)
 
 The repository's origin as https, for the box to fetch from and for keys.
 
@@ -625,7 +625,7 @@ Returns `worktree.origin ? normalizeOrigin(worktree.origin)?.https` (falling bac
 
 #### agentCommand
 
-*Internal Helper* · [client.ts:62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L62)
+*Internal Helper* · [client.ts:62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L62)
 
 Takes `agent` (text) and `args` (list of text); returns text.
 
@@ -633,7 +633,7 @@ Returns ``.vibestack/node/bin/node .vibestack/agent/${agent}/${AGENT_ENTRY} ${sh
 
 #### keptBy
 
-*Internal Helper* · [client.ts:65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L65)
+*Internal Helper* · [client.ts:65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L65)
 
 The worktree a box of this provider keeps when it turns out to be a copy of an image; null where no box is one.
 
@@ -643,7 +643,7 @@ Returns `provider.images ? worktree.key : null`.
 
 #### installAgent
 
-*Internal Helper* · [client.ts:73–121](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L73-L121)
+*Internal Helper* · [client.ts:73–121](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L73-L121)
 
 Bootstrap the box (once) and upload this agent and the machine's home files. One command at a time prepares a box: two bootstraps at once would both move its Node aside, taking it from a run that uses it. With `keep`, a box that woke as a copy of the repository's image then drops what was the saved box's alone, before anything runs on it.
 
@@ -663,7 +663,7 @@ Takes `box` ([`Box`](/packages/vibestack/src/remote/ssh#box)), `machine` ([`Mach
 
 #### tarFiles
 
-*Internal Helper* · [client.ts:124–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L124-L148)
+*Internal Helper* · [client.ts:124–148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L124-L148)
 
 A gzipped tar stream of [source file or contents, name-in-archive] pairs, built with the system tar.
 
@@ -702,7 +702,7 @@ flowchart TD
 
 #### listenable
 
-*Internal Helper* · [client.ts:152–159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L152-L159)
+*Internal Helper* · [client.ts:152–159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L152-L159)
 
 ------------------------------------------------------------- ports
 
@@ -712,7 +712,7 @@ Returns `new Promise<number | null>((resolve) => { const server = net.createServ
 
 #### freePort
 
-*Internal Helper* · [client.ts:162–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L162-L172)
+*Internal Helper* · [client.ts:162–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L162-L172)
 
 A port free on both 127.0.0.1 and ::1, so `localhost` cannot reach some other local server.
 
@@ -726,7 +726,7 @@ Takes `preferred` (number); asynchronously returns number.
 
 #### Forwards.add
 
-*Internal Helper* · [client.ts:184–192](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L184-L192)
+*Internal Helper* · [client.ts:184–192](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L184-L192)
 
 Takes `remote` (number).
 
@@ -767,7 +767,7 @@ flowchart TD
 
 #### Forwards.remove
 
-*Internal Helper* · [client.ts:193–198](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L193-L198)
+*Internal Helper* · [client.ts:193–198](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L193-L198)
 
 Takes `remote` (number).
 
@@ -775,7 +775,7 @@ Calls `this.open.get(remote)`, returns if the local is missing, removes the remo
 
 #### Forwards.reopen
 
-*Internal Helper* · [client.ts:200–208](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L200-L208)
+*Internal Helper* · [client.ts:200–208](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L200-L208)
 
 A new ssh master after a reconnect: forward the same local ports again.
 
@@ -790,13 +790,13 @@ Takes `box` ([`Box`](/packages/vibestack/src/remote/ssh#box)).
 
 #### Forwards.closeAll
 
-*Internal Helper* · [client.ts:209](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L209)
+*Internal Helper* · [client.ts:209](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L209)
 
 Runs `[...this.open.keys()].map((port) => this.remove(port))` concurrently.
 
 #### gitEnv
 
-*Internal Helper* · [client.ts:232](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L232)
+*Internal Helper* · [client.ts:232](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L232)
 
 Takes `box` ([`Box`](/packages/vibestack/src/remote/ssh#box)); returns `{ GIT_SSH_COMMAND: string; GIT_TERMINAL_PROMPT: string; }`.
 
@@ -804,7 +804,7 @@ Returns an object containing `GIT_SSH_COMMAND` and `GIT_TERMINAL_PROMPT`.
 
 #### sleep
 
-*Internal Helper* · [client.ts:233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L233)
+*Internal Helper* · [client.ts:233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L233)
 
 Takes `ms` (number); asynchronously returns any value.
 
@@ -812,7 +812,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 #### retrying
 
-*Internal Helper* · [client.ts:242–251](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L242-L251)
+*Internal Helper* · [client.ts:242–251](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L242-L251)
 
 Retries a transfer through an outage, every 3 s, until `deadline()`; always at least twice.
 
@@ -827,7 +827,7 @@ Takes `task` (function returning async `T`) and `deadline` (function returning n
 
 #### pushedKey
 
-*Internal Helper* · [client.ts:253](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L253)
+*Internal Helper* · [client.ts:253](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L253)
 
 Takes `box` ([`Box`](/packages/vibestack/src/remote/ssh#box)) and `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)).
 
@@ -835,7 +835,7 @@ Delegates to `digest(`$\{box.name\} $\{worktree.repoKey\}`)`.
 
 #### push
 
-*Internal Helper* · [client.ts:256–261](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L256-L261)
+*Internal Helper* · [client.ts:256–261](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L256-L261)
 
 Pushes a state under a ref of its own, so concurrent runs never contend for a ref lock.
 
@@ -845,7 +845,7 @@ Awaits `git(worktree.path, ["push", "-q", "--no-verify", repoUrl(box.ssh, worktr
 
 #### pushEarly
 
-*Internal Helper* · [client.ts:270–274](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L270-L274)
+*Internal Helper* · [client.ts:270–274](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L270-L274)
 
 Sends the snapshot while the agent installs, so a box that already has the repository rarely asks for it. One ref per worktree keeps the box's refs bounded; a push that loses a race for it only means the box asks again. Only what this machine knows the box holds is left out, and a push past the history limit waits for the box to ask, which measures it exactly.
 
@@ -855,7 +855,7 @@ Sets the pushed to `readState<string[]>("pushed", pushedKey(box, worktree))` (fa
 
 #### uploadBytes
 
-*Internal Helper* · [client.ts:284–288](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L284-L288)
+*Internal Helper* · [client.ts:284–288](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L284-L288)
 
 What a push of `sha` takes on disk beyond the commits of `held` this clone has: the history a box holding `held` lacks.
 
@@ -865,7 +865,7 @@ Sets the types to `held.length ? (await git(worktree.path, ["cat-file", "--batch
 
 #### historyRefusal
 
-*Internal Helper* · [client.ts:294–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L294-L308)
+*Internal Helper* · [client.ts:294–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L294-L308)
 
 Why `sha` is not pushed to a box, or null when it may be: the history the box lacks is past the limit, as for a box that could not fetch origin, or one made from an old image whose origin it cannot reach.
 
@@ -883,7 +883,7 @@ Takes `box` ([`Box`](/packages/vibestack/src/remote/ssh#box)), `worktree` ([`Wor
 
 #### largestUntracked
 
-*Internal Helper* · [client.ts:311–321](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L311-L321)
+*Internal Helper* · [client.ts:311–321](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L311-L321)
 
 The top-level directory holding most of what the snapshot `sha` adds to its parent, by bytes; none when it is spread out.
 
@@ -902,7 +902,7 @@ Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree))
 
 #### basedOn
 
-*Internal Helper* · [client.ts:334–337](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L334-L337)
+*Internal Helper* · [client.ts:334–337](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L334-L337)
 
 Whether a result's `base` stands for the files this client sent (`tree`): the same files, plus only outputs of earlier runs that came back here, which the laptop holds though it never sends them. The box builds that base with the same predicates (isOutput, returnsToLaptop). A result on any other base would land the difference between two laptop states as if a command had written it.
 
@@ -912,7 +912,7 @@ Awaits `diffTrees(worktree.path, tree, base)`, then checks whether every item in
 
 #### sharedTips
 
-*Internal Helper* · [client.ts:357–361](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L357-L361)
+*Internal Helper* · [client.ts:357–361](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L357-L361)
 
 Commits this machine holds that the box holds too: the snapshots it pushed there, what it was last delivered, and HEAD. A fetch offers only their history, so a repository whose other worktrees hold many commits the box never saw still agrees with the box in one round, instead of giving up and fetching nearly all of history.
 
@@ -922,7 +922,7 @@ Sets the known to `[...(readState<string[]>("pushed", pushedKey(box, worktree)) 
 
 #### fetchAndApply
 
-*Internal Helper* · [client.ts:363–413](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L363-L413)
+*Internal Helper* · [client.ts:363–413](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L363-L413)
 
 Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box)), `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)), `frame` (`Offer`), `runId` (text), and `sent` ([`Sent`](#sent) or none); asynchronously returns yes/no flag.
 
@@ -971,7 +971,7 @@ Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box
 
 #### liveSync
 
-*Internal Helper* · [client.ts:421–457](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L421-L457)
+*Internal Helper* · [client.ts:421–457](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L421-L457)
 
 Live sync for dev servers: hands `onSnapshot` the worktree's files again and again while `linked()`, through `queue`, until the returned function is called. Polling is the floor (fseventsd drops events on a loaded Mac); fs.watch only speeds it up.
 
@@ -1028,7 +1028,7 @@ flowchart TD
 
 #### feedInput
 
-*Internal Helper* · [client.ts:486–491](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L486-L491)
+*Internal Helper* · [client.ts:486–491](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L486-L491)
 
 Hands piped stdin to the box: what was read before the run started, then each chunk as it comes.
 
@@ -1059,7 +1059,7 @@ flowchart TD
 
 #### accepted
 
-*Internal Helper* · [client.ts:494–498](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L494-L498)
+*Internal Helper* · [client.ts:494–498](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L494-L498)
 
 The box has the input sent so far: a retried attempt need not send it again.
 
@@ -1069,7 +1069,7 @@ Updates `input.accepted = true`, updates `input.chunks.length = 0`, and updates 
 
 #### bringBack
 
-*Internal Helper* · [client.ts:501–508](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L501-L508)
+*Internal Helper* · [client.ts:501–508](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L501-L508)
 
 Brings a run's result back, and says why when it did not.
 
@@ -1083,7 +1083,7 @@ Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box
 
 #### ago
 
-*Internal Helper* · [client.ts:515](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L515)
+*Internal Helper* · [client.ts:515](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L515)
 
 Takes `since` (number) and optional `now` (number); returns text.
 
@@ -1091,7 +1091,7 @@ Returns ``${Math.max(0, Math.round((now - since) / 60_000))}m``.
 
 #### awake
 
-*Internal Helper* · [client.ts:517](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L517)
+*Internal Helper* · [client.ts:517](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L517)
 
 Time this machine was awake: it stands still while the laptop sleeps, so an outage is never counted through a sleep.
 
@@ -1101,7 +1101,7 @@ Delegates to `performance.now()`.
 
 #### createOutbox
 
-*Internal Helper* · [client.ts:543–592](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L543-L592)
+*Internal Helper* · [client.ts:543–592](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L543-L592)
 
 Takes `getLink` (function returning `ChildProcess` or none) and `input` ([`Input`](#input) or none); returns `{ writeLink: (line: string) => void; toBox(frame: ToBox): void; ack(n: number): void; replay(): void; linkClosed(): void; }`.
 
@@ -1170,7 +1170,7 @@ flowchart TD
 
 #### attempt
 
-*Internal Helper* · [client.ts:601–875](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L601-L875)
+*Internal Helper* · [client.ts:601–875](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L601-L875)
 
 One run, over as many ssh links as it takes. Frames to the box are numbered and kept until it acknowledges them; a new link says which box frame it saw last, so nothing is lost or repeated. The run is a job on the box that outlives every link and this client: this side reconnects through any outage, and leaves the job only on a signal or once it has the result.
 
@@ -1350,7 +1350,7 @@ Takes `worktree`, `agent`, `firstBox`, `needs`, `argv`, `target`, `snap`, `keepA
 
 #### appendRun
 
-*Internal Helper* · [client.ts:877–880](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L877-L880)
+*Internal Helper* · [client.ts:877–880](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L877-L880)
 
 Takes `record` ([`RunRecord`](/packages/vibestack/src/remote/wire#runrecord)), `box` ([`Box`](/packages/vibestack/src/remote/ssh#box)), and `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)).
 
@@ -1358,7 +1358,7 @@ Builds a temporary path alongside the destination, then awaits `appendJsonlRotat
 
 #### explain
 
-*Internal Helper* · [client.ts:882–889](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L882-L889)
+*Internal Helper* · [client.ts:882–889](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L882-L889)
 
 Takes `record` ([`RunRecord`](/packages/vibestack/src/remote/wire#runrecord)).
 
@@ -1370,7 +1370,7 @@ Takes `record` ([`RunRecord`](/packages/vibestack/src/remote/wire#runrecord)).
 
 #### boxContext
 
-*Internal Helper* · [client.ts:893–899](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L893-L899)
+*Internal Helper* · [client.ts:893–899](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L893-L899)
 
 Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)); returns `{ provider: Provider; want: BoxWant; machine: MachineConfig; }`.
 
@@ -1382,7 +1382,7 @@ Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree))
 
 #### exists
 
-*Internal Helper* · [client.ts:911](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L911)
+*Internal Helper* · [client.ts:911](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L911)
 
 Takes `root` (text) and `file` (text).
 
@@ -1390,7 +1390,7 @@ Checks whether `path.join(root, file)` exists.
 
 #### readText
 
-*Internal Helper* · [client.ts:912](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L912)
+*Internal Helper* · [client.ts:912](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L912)
 
 Takes `file` (text).
 
@@ -1398,7 +1398,7 @@ Takes `file` (text).
 
 #### remoteNeedsChromium
 
-*Internal Helper* · [client.ts:920–952](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L920-L952)
+*Internal Helper* · [client.ts:920–952](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L920-L952)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -1466,7 +1466,7 @@ flowchart TD
 
 #### upstreamOf
 
-*Internal Helper* · [client.ts:981–986](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L981-L986)
+*Internal Helper* · [client.ts:981–986](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L981-L986)
 
 The newest commit of HEAD's history that origin has, as far as this clone's remote-tracking branches say; null when they say nothing. A box fetches it, and everything before it, from origin itself.
 
@@ -1476,7 +1476,7 @@ Awaits `git(worktree.path, ["rev-list", "--boundary", "HEAD", "--not", "--remote
 
 #### noteSubmodules
 
-*Internal Helper* · [client.ts:989–996](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L989-L996)
+*Internal Helper* · [client.ts:989–996](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L989-L996)
 
 Says which submodules hold changes the box will not see: it checks out their committed state.
 
@@ -1511,7 +1511,7 @@ flowchart TD
 
 #### sweepLater
 
-*Internal Helper* · [client.ts:1001–1006](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1001-L1006)
+*Internal Helper* · [client.ts:1001–1006](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1001-L1006)
 
 `gc --stopped` in a process of its own, at most every six hours: deleting long-stopped sandboxes is no command's to wait on.
 
@@ -1519,7 +1519,7 @@ Returns if `Date.now() - (readState<{ at?: number }>("sweep", "boat")?.at ?? 0) 
 
 #### leave
 
-*Internal Helper* · [client.ts:1109–1117](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1109-L1117)
+*Internal Helper* · [client.ts:1109–1117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1109-L1117)
 
 A run this client left, or the box lost: the code says "run the same command again".
 
@@ -1535,7 +1535,7 @@ Takes `result` (`Extract<Attempt, { kind: "left" | "gone" }>`); returns number.
 
 #### wake
 
-*Internal Helper* · [client.ts:1123–1126](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1123-L1126)
+*Internal Helper* · [client.ts:1123–1126](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1123-L1126)
 
 The box said it is shutting down: a stopped sandbox answers ssh for minutes, over the connection this client held open and over a new one. Drops that connection and has the provider bring the box back.
 
@@ -1545,7 +1545,7 @@ Calls `note(`$\{detail\}; waking it and starting over`)`, then delegates to `pro
 
 #### cwdOf
 
-*Internal Helper* · [client.ts:1128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1128)
+*Internal Helper* · [client.ts:1128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1128)
 
 Takes `inv` ([`Invocation`](#invocation)).
 
@@ -1553,7 +1553,7 @@ Joins `path.relative(inv.worktree.path, inv.cwd).split(path.sep)` with "/".
 
 #### existingBox
 
-*Internal Helper* · [client.ts:1153–1158](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1153-L1158)
+*Internal Helper* · [client.ts:1153–1158](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1153-L1158)
 
 The box this worktree already has, for a question about its runs or files. Never creates a sandbox, and resumes a stopped one only when `resume`: otherwise it throws NoBox, which is the answer.
 
@@ -1563,7 +1563,7 @@ Calls `boxContext(worktree)`, awaits `provider.existing(want, resume)`, throws [
 
 #### onBox
 
-*Internal Helper* · [client.ts:1164–1177](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1164-L1177)
+*Internal Helper* · [client.ts:1164–1177](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1164-L1177)
 
 Runs `box.ts <args>` on the box this worktree already has, installing the agent first when the box lacks this version. `args` may be made from the box, which a command that names it needs.
 
@@ -1583,7 +1583,7 @@ Takes `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree))
 
 #### isJobListing
 
-*Internal Helper* · [client.ts:1179–1181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1179-L1181)
+*Internal Helper* · [client.ts:1179–1181](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1179-L1181)
 
 Takes `value`; returns yes/no flag.
 
@@ -1591,7 +1591,7 @@ Returns whether the value is an object and the value is set and `typeof (value a
 
 #### isOffer
 
-*Internal Helper* · [client.ts:1239–1240](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1239-L1240)
+*Internal Helper* · [client.ts:1239–1240](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1239-L1240)
 
 Takes `value`; returns yes/no flag.
 
@@ -1599,7 +1599,7 @@ Returns whether the value is an object and the value is set and `(["base", "resu
 
 #### unavailable
 
-*Internal Helper* · [client.ts:1259–1268](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L1259-L1268)
+*Internal Helper* · [client.ts:1259–1268](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/client.ts#L1259-L1268)
 
 Takes `inv` ([`Invocation`](#invocation)) and `why` (text); asynchronously returns number.
 

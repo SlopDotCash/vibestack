@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # tasks.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/tasks.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts","kind":"TypeScript","revision":"9ddb4b214a6b","exportedCount":1,"internalCount":30,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runTasks"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runTasks"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/tasks.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts","kind":"TypeScript","revision":"9ddb4b214a6b","exportedCount":1,"internalCount":30,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runTasks"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runTasks"]}]}} />
 
 ## Architecture
 
@@ -57,7 +57,7 @@ flowchart LR
 
 ### runTasks
 
-*Exported Function* · [tasks.ts:540–620](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L540-L620)
+*Exported Function* · [tasks.ts:540–620](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L540-L620)
 
 Takes `root` (text) and `args` (list of text); asynchronously returns number or none.
 
@@ -106,7 +106,7 @@ Validates conditions across 14 steps.
 
 #### TaskNeeds
 
-*Data Shape* · [tasks.ts:127–133](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L127-L133)
+*Data Shape* · [tasks.ts:127–133](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L127-L133)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -120,9 +120,9 @@ Validates conditions across 14 steps.
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`GenerationLayout`** | type | `{ kind: "ordinary" \| "proof-directory"; owners: [string, string \| null][]; dirs: string… \| { kind: "invalid" }` | [tasks.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L12) |
-| **`NativeTarget`** | type | `keyof typeof nativeKeys` | [tasks.ts:125](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L125) |
-| **`LegacySpecInput`** | type | `{ directory: string; kind: "invalid" } \| { directory: string; kind: "hidden"; models: [string, string][] }` | [tasks.ts:373](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L373) |
+| **`GenerationLayout`** | type | `{ kind: "ordinary" \| "proof-directory"; owners: [string, string \| null][]; dirs: string… \| { kind: "invalid" }` | [tasks.ts:12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L12) |
+| **`NativeTarget`** | type | `keyof typeof nativeKeys` | [tasks.ts:125](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L125) |
+| **`LegacySpecInput`** | type | `{ directory: string; kind: "invalid" } \| { directory: string; kind: "hidden"; models: [string, string][] }` | [tasks.ts:373](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L373) |
 
 :::
 
@@ -130,7 +130,7 @@ Validates conditions across 14 steps.
 
 #### inProofDirectory
 
-*Internal Helper* · [tasks.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L13)
+*Internal Helper* · [tasks.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L13)
 
 Takes `file` (text); returns yes/no flag.
 
@@ -138,7 +138,7 @@ Delegates to `file.includes(".proof.dfy/")`.
 
 #### OPTIONAL_VALUE_FLAGS
 
-*Configuration Table* · [tasks.ts:23–27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L23-L27)
+*Configuration Table* · [tasks.ts:23–27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L23-L27)
 
 | Key | Value |
 | :--- | :--- |
@@ -148,7 +148,7 @@ Delegates to `file.includes(".proof.dfy/")`.
 
 #### invokedTasks
 
-*Internal Helper* · [tasks.ts:29–45](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L29-L45)
+*Internal Helper* · [tasks.ts:29–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L29-L45)
 
 Takes `args` (list of text); returns list of text.
 
@@ -180,7 +180,7 @@ flowchart TD
 
 #### bareTask
 
-*Internal Helper* · [tasks.ts:47–50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L47-L50)
+*Internal Helper* · [tasks.ts:47–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L47-L50)
 
 Takes `spec` (text); returns text.
 
@@ -188,7 +188,7 @@ Calls `spec.indexOf("#")`, then returns whether the hash is at least `0 ? spec.s
 
 #### isFormalTask
 
-*Internal Helper* · [tasks.ts:52–56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L52-L56)
+*Internal Helper* · [tasks.ts:52–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L52-L56)
 
 Takes `spec` (text); returns yes/no flag.
 
@@ -196,7 +196,7 @@ Calls `bareTask(spec)`, then returns whether the name is "check" or the name is 
 
 #### isRuntimeToolchainTask
 
-*Internal Helper* · [tasks.ts:58–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L58-L61)
+*Internal Helper* · [tasks.ts:58–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L58-L61)
 
 Takes `spec` (text); returns yes/no flag.
 
@@ -204,7 +204,7 @@ Calls `bareTask(spec)`, then returns name === "gen" || name === "test" || name =
 
 #### isFormalToolchainRef
 
-*Internal Helper* · [tasks.ts:63–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L63-L65)
+*Internal Helper* · [tasks.ts:63–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L63-L65)
 
 Takes `value` (text); returns yes/no flag.
 
@@ -212,7 +212,7 @@ Returns whether `value.includes("toolchain.json")` and `!value.includes("toolcha
 
 #### isRuntimeToolchainRef
 
-*Internal Helper* · [tasks.ts:67–69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L67-L69)
+*Internal Helper* · [tasks.ts:67–69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L67-L69)
 
 Takes `value` (text); returns yes/no flag.
 
@@ -220,7 +220,7 @@ Delegates to `value.includes("toolchain-runtime.json")`.
 
 #### stripJsonc
 
-*Internal Helper* · [tasks.ts:71–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L71-L100)
+*Internal Helper* · [tasks.ts:71–100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L71-L100)
 
 Takes `text` (text); returns text.
 
@@ -275,7 +275,7 @@ flowchart TD
 
 #### readJsonObject
 
-*Internal Helper* · [tasks.ts:102–118](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L102-L118)
+*Internal Helper* · [tasks.ts:102–118](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L102-L118)
 
 Takes `file` (text); returns optional map from text to any value.
 
@@ -310,7 +310,7 @@ flowchart TD
 
 #### isRecordObject
 
-*Internal Helper* · [tasks.ts:120–122](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L120-L122)
+*Internal Helper* · [tasks.ts:120–122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L120-L122)
 
 Takes `value`; returns yes/no flag.
 
@@ -318,14 +318,14 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### nativeKeys
 
-*Configuration Table* · [tasks.ts:124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L124)
+*Configuration Table* · [tasks.ts:124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L124)
 
 | Key | Value |
 | :--- | :--- |
 
 #### matchingTaskKeys
 
-*Internal Helper* · [tasks.ts:135–151](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L135-L151)
+*Internal Helper* · [tasks.ts:135–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L135-L151)
 
 Takes `taskMap` (map from text to any value), `spec` (text), and optional `contextPkg` (text); returns list of text.
 
@@ -362,7 +362,7 @@ flowchart TD
 
 #### resolveTaskNeeds
 
-*Internal Helper* · [tasks.ts:153–234](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L153-L234)
+*Internal Helper* · [tasks.ts:153–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L153-L234)
 
 Takes `root` (text), `args` (list of text), `tasks` (list of text), `env` (`NodeJS.ProcessEnv`), and optional [`readJson`](/apps/site/vite.config#readjson) (optional function returning map from text to any value); returns [`TaskNeeds`](#taskneeds).
 
@@ -438,7 +438,7 @@ Takes `root` (text), `args` (list of text), `tasks` (list of text), `env` (`Node
 
 #### generationLayout
 
-*Internal Helper* · [tasks.ts:236–268](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L236-L268)
+*Internal Helper* · [tasks.ts:236–268](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L236-L268)
 
 Takes `root` (text); asynchronously returns [`GenerationLayout`](#generationlayout).
 
@@ -456,7 +456,7 @@ Takes `root` (text); asynchronously returns [`GenerationLayout`](#generationlayo
 
 #### readGenerationConfig
 
-*Internal Helper* · [tasks.ts:270–278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L270-L278)
+*Internal Helper* · [tasks.ts:270–278](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L270-L278)
 
 Takes `file` (text); returns optional `{ config: object & Record<"tasks", unknown>; tasks: object & Record<"//#gen", unknown>; gen: object & Record<"inputs", unknown>; }`.
 
@@ -494,7 +494,7 @@ flowchart TD
 
 #### isWorkspacePipeline
 
-*Internal Helper* · [tasks.ts:280–287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L280-L287)
+*Internal Helper* · [tasks.ts:280–287](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L280-L287)
 
 Takes `root` (text); returns yes/no flag.
 
@@ -502,7 +502,7 @@ Delegates to `[ path.join(root, "vibestack", "tasks.ts"), path.join(root, "packa
 
 #### generationConfig
 
-*Internal Helper* · [tasks.ts:289–335](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L289-L335)
+*Internal Helper* · [tasks.ts:289–335](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L289-L335)
 
 Takes `root` (text), `args` (list of text), and `env` (`NodeJS.ProcessEnv`); asynchronously returns optional `{ path: any; index: number; count: number; }`.
 
@@ -597,7 +597,7 @@ flowchart TD
 
 #### turboOption
 
-*Internal Helper* · [tasks.ts:339–345](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L339-L345)
+*Internal Helper* · [tasks.ts:339–345](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L339-L345)
 
 Takes `args` (list of text) and `name` (text); returns optional `{ index: number; count: number; value?: string; }`.
 
@@ -609,7 +609,7 @@ Takes `args` (list of text) and `name` (text); returns optional `{ index: number
 
 #### sameTurboWorkspace
 
-*Internal Helper* · [tasks.ts:347–371](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L347-L371)
+*Internal Helper* · [tasks.ts:347–371](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L347-L371)
 
 Takes `root` (text) and `args` (list of text); asynchronously returns yes/no flag.
 
@@ -653,7 +653,7 @@ flowchart TD
 
 #### legacySpecInputs
 
-*Internal Helper* · [tasks.ts:375–403](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L375-L403)
+*Internal Helper* · [tasks.ts:375–403](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L375-L403)
 
 Takes `root` (text) and `scopes` (list of text); asynchronously returns list of `LegacySpecInput`.
 
@@ -694,7 +694,7 @@ flowchart TD
 
 #### configProperty
 
-*Internal Helper* · [tasks.ts:405–410](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L405-L410)
+*Internal Helper* · [tasks.ts:405–410](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L405-L410)
 
 Takes `ts` (same type as `TS`), `node` (optional `TS.Expression`), and `name` (text).
 
@@ -702,7 +702,7 @@ Returns if the node is missing or the node is not an object literal expression, 
 
 #### declaredRemoteApiUrl
 
-*Internal Helper* · [tasks.ts:412–435](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L412-L435)
+*Internal Helper* · [tasks.ts:412–435](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L412-L435)
 
 Takes `root` (text) and optional [`readJson`](/apps/site/vite.config#readjson) (optional function returning map from text to any value); asynchronously returns optional text.
 
@@ -740,7 +740,7 @@ flowchart TD
 
 #### legacyGenerationConfig
 
-*Internal Helper* · [tasks.ts:437–505](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L437-L505)
+*Internal Helper* · [tasks.ts:437–505](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L437-L505)
 
 Takes `root` (text), `args` (list of text), `env` (`NodeJS.ProcessEnv`), and `reachesGen` (yes/no flag); asynchronously returns optional `{ args: string[]; directory: any; }`.
 
@@ -805,7 +805,7 @@ Takes `root` (text), `args` (list of text), `env` (`NodeJS.ProcessEnv`), and `re
 
 #### withDynamicConcurrency
 
-*Internal Helper* · [tasks.ts:507–519](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L507-L519)
+*Internal Helper* · [tasks.ts:507–519](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L507-L519)
 
 Takes `options` (list of text) and `env` (`NodeJS.ProcessEnv`); returns list of text.
 
@@ -820,7 +820,7 @@ Takes `options` (list of text) and `env` (`NodeJS.ProcessEnv`); returns list of 
 
 #### resolveTurboBinary
 
-*Internal Helper* · [tasks.ts:521–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L521-L538)
+*Internal Helper* · [tasks.ts:521–538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/tasks.ts#L521-L538)
 
 Takes `turboPackage` (text); returns `{ exe: string; prefixArgs: string[]; }`.
 

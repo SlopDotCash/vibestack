@@ -10,13 +10,13 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Provides cross-platform helpers for building and checking shell commands used by the CLI and bos init runner.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/process.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/process.ts","kind":"TypeScript","revision":"5ed6801eacee","exportedCount":3,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["THROUGH_SHELL","commandExists","commandSpec"]},{"relFile":"packages/create-vibestack/src/everything-dev/bos-init.ts","route":"/packages/create-vibestack/src/everything-dev/bos-init","symbols":["THROUGH_SHELL","commandExists"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/process.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/process.ts","kind":"TypeScript","revision":"5ed6801eacee","exportedCount":3,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["THROUGH_SHELL","commandExists","commandSpec"]},{"relFile":"packages/create-vibestack/src/everything-dev/bos-init.ts","route":"/packages/create-vibestack/src/everything-dev/bos-init","symbols":["THROUGH_SHELL","commandExists"]}]}} />
 
 ## Public API
 
 ### THROUGH_SHELL
 
-*Exported Function* · [process.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/process.ts#L5)
+*Exported Function* · [process.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/process.ts#L5)
 
 Windows runs pnpm, npx and friends as .cmd shims, which only a shell starts.
 
@@ -26,7 +26,7 @@ Sets the through shell (`THROUGH_SHELL`) to process.platform === "win32.
 
 ### commandSpec
 
-*Exported Function* · [process.ts:13–15](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/process.ts#L13-L15)
+*Exported Function* · [process.ts:13–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/process.ts#L13-L15)
 
 The file and arguments to spawn `bin args` with: one quoted command line through the shell on Windows.
 
@@ -36,7 +36,7 @@ Returns `THROUGH_SHELL ? [[bin, ...args].map(quoteWinArg).join(" "), []] : [bin,
 
 ### commandExists
 
-*Exported Function* · [process.ts:18–38](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/process.ts#L18-L38)
+*Exported Function* · [process.ts:18–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/process.ts#L18-L38)
 
 Whether `bin` is an executable file in one of PATH's directories (with PATHEXT's extensions on Windows).
 
@@ -98,7 +98,7 @@ Returns false.
 
 #### quoteWinArg
 
-*Internal Helper* · [process.ts:7–10](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/process.ts#L7-L10)
+*Internal Helper* · [process.ts:7–10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/create-vibestack/src/process.ts#L7-L10)
 
 Takes `arg` (text); returns text.
 

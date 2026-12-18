@@ -9,11 +9,11 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # projectView.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/projectView.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts","kind":"TypeScript","revision":"2d2bf1619e30","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["shouldFetchComponents"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/projectView.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/projectView.ts","kind":"TypeScript","revision":"2d2bf1619e30","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["shouldFetchComponents"]}]}} />
 
 ### formatAppCommand
 
-*Exported Function* · [projectView.ts:7–10](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts#L7-L10)
+*Exported Function* · [projectView.ts:7–10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/projectView.ts#L7-L10)
 
 Display a package.json script with `pnpm ` and a full configured `studio.dev` command as-is.
 
@@ -23,7 +23,7 @@ Trims whitespace from `script`, then returns `/[\s=/]/.test(trimmed) ? trimmed :
 
 ### shouldFetchComponents
 
-*Exported Function* · [projectView.ts:13–23](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts#L13-L23)
+*Exported Function* · [projectView.ts:13–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/projectView.ts#L13-L23)
 
 Whether Studio should request `/api/components` for `snap` (false for non-React repos or projects known to lack a catalog).
 
@@ -84,7 +84,7 @@ Returns false when the script exists and `NON_REACT_APP_COMMAND.test(script)`, o
 
 ### markComponentsUnavailable
 
-*Exported Function* · [projectView.ts:26–28](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts#L26-L28)
+*Exported Function* · [projectView.ts:26–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/projectView.ts#L26-L28)
 
 Remember that `projectId` returned 404 for `/api/components` so later refreshes do not re-poll it.
 

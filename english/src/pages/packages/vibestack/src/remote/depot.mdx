@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # depot.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/depot.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts","kind":"TypeScript","revision":"07e2b77229d4","exportedCount":16,"internalCount":15,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["depotPaths"]},{"relFile":"packages/vibestack/src/remote/adopt.ts","route":"/packages/vibestack/src/remote/adopt","symbols":["Depot","depotPaths","depotRoots","dirOfSlug","gcDepot"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["depotEnv","depotPaths","linkTurboCache","openDepot","turboCache"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["Depot","depotPaths"]},{"relFile":"packages/vibestack/src/remote/warm.ts","route":"/packages/vibestack/src/remote/warm","symbols":["Depot","DepotPaths","depotPaths","dirOfSlug","dirsUnder"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/depot.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts","kind":"TypeScript","revision":"07e2b77229d4","exportedCount":16,"internalCount":15,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["depotPaths"]},{"relFile":"packages/vibestack/src/remote/adopt.ts","route":"/packages/vibestack/src/remote/adopt","symbols":["Depot","depotPaths","depotRoots","dirOfSlug","gcDepot"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["depotEnv","depotPaths","linkTurboCache","openDepot","turboCache"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["Depot","depotPaths"]},{"relFile":"packages/vibestack/src/remote/warm.ts","route":"/packages/vibestack/src/remote/warm","symbols":["Depot","DepotPaths","depotPaths","dirOfSlug","dirsUnder"]}]}} />
 
 ## Architecture
 
@@ -82,7 +82,7 @@ classDiagram
 
 ### Depot
 
-*Data Shape* · [depot.ts:35–39](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L35-L39)
+*Data Shape* · [depot.ts:35–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L35-L39)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -91,7 +91,7 @@ classDiagram
 
 ### Upkeep
 
-*Data Shape* · [depot.ts:344–354](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L344-L354)
+*Data Shape* · [depot.ts:344–354](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L344-L354)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -106,13 +106,13 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DepotPaths`** | type | `ReturnType<typeof depotPaths>` | [depot.ts:56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L56) |
+| **`DepotPaths`** | type | `ReturnType<typeof depotPaths>` | [depot.ts:56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L56) |
 
 ## Public API
 
 ### SPEC_KEEP_MS
 
-*Exported Function* · [depot.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L23)
+*Exported Function* · [depot.ts:23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L23)
 
 A spec result nobody used for this long leaves the pool, and is not taken back from a worktree that still holds it.
 
@@ -122,7 +122,7 @@ Sets the spec keep milliseconds (`SPEC_KEEP_MS`) to `30 * DAY_MS`.
 
 ### depotPaths
 
-*Exported Function* · [depot.ts:44–54](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L44-L54)
+*Exported Function* · [depot.ts:44–54](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L44-L54)
 
 The paths of one repository's share of the depot.
 
@@ -134,7 +134,7 @@ Returns an object containing `store` and `turbo`.
 
 ### slugOf
 
-*Exported Function* · [depot.ts:59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L59)
+*Exported Function* · [depot.ts:59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L59)
 
 A spec cache directory's name in the pool: its worktree-relative path with "/" as "~".
 
@@ -144,7 +144,7 @@ Joins `dir.split("/")` with "~".
 
 ### dirOfSlug
 
-*Exported Function* · [depot.ts:62–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L62-L66)
+*Exported Function* · [depot.ts:62–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L62-L66)
 
 The worktree-relative directory a pool slug names; null for one that could leave the worktree, lies under node_modules or a hidden directory, or is not a spec cache.
 
@@ -160,7 +160,7 @@ Takes `slug` (text); returns text or none.
 
 ### openDepot
 
-*Exported Function* · [depot.ts:103–118](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L103-L118)
+*Exported Function* · [depot.ts:103–118](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L103-L118)
 
 The depot for a worktree: `<home>/.vibestack-depot` (the laptop's home, which boxes mirror) when a hard link from it reaches the worktree's directory, else `<state>/depot`. A probe that reached it is kept in `<state>/depot.json` per laptop home and device; one that did not is asked again by the next run, so a passing failure never leaves a box copying for good.
 
@@ -188,7 +188,7 @@ Takes `home` (text), `worktree` (text), and optional `state`; returns [`Depot`](
 
 ### depotRoots
 
-*Exported Function* · [depot.ts:121–124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L121-L124)
+*Exported Function* · [depot.ts:121–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L121-L124)
 
 The depots this box has: the one a probe placed under a laptop's home, and its own fallback.
 
@@ -198,7 +198,7 @@ Sets the probed to `readProbe(path.join(state, "depot.json"))?.root`, then filte
 
 ### dirsUnder
 
-*Exported Function* · [depot.ts:127–140](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L127-L140)
+*Exported Function* · [depot.ts:127–140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L127-L140)
 
 Worktree-relative directories down to `depth` levels below `root` ("" for itself), entering only those `enters` accepts: by default all outside node_modules and .git.
 
@@ -249,7 +249,7 @@ Returns the out.
 
 ### turboCache
 
-*Exported Function* · [depot.ts:148–157](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L148-L157)
+*Exported Function* · [depot.ts:148–157](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L148-L157)
 
 The machine's shared Turbo remote cache, when any turbo.json in the worktree (three levels deep, outside node_modules) names it: thenetwork's lives in tools/vibestack, not at the root. With the box token when the machine has one, so what a box writes stays in the box namespace.
 
@@ -282,7 +282,7 @@ Returns `dirsUnder(worktree, 3).some(names) ? cache : null`.
 
 ### linkTurboCache
 
-*Exported Function* · [depot.ts:165–175](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L165-L175)
+*Exported Function* · [depot.ts:165–175](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L165-L175)
 
 Makes the worktree's .turbo/cache, where Turbo keeps its local cache unless told otherwise, the depot's for the repository, so every worktree of the box shares it and it outlives the worktree, when git ignores it there. A directory, not TURBO_CACHE_DIR: a variable reaches every turbo the commands start, scratch projects in tests included. False where git would see the link as a new file to bring back: TURBO_CACHE_DIR does it there.
 
@@ -329,7 +329,7 @@ flowchart TD
 
 ### depotEnv
 
-*Exported Function* · [depot.ts:178–186](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L178-L186)
+*Exported Function* · [depot.ts:178–186](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L178-L186)
 
 The environment every setup, provision and command of the worktree runs with: the depot's stores and cache home, and the pinned Node first on PATH.
 
@@ -339,7 +339,7 @@ Calls `depotPaths(want.depot, want.repoKey)` (The paths of one repository's shar
 
 ### gcDepot
 
-*Exported Function* · [depot.ts:269–297](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L269-L297)
+*Exported Function* · [depot.ts:269–297](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L269-L297)
 
 At most once a day, by one process at a time: spec pool entries untouched for 30 days and Turbo artifacts not hit for 14 days go, then the oldest of each repository's share until it fits its cap. Stops at `until`; the day counts from a pass that finished, so one cut short is taken up by the next run. Null when a pass finished within the last day or another is under way.
 
@@ -419,7 +419,7 @@ Runs with guaranteed cleanup:
 
 ### forgetOldState
 
-*Exported Function* · [depot.ts:315–324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L315-L324)
+*Exported Function* · [depot.ts:315–324](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L315-L324)
 
 Removes what a box upgraded from before the depot still holds and nothing reads, under the box user's `home` and the agent's `state` directory (~/.vibestack): each worktree's `setup` digest, the `provisioned` markers, and, on a sandbox the runner made (`ownHome`), the pnpm store under ~/.local/share/pnpm once no worktree's node_modules was installed from it. A VM reached over ssh may be one its user works on: that store may be theirs.
 
@@ -468,7 +468,7 @@ flowchart TD
 
 ### upkeep
 
-*Exported Function* · [depot.ts:357–360](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L357-L360)
+*Exported Function* · [depot.ts:357–360](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L357-L360)
 
 After a run, for the next ones: the depot's daily trim, with it what an upgraded box no longer reads while no other job runs, and the pnpm store's weekly prune.
 
@@ -484,7 +484,7 @@ If `(await gcDepot(want.depot.root, now))?.finished` and `want.alone()`, calls `
 
 #### Probe
 
-*Data Shape* · [depot.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L41)
+*Data Shape* · [depot.ts:41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L41)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -493,7 +493,7 @@ If `(await gcDepot(want.depot.root, now))?.finished` and `want.alone()`, calls `
 
 #### Aged
 
-*Data Shape* · [depot.ts:188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L188)
+*Data Shape* · [depot.ts:188](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L188)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -503,7 +503,7 @@ If `(await gcDepot(want.depot.root, now))?.finished` and `want.alone()`, calls `
 
 #### Share
 
-*Data Shape* · [depot.ts:206–212](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L206-L212)
+*Data Shape* · [depot.ts:206–212](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L206-L212)
 
 What is kept or removed together, and how to find the group a file belongs to.
 
@@ -521,19 +521,19 @@ What is kept or removed together, and how to find the group a file belongs to.
 
 #### HOME
 
-*Internal Helper* · [depot.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L19)
+*Internal Helper* · [depot.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L19)
 
 Calls `os.homedir()`.
 
 #### ROOT
 
-*Internal Helper* · [depot.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L20)
+*Internal Helper* · [depot.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L20)
 
 Builds a temporary path alongside the destination.
 
 #### unlink
 
-*Internal Helper* · [depot.ts:68](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L68)
+*Internal Helper* · [depot.ts:68](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L68)
 
 Takes `file` (text).
 
@@ -541,7 +541,7 @@ Takes `file` (text).
 
 #### links
 
-*Internal Helper* · [depot.ts:70–84](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L70-L84)
+*Internal Helper* · [depot.ts:70–84](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L70-L84)
 
 Takes `from` (text) and `toDir` (text); returns yes/no flag.
 
@@ -560,7 +560,7 @@ Takes `from` (text) and `toDir` (text); returns yes/no flag.
 
 #### readProbe
 
-*Internal Helper* · [depot.ts:86–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L86-L94)
+*Internal Helper* · [depot.ts:86–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L86-L94)
 
 Takes `file` (text); returns [`Probe`](#probe) or none.
 
@@ -572,7 +572,7 @@ Takes `file` (text); returns [`Probe`](#probe) or none.
 
 #### filesIn
 
-*Internal Helper* · [depot.ts:190–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L190-L203)
+*Internal Helper* · [depot.ts:190–203](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L190-L203)
 
 Takes `dir` (text); asynchronously returns list of [`Aged`](#aged).
 
@@ -583,7 +583,7 @@ Takes `dir` (text); asynchronously returns list of [`Aged`](#aged).
 
 #### turboHash
 
-*Internal Helper* · [depot.ts:215](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L215)
+*Internal Helper* · [depot.ts:215](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L215)
 
 A Turbo artifact is three files named by its hash; a hit rewrites only its manifest, so the newest of the three says when it was last used.
 
@@ -593,7 +593,7 @@ Builds a temporary path alongside the destination.
 
 #### trim
 
-*Internal Helper* · [depot.ts:221–243](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L221-L243)
+*Internal Helper* · [depot.ts:221–243](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L221-L243)
 
 Removes the groups of files `owned` accepts whose newest file was untouched for `keepMs`, then the oldest groups until the rest fit in `capBytes`. False when `until` passed first.
 
@@ -640,7 +640,7 @@ flowchart TD
 
 #### younger
 
-*Internal Helper* · [depot.ts:245](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L245)
+*Internal Helper* · [depot.ts:245](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L245)
 
 Takes `file` (text), `now` (number), and `ms` (number); returns yes/no flag.
 
@@ -648,7 +648,7 @@ Takes `file` (text), `now` (number), and `ms` (number); returns yes/no flag.
 
 #### acquireGcClaim
 
-*Internal Helper* · [depot.ts:247–260](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L247-L260)
+*Internal Helper* · [depot.ts:247–260](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L247-L260)
 
 Takes `claim` (text) and `now` (number); returns yes/no flag.
 
@@ -665,7 +665,7 @@ Takes `claim` (text) and `now` (number); returns yes/no flag.
 
 #### installedFrom
 
-*Internal Helper* · [depot.ts:300–307](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L300-L307)
+*Internal Helper* · [depot.ts:300–307](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L300-L307)
 
 Whether any install under a worktree (its own, or one a tool keeps up to INSTALL_DEPTH below) was made from the pnpm store under `store`.
 
@@ -675,7 +675,7 @@ Checks whether any item in `dirsUnder(worktree, INSTALL_DEPTH)` satisfies `{ try
 
 #### pruneStore
 
-*Internal Helper* · [depot.ts:332–342](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/depot.ts#L332-L342)
+*Internal Helper* · [depot.ts:332–342](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/depot.ts#L332-L342)
 
 `pnpm store prune` on the depot's store, once a week counted from the store's first sight: packages no node_modules links to any more go. Only where node_modules hard-links the store (a copied store has no links to tell by), only while `alone` says no other job is live on the box, and under the lock every install passes through first, so a job that starts meanwhile waits rather than losing a package it just fetched.
 

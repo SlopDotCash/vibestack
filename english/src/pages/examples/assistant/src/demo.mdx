@@ -10,7 +10,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 Provides a runnable demo that wires the assistant agent to scripted scenes so its behavior can be shown without a real model.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/src/demo.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe","kind":"VibeLang","revision":"3b916299fd18","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/demo.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe","kind":"VibeLang","revision":"3b916299fd18","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Architecture
 
@@ -28,7 +28,7 @@ flowchart LR
 
 ### toJson
 
-*Internal Helper* · [demo.vibe:8](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L8)
+*Internal Helper* · [demo.vibe:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe#L8)
 
 Takes `value`; returns text.
 
@@ -36,7 +36,7 @@ Takes `value`; returns text.
 
 ### why
 
-*Internal Helper* · [demo.vibe:10–16](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L10-L16)
+*Internal Helper* · [demo.vibe:10–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe#L10-L16)
 
 Takes `refusal` ([`Refusal`](/examples/assistant/src/agent)).
 
@@ -65,7 +65,7 @@ flowchart TD
 
 ### shown
 
-*Internal Helper* · [demo.vibe:18–24](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L18-L24)
+*Internal Helper* · [demo.vibe:18–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe#L18-L24)
 
 Takes `carried` (`T.Effect`).
 
@@ -100,7 +100,7 @@ Validates conditions across 3 steps.
 
 ### say
 
-*Effect Function* · [demo.vibe:26–34](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L26-L34)
+*Effect Function* · [demo.vibe:26–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe#L26-L34)
 
 Takes `said` ([`Said`](/examples/assistant/src/agent)).
 
@@ -118,7 +118,7 @@ Handles failures across 2 steps.
 
 ### main
 
-*Effect Function* · [demo.vibe:34–43](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L34-L43)
+*Effect Function* · [demo.vibe:34–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe#L34-L43)
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -130,6 +130,6 @@ Handles failures across 2 steps.
 
 ### Module Initialization
 
-*Module Entrypoint* · [demo.vibe:43](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L43)
+*Module Entrypoint* · [demo.vibe:43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/demo.vibe#L43)
 
 Calls `NodeRuntime.runMain(main())`.

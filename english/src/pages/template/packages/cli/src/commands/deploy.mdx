@@ -8,13 +8,13 @@ import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 
 # deploy.ts
 
-<ModuleBanner {...{"sourcePath":"template/packages/cli/src/commands/deploy.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts","kind":"TypeScript","revision":"c9647a59efa3","exportedCount":1,"internalCount":6,"uiCount":0,"testCount":0,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"template/packages/cli/src/commands/deploy.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts","kind":"TypeScript","revision":"c9647a59efa3","exportedCount":1,"internalCount":6,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
 ## Public API
 
 ### runDeploy
 
-*Exported Function* · [deploy.ts:100–220](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L100-L220)
+*Exported Function* · [deploy.ts:100–220](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L100-L220)
 
 Takes `flags` ([`DeployFlags`](#deployflags)) and `ctx` ([`CliContext`](/template/packages/cli/src/runner#clicontext)); asynchronously returns [`CommandResult`](/packages/vibestack/src/commands#commandresult).
 
@@ -115,7 +115,7 @@ Validates conditions across 26 steps.
 
 #### DeployFlags
 
-*Data Shape* · [deploy.ts:9–15](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L9-L15)
+*Data Shape* · [deploy.ts:9–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L9-L15)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -127,7 +127,7 @@ Validates conditions across 26 steps.
 
 #### DeploySummary
 
-*Data Shape* · [deploy.ts:17–26](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L17-L26)
+*Data Shape* · [deploy.ts:17–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L17-L26)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -146,7 +146,7 @@ Validates conditions across 26 steps.
 
 #### isAppUrl
 
-*Internal Helper* · [deploy.ts:30–34](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L30-L34)
+*Internal Helper* · [deploy.ts:30–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L30-L34)
 
 Takes `candidate` (text); returns yes/no flag.
 
@@ -154,7 +154,7 @@ Returns whether `!candidate.includes("alchemy.run")` and `!candidate.includes("c
 
 #### extractDeployedUrl
 
-*Internal Helper* · [deploy.ts:36–57](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L36-L57)
+*Internal Helper* · [deploy.ts:36–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L36-L57)
 
 Takes `output` (text); returns optional text.
 
@@ -195,7 +195,7 @@ flowchart TD
 
 #### summarizeOutput
 
-*Internal Helper* · [deploy.ts:59–63](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L59-L63)
+*Internal Helper* · [deploy.ts:59–63](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L59-L63)
 
 Takes `output` (text); returns optional text.
 
@@ -203,7 +203,7 @@ Trims whitespace from `stripVTControlCharacters(output)`, then returns nothing (
 
 #### runAlchemy
 
-*Internal Helper* · [deploy.ts:65–98](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/deploy.ts#L65-L98)
+*Internal Helper* · [deploy.ts:65–98](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/packages/cli/src/commands/deploy.ts#L65-L98)
 
 Takes `bin` ([`ResolvedBin`](/template/packages/cli/src/workspace#resolvedbin)), `args` (list of text), `cwd` (text), and `options` (`{ readonly capture: boolean; readonly tee: boolean }`); asynchronously returns `{ readonly exitCode: number; readonly output: string; readonly error?: Error; }`.
 

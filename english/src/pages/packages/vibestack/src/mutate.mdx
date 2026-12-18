@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # mutate.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/mutate.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts","kind":"TypeScript","revision":"8aa69f1097ab","exportedCount":5,"internalCount":13,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runMutateCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runMutateCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/mutate.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts","kind":"TypeScript","revision":"8aa69f1097ab","exportedCount":5,"internalCount":13,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runMutateCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runMutateCommand"]}]}} />
 
 ## Architecture
 
@@ -80,7 +80,7 @@ classDiagram
 
 ### MutateOptions
 
-*Data Shape* · [mutate.ts:19–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L19-L29)
+*Data Shape* · [mutate.ts:19–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L19-L29)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -92,7 +92,7 @@ classDiagram
 
 ### MutantOutcome
 
-*Data Shape* · [mutate.ts:31–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L31-L38)
+*Data Shape* · [mutate.ts:31–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L31-L38)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -105,7 +105,7 @@ classDiagram
 
 ### MutateResult
 
-*Data Shape* · [mutate.ts:40–46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L40-L46)
+*Data Shape* · [mutate.ts:40–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L40-L46)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -117,7 +117,7 @@ classDiagram
 
 ### mutateSpec
 
-*Exported Function* · [mutate.ts:294–459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L294-L459)
+*Exported Function* · [mutate.ts:294–459](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L294-L459)
 
 Takes `specPath` (text) and optional `opts` ([`MutateOptions`](#mutateoptions)); asynchronously returns [`MutateResult`](#mutateresult).
 
@@ -205,7 +205,7 @@ Validates conditions across 10 steps.
 
 ### runMutateCommand
 
-*Exported Function* · [mutate.ts:461–495](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L461-L495)
+*Exported Function* · [mutate.ts:461–495](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L461-L495)
 
 Takes `args` (list of text) and optional `cwd`; asynchronously returns number.
 
@@ -293,7 +293,7 @@ Iterates over entries and validates conditions across 11 steps.
 
 #### ConjunctSpan
 
-*Data Shape* · [mutate.ts:79–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L79-L83)
+*Data Shape* · [mutate.ts:79–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L79-L83)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -307,7 +307,7 @@ Iterates over entries and validates conditions across 11 steps.
 
 #### extractDafnyBoolFn
 
-*Internal Helper* · [mutate.ts:48–63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L48-L63)
+*Internal Helper* · [mutate.ts:48–63](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L48-L63)
 
 Takes `dfy` (text) and `fnName` (text); returns optional `{ source: string; paramDecl: string; paramNames: string[]; }`.
 
@@ -325,7 +325,7 @@ Takes `dfy` (text) and `fnName` (text); returns optional `{ source: string; para
 
 #### stripDafnyEnsuresLemmas
 
-*Internal Helper* · [mutate.ts:65–77](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L65-L77)
+*Internal Helper* · [mutate.ts:65–77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L65-L77)
 
 Takes `dfy` (text); returns text.
 
@@ -341,7 +341,7 @@ Takes `dfy` (text); returns text.
 
 #### flatAnd
 
-*Internal Helper* · [mutate.ts:85–90](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L85-L90)
+*Internal Helper* · [mutate.ts:85–90](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L85-L90)
 
 Takes `e` (`Json`); returns list of any value.
 
@@ -353,7 +353,7 @@ Takes `e` (`Json`); returns list of any value.
 
 #### scanNext
 
-*Internal Helper* · [mutate.ts:93–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L93-L107)
+*Internal Helper* · [mutate.ts:93–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L93-L107)
 
 Skip strings and line comments while tracking bracket depth to split top-level expressions in `.qnt`.
 
@@ -391,7 +391,7 @@ flowchart TD
 
 #### findDefBodySpan
 
-*Internal Helper* · [mutate.ts:109–151](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L109-L151)
+*Internal Helper* · [mutate.ts:109–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L109-L151)
 
 Takes `qnt` (text) and `defName` (text); returns optional `{ start: number; end: number; }`.
 
@@ -484,7 +484,7 @@ flowchart TD
 
 #### trimSpan
 
-*Internal Helper* · [mutate.ts:153–160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L153-L160)
+*Internal Helper* · [mutate.ts:153–160](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L153-L160)
 
 Takes `src` (text), `start` (number), and `end` (number); returns [`ConjunctSpan`](#conjunctspan).
 
@@ -498,7 +498,7 @@ Takes `src` (text), `start` (number), and `end` (number); returns [`ConjunctSpan
 
 #### enclosesWholeSpan
 
-*Internal Helper* · [mutate.ts:162–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L162-L172)
+*Internal Helper* · [mutate.ts:162–172](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L162-L172)
 
 Takes `qnt` (text), `start` (number), and `end` (number); returns yes/no flag.
 
@@ -528,7 +528,7 @@ flowchart TD
 
 #### splitTopLevelSpans
 
-*Internal Helper* · [mutate.ts:174–202](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L174-L202)
+*Internal Helper* · [mutate.ts:174–202](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L174-L202)
 
 Takes `qnt` (text), `start` (number), `end` (number), and `matchSeparator` (function returning number); returns list of [`ConjunctSpan`](#conjunctspan).
 
@@ -581,7 +581,7 @@ flowchart TD
 
 #### extractConjunctSpans
 
-*Internal Helper* · [mutate.ts:205–233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L205-L233)
+*Internal Helper* · [mutate.ts:205–233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L205-L233)
 
 Extract top-level `and` conjunct spans from a Quint definition body (`a and b` or `and { a, b }`).
 
@@ -624,7 +624,7 @@ flowchart TD
 
 #### runWithConcurrency
 
-*Internal Helper* · [mutate.ts:235–247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L235-L247)
+*Internal Helper* · [mutate.ts:235–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L235-L247)
 
 Takes `items` (list of `T`), `limit` (number), and `worker` (function returning async `R`); asynchronously returns list of `R`.
 
@@ -640,7 +640,7 @@ Takes `items` (list of `T`), `limit` (number), and `worker` (function returning 
 
 #### relativeWithin
 
-*Internal Helper* · [mutate.ts:249–253](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L249-L253)
+*Internal Helper* · [mutate.ts:249–253](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L249-L253)
 
 Takes `parentDir` (text) and `childFile` (text); returns optional text.
 
@@ -648,7 +648,7 @@ Computes relative path from `parentDir` to `childFile`, returns nothing (`undefi
 
 #### resolveScratchRelPath
 
-*Internal Helper* · [mutate.ts:255–292](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/mutate.ts#L255-L292)
+*Internal Helper* · [mutate.ts:255–292](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/mutate.ts#L255-L292)
 
 Takes `resolvedSpec` (text), `cwd` (text), and `specText` (text); returns text.
 

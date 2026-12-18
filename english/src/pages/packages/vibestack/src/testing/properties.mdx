@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # properties.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/properties.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts","kind":"TypeScript","revision":"b38a5fb2739b","exportedCount":15,"internalCount":0,"uiCount":0,"testCount":1,"usedBy":[{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["isContract"]},{"relFile":"packages/vibestack/src/testing/test/fixture/broken/src/abs.contract.ts","route":"/packages/vibestack/src/testing/test/fixture/broken/src/abs.contract","symbols":["Contract"]},{"relFile":"packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts","route":"/packages/vibestack/src/testing/test/fixture/good/src/math.contract","symbols":["Contract"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["schemaTests"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/properties.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts","kind":"TypeScript","revision":"b38a5fb2739b","exportedCount":15,"internalCount":0,"uiCount":0,"testCount":1,"usedBy":[{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["isContract"]},{"relFile":"packages/vibestack/src/testing/test/fixture/broken/src/abs.contract.ts","route":"/packages/vibestack/src/testing/test/fixture/broken/src/abs.contract","symbols":["Contract"]},{"relFile":"packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts","route":"/packages/vibestack/src/testing/test/fixture/good/src/math.contract","symbols":["Contract"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["schemaTests"]}]}} />
 
 ## Architecture
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ### Contract
 
-*Data Shape* · [properties.ts:59–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L59-L67)
+*Data Shape* · [properties.ts:59–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L59-L67)
 
 What a `*.contract.ts` module says of one function: its inputs and the properties that must hold of it.
 
@@ -47,13 +47,13 @@ What a `*.contract.ts` module says of one function: its inputs and the propertie
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Source`** | type | `Schema.Schema<A>` or `Arbitrary.Arbitrary<A>` | [properties.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L10) |
+| **`Source`** | type | `Schema.Schema<A>` or `Arbitrary.Arbitrary<A>` | [properties.ts:10](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L10) |
 
 ## Public API
 
 ### fuzz
 
-*Exported Function* · [properties.ts:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L8)
+*Exported Function* · [properties.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L8)
 
 Returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.
 
@@ -61,7 +61,7 @@ Calls `profile(mode)`.
 
 ### holds
 
-*Effect Function* · [properties.ts:12–32](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L12-L32)
+*Effect Function* · [properties.ts:12–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L12-L32)
 
 Takes `source` (`Source<A>`), `property` (function returning yes/no flag), and optional `options` (`Arbitrary.CheckOptions`).
 
@@ -69,7 +69,7 @@ Sets the used to `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( Ar
 
 ### roundTrips
 
-*Exported Function* · [properties.ts:35–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L35-L38)
+*Exported Function* · [properties.ts:35–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L35-L38)
 
 Decoding what was encoded gives the value back.
 
@@ -88,7 +88,7 @@ Takes `schema` (`Schema.Codec<A, I>`); returns function returning yes/no flag.
 
 ### encodesStably
 
-*Exported Function* · [properties.ts:41–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L41-L44)
+*Exported Function* · [properties.ts:41–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L41-L44)
 
 Encoding is stable: a value that went through its encoding and back encodes as it did before.
 
@@ -117,7 +117,7 @@ sequenceDiagram
 
 ### idempotent
 
-*Exported Function* · [properties.ts:47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L47)
+*Exported Function* · [properties.ts:47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L47)
 
 Applying `f` twice is applying it once.
 
@@ -127,7 +127,7 @@ Calls `f(input)`, then delegates to `Equal.equals(f(once), once)`.
 
 ### deterministic
 
-*Exported Function* · [properties.ts:50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L50)
+*Exported Function* · [properties.ts:50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L50)
 
 `f` gives equal outputs for the same input.
 
@@ -137,7 +137,7 @@ Returns `(input: A) => Equal.equals(f(input), f(input))`.
 
 ### invariant
 
-*Exported Function* · [properties.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L53)
+*Exported Function* · [properties.ts:53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L53)
 
 `rule` holds of every input and what `f` makes of it.
 
@@ -147,7 +147,7 @@ Returns `(input: A) => rule(input, f(input))`.
 
 ### inverse
 
-*Exported Function* · [properties.ts:56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L56)
+*Exported Function* · [properties.ts:56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L56)
 
 `back` undoes `f`.
 
@@ -157,7 +157,7 @@ Returns `(input: A) => Equal.equals(back(f(input)), input)`.
 
 ### contract
 
-*Exported Function* · [properties.ts:70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L70)
+*Exported Function* · [properties.ts:70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L70)
 
 Takes [`declared`](#declared) (`Contract<A, B>`); returns `Contract<A, B>`.
 
@@ -165,7 +165,7 @@ Returns `{ ...declared, [CONTRACT]: true }`.
 
 ### isContract
 
-*Exported Function* · [properties.ts:71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L71)
+*Exported Function* · [properties.ts:71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L71)
 
 Takes `u`; returns yes/no flag.
 
@@ -173,7 +173,7 @@ Returns whether `u` is an object and `u` is set and `CONTRACT in u`.
 
 ### declared
 
-*Exported Function* · [properties.ts:74–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L74-L79)
+*Exported Function* · [properties.ts:74–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L74-L79)
 
 The properties `c` declares, by name: generate.ts writes one [`contractTest`](#contracttest) for each.
 
@@ -183,7 +183,7 @@ Returns an object containing [`deterministic`](#deterministic) and [`idempotent`
 
 ### contractTest
 
-*Exported Function* · [properties.ts:81–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L81-L83)
+*Exported Function* · [properties.ts:81–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L81-L83)
 
 Takes `name` (text), `c` (`Contract<A, B>`), and `property` (text).
 
@@ -191,7 +191,7 @@ Calls `it.effect(`$\{name\} is $\{property\}`, () => holds(c.input, declared(c)[
 
 ### schemaTests
 
-*Exported Function* · [properties.ts:85–89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L85-L89)
+*Exported Function* · [properties.ts:85–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/properties.ts#L85-L89)
 
 Takes `name` (text) and `schema` (`Schema.Codec<A, I>`).
 

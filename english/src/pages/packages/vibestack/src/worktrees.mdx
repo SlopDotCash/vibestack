@@ -9,11 +9,11 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # worktrees.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/worktrees.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts","kind":"TypeScript","revision":"b1559f5ee9fe","exportedCount":5,"internalCount":71,"uiCount":0,"testCount":20,"usedBy":[{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["staleWorktrees"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["cleanCommand","worktreesCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["hookCommand","worktreesCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/worktrees.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts","kind":"TypeScript","revision":"b1559f5ee9fe","exportedCount":5,"internalCount":71,"uiCount":0,"testCount":20,"usedBy":[{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["staleWorktrees"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["cleanCommand","worktreesCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["hookCommand","worktreesCommand"]}]}} />
 
 ### staleWorktrees
 
-*Exported Function* · [worktrees.ts:688–692](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L688-L692)
+*Exported Function* · [worktrees.ts:688–692](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L688-L692)
 
 The stale worktrees `vibestack doctor` mentions: what `vibestack clean` removes by default, offline, sizing only those.
 
@@ -29,7 +29,7 @@ Takes `cwd` (text); asynchronously returns optional `{ count: number; bytes: num
 
 ### formatBytes
 
-*Exported Function* · [worktrees.ts:694–700](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L694-L700)
+*Exported Function* · [worktrees.ts:694–700](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L694-L700)
 
 Takes `bytes` (number); returns text.
 
@@ -67,7 +67,7 @@ Returns ``${i ? n.toFixed(1) : n} ${units[i]}``.
 
 ### hookCommand
 
-*Exported Function* · [worktrees.ts:842–859](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L842-L859)
+*Exported Function* · [worktrees.ts:842–859](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L842-L859)
 
 `vibestack worktrees hook <post-checkout|session-start|uninstall>`: what git's and the agents' hooks run, through the launcher `vibestack link` writes. A hook never fails its command.
 
@@ -127,7 +127,7 @@ Throws an error ("usage: vibestack worktrees hook uninstall").
 
 ### worktreesCommand
 
-*Exported Function* · [worktrees.ts:862–891](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L862-L891)
+*Exported Function* · [worktrees.ts:862–891](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L862-L891)
 
 `vibestack worktrees [--json]`, `vibestack worktrees add <name> --purpose <text> [--base <ref>]`, `vibestack worktrees note <path> <purpose>` and `vibestack worktrees hook …`.
 
@@ -199,7 +199,7 @@ flowchart TD
 
 ### cleanCommand
 
-*Exported Function* · [worktrees.ts:936–1010](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L936-L1010)
+*Exported Function* · [worktrees.ts:936–1010](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L936-L1010)
 
 `vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days N]`: what stale worktrees and agent leftovers take, and with `--apply` their removal.
 
@@ -282,7 +282,7 @@ Takes `cwd` (text) and `args` (list of text); asynchronously returns number.
 
 #### Entry
 
-*Data Shape* · [worktrees.ts:18–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L18-L24)
+*Data Shape* · [worktrees.ts:18–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L18-L24)
 
 What the registry keeps of a worktree: only what git cannot say.
 
@@ -296,7 +296,7 @@ What the registry keeps of a worktree: only what git cannot say.
 
 #### Registry
 
-*Data Shape* · [worktrees.ts:26–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L26-L29)
+*Data Shape* · [worktrees.ts:26–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L26-L29)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -305,7 +305,7 @@ What the registry keeps of a worktree: only what git cannot say.
 
 #### Facts
 
-*Data Shape* · [worktrees.ts:74–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L74-L94)
+*Data Shape* · [worktrees.ts:74–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L74-L94)
 
 What git says of one worktree.
 
@@ -333,7 +333,7 @@ What git says of one worktree.
 
 #### Worktree
 
-*Data Shape* · [worktrees.ts:96–101](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L96-L101)
+*Data Shape* · [worktrees.ts:96–101](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L96-L101)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -344,7 +344,7 @@ What git says of one worktree.
 
 #### Repo
 
-*Data Shape* · [worktrees.ts:103–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L103-L108)
+*Data Shape* · [worktrees.ts:103–108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L103-L108)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -355,7 +355,7 @@ What git says of one worktree.
 
 #### Orphan
 
-*Data Shape* · [worktrees.ts:111](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L111)
+*Data Shape* · [worktrees.ts:111](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L111)
 
 A checkout an agent left of a repository that is gone; `nested` names a repository inside it holding work found nowhere else, which keeps it.
 
@@ -367,7 +367,7 @@ A checkout an agent left of a repository that is gone; `nested` names a reposito
 
 #### Listed
 
-*Data Shape* · [worktrees.ts:209](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L209)
+*Data Shape* · [worktrees.ts:209](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L209)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -380,7 +380,7 @@ A checkout an agent left of a repository that is gone; `nested` names a reposito
 
 #### Place
 
-*Data Shape* · [worktrees.ts:340](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L340)
+*Data Shape* · [worktrees.ts:340](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L340)
 
 A repository as seen from inside it.
 
@@ -392,7 +392,7 @@ A repository as seen from inside it.
 
 #### Link
 
-*Data Shape* · [worktrees.ts:359](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L359)
+*Data Shape* · [worktrees.ts:359](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L359)
 
 A checkout under a directory where agents keep worktrees; `gitdir` is absent for a full clone or non-git entry.
 
@@ -405,7 +405,7 @@ A checkout under a directory where agents keep worktrees; `gitdir` is absent for
 
 #### MachineItem
 
-*Data Shape* · [worktrees.ts:627](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L627)
+*Data Shape* · [worktrees.ts:627](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L627)
 
 What else fills a disk where agents work, reported with what frees it; `--machine --apply` deletes only stale Vibestack cache entries, never these.
 
@@ -418,7 +418,7 @@ What else fills a disk where agents work, reported with what frees it; `--machin
 
 #### CacheCleanupItem
 
-*Data Shape* · [worktrees.ts:629](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L629)
+*Data Shape* · [worktrees.ts:629](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L629)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -431,10 +431,10 @@ What else fills a disk where agents work, reported with what frees it; `--machin
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Agent`** | type | `(typeof AGENTS)[number]` | [worktrees.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L14) |
-| **`Integration`** | type | "ancestor", "cherry", "tree", or "pr" | [worktrees.ts:47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L47) |
-| **`Class`** | type | `keyof typeof CLASSES` | [worktrees.ts:67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L67) |
-| **`Fate`** | type | "remove", "repair", or "keep" | [worktrees.ts:71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L71) |
+| **`Agent`** | type | `(typeof AGENTS)[number]` | [worktrees.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L14) |
+| **`Integration`** | type | "ancestor", "cherry", "tree", or "pr" | [worktrees.ts:47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L47) |
+| **`Class`** | type | `keyof typeof CLASSES` | [worktrees.ts:67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L67) |
+| **`Fate`** | type | "remove", "repair", or "keep" | [worktrees.ts:71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L71) |
 
 :::
 
@@ -442,7 +442,7 @@ What else fills a disk where agents work, reported with what frees it; `--machin
 
 #### isAgent
 
-*Internal Helper* · [worktrees.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L15)
+*Internal Helper* · [worktrees.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L15)
 
 Takes `value`; returns yes/no flag.
 
@@ -450,7 +450,7 @@ Checks whether any item in the agents ([`AGENTS`](/packages/studio/src/server#ag
 
 #### CLASSES
 
-*Configuration Table* · [worktrees.ts:50–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L50-L66)
+*Configuration Table* · [worktrees.ts:50–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L50-L66)
 
 What `clean --apply` does with each class: remove it, remove it only with `--idle`, relink it, or keep it.
 
@@ -474,7 +474,7 @@ What `clean --apply` does with each class: remove it, remove it only with `--idl
 
 #### classify
 
-*Internal Helper* · [worktrees.ts:114–131](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L114-L131)
+*Internal Helper* · [worktrees.ts:114–131](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L114-L131)
 
 One class per worktree, protections first.
 
@@ -498,7 +498,7 @@ Takes `w` ([`Facts`](#facts)), `now` (number), and `idleDays` (number); returns 
 
 #### fate
 
-*Internal Helper* · [worktrees.ts:133–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L133-L136)
+*Internal Helper* · [worktrees.ts:133–136](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L133-L136)
 
 Takes `w` ([`Worktree`](#worktree)) and `idle` (yes/no flag); returns [`Fate`](#fate).
 
@@ -506,13 +506,13 @@ Sets the does to `CLASSES[w.class].does`, then returns whether the does is `"idl
 
 #### run
 
-*Internal Helper* · [worktrees.ts:138](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L138)
+*Internal Helper* · [worktrees.ts:138](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L138)
 
 Calls `promisify(execFile)`.
 
 #### git
 
-*Internal Helper* · [worktrees.ts:140–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L140-L153)
+*Internal Helper* · [worktrees.ts:140–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L140-L153)
 
 Takes `cwd` (text), `args` (list of text), and optional `input` (text); asynchronously returns `{ ok: boolean; out: string; }`.
 
@@ -529,7 +529,7 @@ Takes `cwd` (text), `args` (list of text), and optional `input` (text); asynchro
 
 #### GIT_INVENTORY_CONCURRENCY
 
-*Internal Helper* · [worktrees.ts:156](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L156)
+*Internal Helper* · [worktrees.ts:156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L156)
 
 Returns number.
 
@@ -537,7 +537,7 @@ Takes the smaller of `8` and `os.availableParallelism()`.
 
 #### vibestackCacheRoot
 
-*Internal Helper* · [worktrees.ts:158–160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L158-L160)
+*Internal Helper* · [worktrees.ts:158–160](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L158-L160)
 
 Returns text.
 
@@ -545,7 +545,7 @@ Builds a temporary path alongside the destination.
 
 #### size
 
-*Internal Helper* · [worktrees.ts:163–171](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L163-L171)
+*Internal Helper* · [worktrees.ts:163–171](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L163-L171)
 
 Bytes a directory takes on disk, as `du` counts them; clones and hard links count in full.
 
@@ -560,7 +560,7 @@ Takes `dir` (text); asynchronously returns number.
 
 #### free
 
-*Internal Helper* · [worktrees.ts:173–176](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L173-L176)
+*Internal Helper* · [worktrees.ts:173–176](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L173-L176)
 
 Takes `dir` (text); returns number.
 
@@ -568,7 +568,7 @@ Calls `fs.statfsSync(dir)`, then returns `s.bavail * s.bsize`.
 
 #### real
 
-*Internal Helper* · [worktrees.ts:178](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L178)
+*Internal Helper* · [worktrees.ts:178](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L178)
 
 Takes `p` (text).
 
@@ -576,7 +576,7 @@ Takes `p` (text).
 
 #### confirmedMissing
 
-*Internal Helper* · [worktrees.ts:186–197](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L186-L197)
+*Internal Helper* · [worktrees.ts:186–197](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L186-L197)
 
 A path that is missing for certain: its nearest existing ancestor is a readable, non-empty directory that is not a mount root, so neither an unplugged disk, an unmounted share nor a directory this user cannot enter hides it.
 
@@ -593,7 +593,7 @@ Takes `target` (text); returns yes/no flag.
 
 #### gitdirOf
 
-*Internal Helper* · [worktrees.ts:200–207](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L200-L207)
+*Internal Helper* · [worktrees.ts:200–207](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L200-L207)
 
 Where a `.git` file points, resolved as git resolves it.
 
@@ -607,7 +607,7 @@ Takes `dir` (text); returns optional text.
 
 #### parseList
 
-*Internal Helper* · [worktrees.ts:211–227](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L211-L227)
+*Internal Helper* · [worktrees.ts:211–227](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L211-L227)
 
 Takes `out` (text); returns list of [`Listed`](#listed).
 
@@ -655,7 +655,7 @@ flowchart TD
 
 #### list
 
-*Internal Helper* · [worktrees.ts:229–233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L229-L233)
+*Internal Helper* · [worktrees.ts:229–233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L229-L233)
 
 Takes `cwd` (text); asynchronously returns list of [`Listed`](#listed).
 
@@ -663,7 +663,7 @@ Calls `parseList((await git(cwd, ["worktree", "list", "--porcelain", "-z"])).out
 
 #### adminDirs
 
-*Internal Helper* · [worktrees.ts:236–244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L236-L244)
+*Internal Helper* · [worktrees.ts:236–244](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L236-L244)
 
 Each linked worktree's administrative directory, by the worktree's path.
 
@@ -678,7 +678,7 @@ Takes `common` (text); returns map from text to text.
 
 #### times
 
-*Internal Helper* · [worktrees.ts:246–251](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L246-L251)
+*Internal Helper* · [worktrees.ts:246–251](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L246-L251)
 
 Takes `admin` (optional text); returns `{ createdAt: any; lastUsed: number; }`.
 
@@ -686,7 +686,7 @@ Sets the stat to whether the admin exists and `fs.statSync(admin, { throwIfNoEnt
 
 #### baseRef
 
-*Internal Helper* · [worktrees.ts:253–260](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L253-L260)
+*Internal Helper* · [worktrees.ts:253–260](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L253-L260)
 
 Takes `main` (text); asynchronously returns optional text.
 
@@ -713,7 +713,7 @@ flowchart TD
 
 #### mergedHeads
 
-*Internal Helper* · [worktrees.ts:263–273](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L263-L273)
+*Internal Helper* · [worktrees.ts:263–273](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L263-L273)
 
 The head commits of pull requests GitHub merged into the base branch, when `gh` can say; nothing offline.
 
@@ -730,7 +730,7 @@ Takes `main` (text) and `baseBranch` (text); asynchronously returns set of text.
 
 #### worked
 
-*Internal Helper* · [worktrees.ts:276–282](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L276-L282)
+*Internal Helper* · [worktrees.ts:276–282](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L276-L282)
 
 Whether a commit was ever made in this worktree or on its branch, so a fresh checkout of the base never counts as merged work.
 
@@ -740,7 +740,7 @@ Runs `...(fs.existsSync(worktree) ? [git(worktree, ["log", "-g", …` and `...(b
 
 #### integration
 
-*Internal Helper* · [worktrees.ts:284–293](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L284-L293)
+*Internal Helper* · [worktrees.ts:284–293](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L284-L293)
 
 Takes `main` (text), `head` (text), `base` (text), `baseTree` (text), and `getMerged` (function returning async set of text); asynchronously returns optional [`Integration`](#integration).
 
@@ -783,7 +783,7 @@ flowchart TD
 
 #### repositoriesUnder
 
-*Internal Helper* · [worktrees.ts:296–300](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L296-L300)
+*Internal Helper* · [worktrees.ts:296–300](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L296-L300)
 
 The git repositories in or under `dir`, its symbolic links not followed.
 
@@ -793,7 +793,7 @@ Awaits `fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])`, runs
 
 #### holdsWork
 
-*Internal Helper* · [worktrees.ts:303–320](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L303-L320)
+*Internal Helper* · [worktrees.ts:303–320](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L303-L320)
 
 Whether a repository holds work found nowhere else: changes, a stash, or a commit no remote holds that nothing records as received (a clone, a fast-forward or rebase onto a fetched commit, the last fetch, a shallow boundary), so a pinned checkout of someone's commit holds none and a commit whose reflog is gone still counts; one git cannot read counts.
 
@@ -811,7 +811,7 @@ Takes `repo` (text); asynchronously returns yes/no flag.
 
 #### nestedWork
 
-*Internal Helper* · [worktrees.ts:323–328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L323-L328)
+*Internal Helper* · [worktrees.ts:323–328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L323-L328)
 
 The first git repository among a worktree's ignored files that holds work found nowhere else, which removing the worktree would delete.
 
@@ -821,7 +821,7 @@ Awaits `git(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard"
 
 #### orphanWork
 
-*Internal Helper* · [worktrees.ts:331–337](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L331-L337)
+*Internal Helper* · [worktrees.ts:331–337](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L331-L337)
 
 The first repository in an orphan holding work found nowhere else; a checkout of a repository that is gone, as the orphan's own are, holds none.
 
@@ -831,7 +831,7 @@ Filters `(await repositoriesUnder(orphan))` to items where `{ const gitdir = git
 
 #### repository
 
-*Internal Helper* · [worktrees.ts:342–356](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L342-L356)
+*Internal Helper* · [worktrees.ts:342–356](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L342-L356)
 
 Takes `cwd` (text); asynchronously returns [`Place`](#place).
 
@@ -850,7 +850,7 @@ Takes `cwd` (text); asynchronously returns [`Place`](#place).
 
 #### agentRoots
 
-*Internal Helper* · [worktrees.ts:362–369](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L362-L369)
+*Internal Helper* · [worktrees.ts:362–369](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L362-L369)
 
 Where agents keep worktrees: this machine's agent homes, and this repository's own places.
 
@@ -860,7 +860,7 @@ Returns `[ path.join(os.homedir(), ".codex", "worktrees"), path.join(os.homedir(
 
 #### within
 
-*Internal Helper* · [worktrees.ts:371–374](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L371-L374)
+*Internal Helper* · [worktrees.ts:371–374](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L371-L374)
 
 Takes `parent` (text) and `dir` (text); returns yes/no flag.
 
@@ -868,7 +868,7 @@ Computes relative path from `parent` to `dir`, then returns whether the relative
 
 #### repositoryOf
 
-*Internal Helper* · [worktrees.ts:377](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L377)
+*Internal Helper* · [worktrees.ts:377](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L377)
 
 The repository a `.git` file names: a linked worktree's administrative directory sits in its `worktrees/`.
 
@@ -878,7 +878,7 @@ Returns whether `path.basename(path.dirname(gitdir))` is `"worktrees" ? path.dir
 
 #### agentLinks
 
-*Internal Helper* · [worktrees.ts:380–423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L380-L423)
+*Internal Helper* · [worktrees.ts:380–423](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L380-L423)
 
 Every checkout one level or two under the agent roots; symlinks and directories holding non-git siblings are never wiped as a whole.
 
@@ -936,7 +936,7 @@ flowchart TD
 
 #### movedTo
 
-*Internal Helper* · [worktrees.ts:429–437](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L429-L437)
+*Internal Helper* · [worktrees.ts:429–437](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L429-L437)
 
 Where a worktree git lists at a missing path went when its repository moved with it: a checkout under an agent root whose `.git` names this worktree's administrative directory under the old repository, at the same place relative to it.
 
@@ -946,7 +946,7 @@ Returns nothing (`undefined`) if the admin is missing, gets the file name of `ad
 
 #### inventory
 
-*Internal Helper* · [worktrees.ts:440–512](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L440-L512)
+*Internal Helper* · [worktrees.ts:440–512](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L440-L512)
 
 Every worktree of the repository holding `cwd`, with what git says of it and its class; the registry is reconciled with git on the way.
 
@@ -1028,7 +1028,7 @@ flowchart TD
 
 #### agentOfPath
 
-*Internal Helper* · [worktrees.ts:514–523](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L514-L523)
+*Internal Helper* · [worktrees.ts:514–523](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L514-L523)
 
 Takes `worktree` (text); returns `"unknown" | "claude" | "codex" | "cursor" | "gemini" | "droid" | "muse" | "grok" | "human"`.
 
@@ -1054,7 +1054,7 @@ flowchart TD
 
 #### madeIn
 
-*Internal Helper* · [worktrees.ts:525](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L525)
+*Internal Helper* · [worktrees.ts:525](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L525)
 
 Takes `agent` (`Agent`) and `session` (optional text); returns `{ agent: Agent; session?: string; }`.
 
@@ -1062,7 +1062,7 @@ Returns `{ agent, ...(session ? { session } : {}) }`.
 
 #### agentOfEnvironment
 
-*Internal Helper* · [worktrees.ts:528–537](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L528-L537)
+*Internal Helper* · [worktrees.ts:528–537](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L528-L537)
 
 The agent running this command, as its environment says; Grok first, since it also runs Claude Code's and Cursor's hooks.
 
@@ -1112,7 +1112,7 @@ flowchart TD
 
 #### madeBy
 
-*Internal Helper* · [worktrees.ts:540–543](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L540-L543)
+*Internal Helper* · [worktrees.ts:540–543](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L540-L543)
 
 Who made the worktree at `where`: the environment says, else the directory it is in, else a person at a terminal.
 
@@ -1122,7 +1122,7 @@ Calls `agentOfPath(where)`, then returns `agentOfEnvironment()` (falling back to
 
 #### parseRegistry
 
-*Internal Helper* · [worktrees.ts:545–567](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L545-L567)
+*Internal Helper* · [worktrees.ts:545–567](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L545-L567)
 
 Takes `file` (text); returns [`Registry`](#registry).
 
@@ -1163,7 +1163,7 @@ flowchart TD
 
 #### ensureIgnored
 
-*Internal Helper* · [worktrees.ts:570–578](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L570-L578)
+*Internal Helper* · [worktrees.ts:570–578](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L570-L578)
 
 Make git ignore the registry and `.worktrees/` in this clone when the project does not already.
 
@@ -1195,7 +1195,7 @@ flowchart TD
 
 #### reconcile
 
-*Internal Helper* · [worktrees.ts:585–624](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L585-L624)
+*Internal Helper* · [worktrees.ts:585–624](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L585-L624)
 
 Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed.
 
@@ -1257,7 +1257,7 @@ flowchart TD
 
 #### staleVibestackCache
 
-*Internal Helper* · [worktrees.ts:631–664](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L631-L664)
+*Internal Helper* · [worktrees.ts:631–664](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L631-L664)
 
 Takes optional `staleDays` (number); asynchronously returns list of [`CacheCleanupItem`](#cachecleanupitem).
 
@@ -1309,7 +1309,7 @@ flowchart TD
 
 #### machine
 
-*Internal Helper* · [worktrees.ts:666–685](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L666-L685)
+*Internal Helper* · [worktrees.ts:666–685](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L666-L685)
 
 Asynchronously returns list of [`MachineItem`](#machineitem).
 
@@ -1322,7 +1322,7 @@ Asynchronously returns list of [`MachineItem`](#machineitem).
 
 #### tilde
 
-*Internal Helper* · [worktrees.ts:702](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L702)
+*Internal Helper* · [worktrees.ts:702](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L702)
 
 Takes `p` (text); returns text.
 
@@ -1330,7 +1330,7 @@ Returns `p.startsWith(os.homedir() + path.sep) ? `~$\{p.slice(os.homedir().lengt
 
 #### age
 
-*Internal Helper* · [worktrees.ts:703](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L703)
+*Internal Helper* · [worktrees.ts:703](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L703)
 
 Takes `ms` (number); returns text.
 
@@ -1338,7 +1338,7 @@ Returns whether the milliseconds is below `DAY ? `$\{Math.floor(ms / HOUR)\}h` :
 
 #### row
 
-*Internal Helper* · [worktrees.ts:705–720](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L705-L720)
+*Internal Helper* · [worktrees.ts:705–720](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L705-L720)
 
 Takes `w` ([`Worktree`](#worktree)); returns `{ createdAt: string | undefined; lastUsed: string | undefined; bytes: number | undefined; purpose: string | undefined; agent: "unknown" | "claude" | "codex" | "cursor" | "gemini" …`.
 
@@ -1346,7 +1346,7 @@ Returns an object containing `path`, `branch`, `head`, `class`, and `detail`.
 
 #### table
 
-*Internal Helper* · [worktrees.ts:722–725](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L722-L725)
+*Internal Helper* · [worktrees.ts:722–725](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L722-L725)
 
 Takes `rows` (list of list of text); returns text.
 
@@ -1354,7 +1354,7 @@ Calls `rows.reduce<number[]>((w, r) => r.map((cell, i) => Math.max(w[i] ?? 0, ce
 
 #### worktreeRow
 
-*Internal Helper* · [worktrees.ts:729–737](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L729-L737)
+*Internal Helper* · [worktrees.ts:729–737](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L729-L737)
 
 Takes `w` ([`Worktree`](#worktree)) and `now` (number); returns list of text.
 
@@ -1362,7 +1362,7 @@ Returns `[ w.class, w.createdAt ? age(now - w.createdAt) : "-", w.main || w.miss
 
 #### worktreeTable
 
-*Internal Helper* · [worktrees.ts:739](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L739)
+*Internal Helper* · [worktrees.ts:739](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L739)
 
 Takes `worktrees` (list of [`Worktree`](#worktree)) and `now` (number); returns text.
 
@@ -1370,7 +1370,7 @@ Delegates to `table([WORKTREE_HEADER, ...worktrees.map((w) => worktreeRow(w, now
 
 #### readFlags
 
-*Internal Helper* · [worktrees.ts:741–757](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L741-L757)
+*Internal Helper* · [worktrees.ts:741–757](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L741-L757)
 
 Takes `args` (list of text) and `known` (map from text to "flag" or "value"); returns `{ flags: Record<string, string | true>; rest: string[]; }`.
 
@@ -1405,7 +1405,7 @@ flowchart TD
 
 #### HOSTS
 
-*Configuration Table* · [worktrees.ts:760–767](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L760-L767)
+*Configuration Table* · [worktrees.ts:760–767](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L760-L767)
 
 How each agent host takes what its SessionStart hook prints, and which agent it stands for.
 
@@ -1420,7 +1420,7 @@ How each agent host takes what its SessionStart hook prints, and which agent it 
 
 #### linkedWorktree
 
-*Internal Helper* · [worktrees.ts:773–779](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L773-L779)
+*Internal Helper* · [worktrees.ts:773–779](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L773-L779)
 
 The linked worktree of a repository that `cwd` is in, with its own git directory, or nothing in a main worktree, a clone or outside git.
 
@@ -1434,7 +1434,7 @@ Takes `cwd` (text); asynchronously returns optional `{ place: Place; gitDir: str
 
 #### postCheckout
 
-*Internal Helper* · [worktrees.ts:787–798](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L787-L798)
+*Internal Helper* · [worktrees.ts:787–798](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L787-L798)
 
 `post-checkout <old> <new> <flag> [--tty]`: register a worktree `git worktree add` just made, with who made it. It is the first word on a new worktree, so its entry replaces one adopted just now and whatever a worktree that was at the path before this one's git directory was made left. Git sends the same all-zero `<old>` on a checkout out of an unborn branch, so an entry made since stays as it is; `worktrees add` writes its own entry after.
 
@@ -1449,7 +1449,7 @@ Takes `cwd` (text) and `[old = "", , flag, ...rest]` (list of text).
 
 #### hookInput
 
-*Internal Helper* · [worktrees.ts:801–809](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L801-L809)
+*Internal Helper* · [worktrees.ts:801–809](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L801-L809)
 
 What the agent host sends a hook on stdin; nothing when it sends no JSON object, as the environment and the working directory still say enough.
 
@@ -1464,7 +1464,7 @@ Returns map from text to any value.
 
 #### sessionStart
 
-*Internal Helper* · [worktrees.ts:816–839](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L816-L839)
+*Internal Helper* · [worktrees.ts:816–839](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L816-L839)
 
 `session-start --host <host>`: record the session an agent starts in a linked worktree, and ask it for the worktree's purpose when none is recorded. Grok Build runs both Claude Code's and Cursor's project hooks and reads no SessionStart output, so only Cursor's, whose file is committed, records its session, and neither asks.
 
@@ -1488,7 +1488,7 @@ Takes `host` ([`AgentHost`](/packages/vibestack/src/skill-links)); asynchronousl
 
 #### seedBuildCaches
 
-*Internal Helper* · [worktrees.ts:893–911](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L893-L911)
+*Internal Helper* · [worktrees.ts:893–911](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L893-L911)
 
 Takes `main` (text) and `target` (text).
 
@@ -1510,7 +1510,7 @@ Takes `main` (text) and `target` (text).
 
 #### addWorktree
 
-*Internal Helper* · [worktrees.ts:914–933](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L914-L933)
+*Internal Helper* · [worktrees.ts:914–933](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L914-L933)
 
 A worktree at `.worktrees/<name>` on a new branch `<name>` from the freshly fetched base, with no upstream until it is pushed.
 
@@ -1577,7 +1577,7 @@ flowchart TD
 
 #### describe
 
-*Internal Helper* · [worktrees.ts:1012–1038](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/worktrees.ts#L1012-L1038)
+*Internal Helper* · [worktrees.ts:1012–1038](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/worktrees.ts#L1012-L1038)
 
 Takes `repo` ([`Repo`](#repo)), `doomed` (list of [`Worktree`](#worktree)), `left` (list of [`Orphan`](#orphan)), `other` (list of [`MachineItem`](#machineitem)), `staleCache` (list of [`CacheCleanupItem`](#cachecleanupitem)), and `options` (`{ idle: boolean; withOrphans: boolean; withMachine: boolean…`); returns text.
 

@@ -11,13 +11,13 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Defines the core OrderBook app in VibeStack's language, showing ledger replay, balance, and in-memory behavior as the central example.
 
-<ModuleBanner {...{"sourcePath":"examples/order/src/app.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe","kind":"VibeLang","revision":"74208954e8a0","exportedCount":5,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/order/src/demo.vibe","route":"/examples/order/src/demo","symbols":["OrderBookMemory"]},{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["OrderBook"]},{"relFile":"examples/order/test/drivers/index.ts","route":"/examples/order/test/drivers/index","symbols":["OrderBook","OrderBookMemory"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/order/src/app.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe","kind":"VibeLang","revision":"74208954e8a0","exportedCount":5,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/order/src/demo.vibe","route":"/examples/order/src/demo","symbols":["OrderBookMemory"]},{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["OrderBook"]},{"relFile":"examples/order/test/drivers/index.ts","route":"/examples/order/test/drivers","symbols":["OrderBook","OrderBookMemory"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### OrderBook
 
-*Service* · [app.vibe:19–30](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L19-L30)
+*Service* · [app.vibe:19–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L19-L30)
 
 An event-sourced order book. Only events the rules allow are ever stored.
 
@@ -31,7 +31,7 @@ An event-sourced order book. Only events the rules allow are ever stored.
 
 ### ledger.replay
 
-*Exported Function* · [app.vibe:11](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L11)
+*Exported Function* · [app.vibe:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L11)
 
 src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
 
@@ -41,7 +41,7 @@ Delegates to `L.replay(log)`.
 
 ### ledger.balance
 
-*Exported Function* · [app.vibe:13](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L13)
+*Exported Function* · [app.vibe:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L13)
 
 src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
 
@@ -51,7 +51,7 @@ Delegates to `L.balance(order)`.
 
 ### OrderBookMemory
 
-*Effect Layer* · [app.vibe:32–51](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L32-L51)
+*Effect Layer* · [app.vibe:32–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L32-L51)
 
 :::::details[Step-by-step logic (6 steps)]
 
@@ -92,7 +92,7 @@ Helper **`send(id, event, by)`:**
 
 ### reason
 
-*Exported Function* · [app.vibe:54–59](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L54-L59)
+*Exported Function* · [app.vibe:54–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L54-L59)
 
 Why the book did not take an input, for the person who sent it.
 

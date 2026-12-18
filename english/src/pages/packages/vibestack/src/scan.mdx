@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose.
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/scan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts","kind":"TypeScript","revision":"ef7c611233df","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":17,"usedBy":[{"relFile":"packages/studio/src/markdown.ts","route":"/packages/studio/src/markdown","symbols":["scanSpec"]},{"relFile":"packages/vibestack/src/parse.ts","route":"/packages/vibestack/src/parse","symbols":["scanSpec"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/scan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/scan.ts","kind":"TypeScript","revision":"ef7c611233df","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":17,"usedBy":[{"relFile":"packages/studio/src/markdown.ts","route":"/packages/studio/src/markdown","symbols":["scanSpec"]},{"relFile":"packages/vibestack/src/parse.ts","route":"/packages/vibestack/src/parse","symbols":["scanSpec"]}]}} />
 
 ## Data Shapes & Contracts
 
@@ -19,13 +19,13 @@ What one line of a spec is: a story or rule heading, a fence that opens or close
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`LineKind`** | type | What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose. (`"story" \| "rule" \| "open" \| "open quint" \| "close" \| "quint" \| "fenced" \| "prose"`) | [scan.ts:4](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts#L4) |
+| **`LineKind`** | type | What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose. (`"story" \| "rule" \| "open" \| "open quint" \| "close" \| "quint" \| "fenced" \| "prose"`) | [scan.ts:4](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/scan.ts#L4) |
 
 ## Public API
 
 ### scanSpec
 
-*Exported Function* · [scan.ts:10–25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts#L10-L25)
+*Exported Function* · [scan.ts:10–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/scan.ts#L10-L25)
 
 Every line of a spec with what it is. A fence of any kind (\`\`\` or ~~~, of any length) closes only with a fence of the same character at least as long and nothing after it; `##` and `###` inside a fence are not headings.
 
@@ -35,7 +35,7 @@ Sets the fence to nothing (`undefined`), then transforms each item of `text.spli
 
 ### plainText
 
-*Exported Function* · [scan.ts:33–41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts#L33-L41)
+*Exported Function* · [scan.ts:33–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/scan.ts#L33-L41)
 
 `text` with `\r\n` read as `\n`, or a refusal naming the file and line if it holds NUL or a line break other than `\n`. Quint, TypeScript, Dafny and these tools do not all agree on where a line ends at `\r`, `\v`, `\f`, U+0085, U+2028 or U+2029, so a reviewer could see lines that differ from what a compiler reads, and prose could end a comment early. No source needs NUL.
 

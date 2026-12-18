@@ -9,11 +9,11 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # device.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/device.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts","kind":"TypeScript","revision":"8dfc9e31bef2","exportedCount":7,"internalCount":3,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/device.ts","route":"/packages/studio/src/device","symbols":["appDirAt","lanAddresses","parseAppDirResponse"]},{"relFile":"packages/vibestack/src/device-web.ts","route":"/packages/vibestack/src/device-web","symbols":["AppDirInfo","appDirAt","lanAddresses","parseAppDirResponse"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["answerAppDir"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["answerAppDir","appDirAt","lanAddresses"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/device.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts","kind":"TypeScript","revision":"8dfc9e31bef2","exportedCount":7,"internalCount":3,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/device.ts","route":"/packages/studio/src/device","symbols":["appDirAt","lanAddresses","parseAppDirResponse"]},{"relFile":"packages/vibestack/src/device-web.ts","route":"/packages/vibestack/src/device-web","symbols":["AppDirInfo","appDirAt","lanAddresses","parseAppDirResponse"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["answerAppDir"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["answerAppDir","appDirAt","lanAddresses"]}]}} />
 
 ### AppDirInfo
 
-*Data Shape* · [device.ts:41–45](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L41-L45)
+*Data Shape* · [device.ts:41–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L41-L45)
 
 Parsed response from `/__vibestack/app-dir` (plain root path or JSON metadata).
 
@@ -25,7 +25,7 @@ Parsed response from `/__vibestack/app-dir` (plain root path or JSON metadata).
 
 ### APP_DIR_PATH
 
-*Exported Function* · [device.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L9)
+*Exported Function* · [device.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L9)
 
 Where an app's development server answers with the folder it serves, so a tool tells it from another server.
 
@@ -37,7 +37,7 @@ Sets the app directory path (`APP_DIR_PATH`) to "__vibestack/app-dir".
 
 ### lanAddresses
 
-*Exported Function* · [device.ts:18–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L18-L24)
+*Exported Function* · [device.ts:18–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L18-L24)
 
 This computer's IPv4 addresses on its networks, Wi-Fi first and virtual interfaces last.
 
@@ -47,7 +47,7 @@ Extracts each item's address from `Object.entries(os.networkInterfaces()) .flatM
 
 ### accepts
 
-*Exported Function* · [device.ts:27–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L27-L38)
+*Exported Function* · [device.ts:27–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L27-L38)
 
 Whether a server accepts a connection at `host` and `port`.
 
@@ -57,7 +57,7 @@ Returns `new Promise((resolve) => { const socket = net.connect({ host, port, tim
 
 ### parseAppDirResponse
 
-*Exported Function* · [device.ts:48–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L48-L67)
+*Exported Function* · [device.ts:48–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L48-L67)
 
 Parse a `/__vibestack/app-dir` body, accepting either a plain-text root path or JSON `{ root, name?, lang? }`.
 
@@ -113,7 +113,7 @@ Returns `{ root: trimmed }`.
 
 ### appDirAt
 
-*Exported Function* · [device.ts:70–104](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L70-L104)
+*Exported Function* · [device.ts:70–104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L70-L104)
 
 The folder the development server at `baseUrl` serves, when it is an app's that [`answerAppDir`](#answerappdir) answers for.
 
@@ -125,7 +125,7 @@ Sets the URL to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((res
 
 ### answerAppDir
 
-*Exported Function* · [device.ts:126–140](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L126-L140)
+*Exported Function* · [device.ts:126–140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L126-L140)
 
 A development server's answer at [`APP_DIR_PATH`](#app_dir_path), under its base or at its root: the folder it serves. Only a program on this computer that names the server by an address or `localhost` is answered: never another computer, never a page, which sends its origin, and never a page on another site that points its own name at this computer.
 
@@ -144,7 +144,7 @@ Returns `Plugin`.
 
 #### namesAnAddress
 
-*Internal Helper* · [device.ts:106–109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L106-L109)
+*Internal Helper* · [device.ts:106–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L106-L109)
 
 Takes `host` (optional text); returns yes/no flag.
 
@@ -152,7 +152,7 @@ Sets the name to URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$
 
 #### fromThisComputer
 
-*Internal Helper* · [device.ts:111–114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L111-L114)
+*Internal Helper* · [device.ts:111–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L111-L114)
 
 Takes `address` (optional text); returns yes/no flag.
 
@@ -160,7 +160,7 @@ Calls `(address ?? "").replace(/^::ffff:/, "")`, then returns whether the own is
 
 #### askedByABrowser
 
-*Internal Helper* · [device.ts:116–119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device.ts#L116-L119)
+*Internal Helper* · [device.ts:116–119](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/device.ts#L116-L119)
 
 Takes `req` (`http.IncomingMessage`); returns yes/no flag.
 

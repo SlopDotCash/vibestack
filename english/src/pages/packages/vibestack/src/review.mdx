@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # review.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/review.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts","kind":"TypeScript","revision":"842bc32e3483","exportedCount":25,"internalCount":24,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Pending"]},{"relFile":"apps/site/src/StudioWindow.tsx","route":"/apps/site/src/StudioWindow","symbols":["Pending"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Pending"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["Pending","ReviewSpec","ledgerFile","pendingContracts","pendingKey"]},{"relFile":"packages/vibestack/src/machine.ts","route":"/packages/vibestack/src/machine","symbols":["Accepted"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Accepted","ReviewLock","changesLedger","citationLookup","ledgerFile"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["parsedSourceFile"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Accepted","Pending","acceptContracts","acceptReviews","pendingContracts"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/review.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts","kind":"TypeScript","revision":"842bc32e3483","exportedCount":25,"internalCount":24,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Pending"]},{"relFile":"apps/site/src/StudioWindow.tsx","route":"/apps/site/src/StudioWindow","symbols":["Pending"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Pending"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["Pending","ReviewSpec","ledgerFile","pendingContracts","pendingKey"]},{"relFile":"packages/vibestack/src/machine.ts","route":"/packages/vibestack/src/machine","symbols":["Accepted"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Accepted","ReviewLock","changesLedger","citationLookup","ledgerFile"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["parsedSourceFile"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Accepted","Pending","acceptContracts","acceptReviews","pendingContracts"]}]}} />
 
 ### Data Shape Relationships
 
@@ -54,7 +54,7 @@ classDiagram
 
 ### Accepted
 
-*Data Shape* · [review.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L16)
+*Data Shape* · [review.ts:16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L16)
 
 Obligations that hold in simulation but that Dafny cannot prove on its own, accepted by a person: per unit, the list, and a fingerprint of the unit's Quint, without its comments, and proof file when they were accepted. A list accepted for another text no longer counts.
 
@@ -65,7 +65,7 @@ Obligations that hold in simulation but that Dafny cannot prove on its own, acce
 
 ### ReviewLock
 
-*Data Shape* · [review.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L17)
+*Data Shape* · [review.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L17)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -76,7 +76,7 @@ Obligations that hold in simulation but that Dafny cannot prove on its own, acce
 
 ### Pending
 
-*Data Shape* · [review.ts:278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L278)
+*Data Shape* · [review.ts:278](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L278)
 
 Something a person has to reconcile before the spec can be accepted. `lines` are a story's rules, or a contract's `//@` lines; `cited` is where code cites a changed rule, to read again against it.
 
@@ -94,12 +94,12 @@ Something a person has to reconcile before the spec can be accepted. `lines` are
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ReviewSpec`** | type | `Pick<Spec, "file" \| "name" \| "preamble" \| "rules" \| "stories" \| "uses"> & Partial<Pick<Spec, "kinds" \| "instances">>` | [review.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L20) |
-| **`Lock`** | type | map from text to list of text | [review.ts:299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L299) |
+| **`ReviewSpec`** | type | `Pick<Spec, "file" \| "name" \| "preamble" \| "rules" \| "stories" \| "uses"> & Partial<Pick<Spec, "kinds" \| "instances">>` | [review.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L20) |
+| **`Lock`** | type | map from text to list of text | [review.ts:299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L299) |
 
 ### ledgerFile
 
-*Exported Function* · [review.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L18)
+*Exported Function* · [review.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L18)
 
 Takes `root` (text).
 
@@ -107,7 +107,7 @@ Builds a temporary path alongside the destination.
 
 ### readReviewLock
 
-*Exported Function* · [review.ts:25–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L25-L40)
+*Exported Function* · [review.ts:25–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L25-L40)
 
 One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.
 
@@ -130,7 +130,7 @@ Takes `root` (text); returns [`ReviewLock`](#reviewlock).
 
 ### changesLedger
 
-*Exported Function* · [review.ts:44–47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L44-L47)
+*Exported Function* · [review.ts:44–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L44-L47)
 
 Whether writing this ledger would change the file on disk, which `check --frozen` refuses.
 
@@ -140,7 +140,7 @@ Calls `ledgerFile(root)`, then returns whether `!fs.existsSync(file)` or `fs.rea
 
 ### writeReviewLock
 
-*Exported Function* · [review.ts:49–51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L49-L51)
+*Exported Function* · [review.ts:49–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L49-L51)
 
 Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.
 
@@ -150,7 +150,7 @@ If `changesLedger(root, lock)`, calls `writeWhole(ledgerFile(root), lockText(loc
 
 ### defines
 
-*Exported Function* · [review.ts:74–102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L74-L102)
+*Exported Function* · [review.ts:74–102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L74-L102)
 
 The names a rule's Quint defines: its definitions and types, and the variants of its sum types.
 
@@ -213,7 +213,7 @@ flowchart TD
 
 ### dependencies
 
-*Exported Function* · [review.ts:237–269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L237-L269)
+*Exported Function* · [review.ts:237–269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L237-L269)
 
 The rules whose Quint `rule` relies on, directly or through others, in its own spec and in the specs it imports. A bare name is looked up first in the spec that mentions it, then in the specs that one imports with `.*` or by that name; `A::n` only in the spec imported as `A` (or, if no import is called `A`, as a bare name would be). The scan is conservative: an identifier that happens to share a definition's name counts as a use of it.
 
@@ -282,7 +282,7 @@ flowchart TD
 
 ### showPending
 
-*Exported Function* · [review.ts:295](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L295)
+*Exported Function* · [review.ts:295](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L295)
 
 Takes `p` ([`Pending`](#pending)); returns text.
 
@@ -292,7 +292,7 @@ Returns ``${p.where}\n ${p.status}${p.note ?? ""}: ${ASKS[p.status]}${showCited(
 
 ### showRecorded
 
-*Exported Function* · [review.ts:297](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L297)
+*Exported Function* · [review.ts:297](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L297)
 
 An item the check has recorded: what moved, with no request left but to read again what cites it.
 
@@ -302,7 +302,7 @@ Returns ``${p.where}\n recorded: ${p.status}${p.note ?? ""}${showCited(p)}``.
 
 ### pendingKey
 
-*Exported Function* · [review.ts:316](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L316)
+*Exported Function* · [review.ts:316](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L316)
 
 The ledger key an item to reconcile is recorded under.
 
@@ -312,7 +312,7 @@ Returns `p.rule?.key` (falling back to `(p.story ? storyKey(p.story) : p.where.i
 
 ### citationLookup
 
-*Exported Function* · [review.ts:318–336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L318-L336)
+*Exported Function* · [review.ts:318–336](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L318-L336)
 
 Takes `root` (text), optional `precomputed` (list of [`Citation`](/packages/vibestack/src/util#citation)), and optional `bindings` (list of [`Citation`](/packages/vibestack/src/util#citation)); returns function returning list of text.
 
@@ -367,7 +367,7 @@ Returns `byRule.get(`$\{file\}\0$\{title\}`)?.slice()` (falling back to an empty
 
 ### pending
 
-*Exported Function* · [review.ts:342–402](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L342-L402)
+*Exported Function* · [review.ts:342–402](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L342-L402)
 
 Stories and rules to reconcile since the review was last recorded. A rule's model is its own Quint and that of every rule it relies on (see [`dependencies`](#dependencies)), so a change to a helper, a type or an imported definition flags every rule that uses it.
 
@@ -458,7 +458,7 @@ flowchart TD
 
 ### acceptReviews
 
-*Exported Function* · [review.ts:419–423](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L419-L423)
+*Exported Function* · [review.ts:419–423](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L419-L423)
 
 Record one spec while preserving the rest of the central ledger.
 
@@ -476,7 +476,7 @@ Takes `root` (text), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), and 
 
 ### pendingSpecs
 
-*Exported Function* · [review.ts:426–430](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L426-L430)
+*Exported Function* · [review.ts:426–430](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L426-L430)
 
 Deleted specs remain reviewable until the whole snapshot is accepted.
 
@@ -488,7 +488,7 @@ Sets the present to `new Set(specs.map((s) => s.file))`, then transforms each it
 
 ### reviewedLock
 
-*Exported Function* · [review.ts:436–440](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L436-L440)
+*Exported Function* · [review.ts:436–440](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L436-L440)
 
 The ledger that records the exact spec and source snapshot a check checked. Every spec, std/ libraries included, is what a rule's dependencies are fingerprinted against, as [`pending`](#pending) does; only the project's own specs are recorded.
 
@@ -498,7 +498,7 @@ Returns `{ ...lock, specs: Object.fromEntries(specs.filter((spec) => !isStd(spec
 
 ### parsedSourceFile
 
-*Exported Function* · [review.ts:447–459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L447-L459)
+*Exported Function* · [review.ts:447–459](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L447-L459)
 
 Takes `file` (text) and `code` (text); returns `TS.SourceFile`.
 
@@ -546,7 +546,7 @@ Validates conditions across 8 steps.
 
 ### contracts
 
-*Exported Function* · [review.ts:508–515](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L508-L515)
+*Exported Function* · [review.ts:508–515](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L508-L515)
 
 The contract of every proved src file, under its path from the root: `src/x.ts`, or `apps/app/src/x.ts` in an owner.
 
@@ -554,7 +554,7 @@ Takes `root` (text) and optional `src` (list of [`SrcFile`](/packages/vibestack/
 
 ### pendingContracts
 
-*Exported Function* · [review.ts:521–531](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L521-L531)
+*Exported Function* · [review.ts:521–531](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L521-L531)
 
 The `//@` contracts in src/ that are new, changed or gone since the review was last recorded. A file that loses every `//@` is gone.
 
@@ -616,7 +616,7 @@ Returns the out.
 
 ### acceptContracts
 
-*Exported Function* · [review.ts:534–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L534-L538)
+*Exported Function* · [review.ts:534–538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L534-L538)
 
 Record the `//@` contract of every proved src file as reconciled.
 
@@ -634,7 +634,7 @@ Takes `root` (text) and optional `src` (list of [`SrcFile`](/packages/vibestack/
 
 ### moved
 
-*Exported Function* · [review.ts:544–548](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L544-L548)
+*Exported Function* · [review.ts:544–548](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L544-L548)
 
 Both halves of every rule that has moved, the text and rules of every story that has, and the lines of every new or changed contract, so that whoever reconciles them compares rather than guesses.
 
@@ -644,7 +644,7 @@ Delegates to `todo.flatMap(({ where, rule, story, lines, status, note }) => rule
 
 ### writeLedger
 
-*Exported Function* · [review.ts:550–552](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L550-L552)
+*Exported Function* · [review.ts:550–552](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L550-L552)
 
 Takes `root` (text), `ledger` (map from text to [`Accepted`](#accepted)), and optional `lock` ([`ReviewLock`](#reviewlock)).
 
@@ -660,7 +660,7 @@ Calls `writeReviewLock(root, { ...lock, unproved: ledger })` (Publish all sectio
 
 #### Dependency
 
-*Data Shape* · [review.ts:115](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L115)
+*Data Shape* · [review.ts:115](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L115)
 
 A rule whose Quint another rule's Quint relies on, and the names it is relied on for.
 
@@ -672,7 +672,7 @@ A rule whose Quint another rule's Quint relies on, and the names it is relied on
 
 #### UseIndex
 
-*Data Shape* · [review.ts:136–140](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L136-L140)
+*Data Shape* · [review.ts:136–140](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L136-L140)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -682,7 +682,7 @@ A rule whose Quint another rule's Quint relies on, and the names it is relied on
 
 #### DirectDep
 
-*Data Shape* · [review.ts:168](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L168)
+*Data Shape* · [review.ts:168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L168)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -695,7 +695,7 @@ A rule whose Quint another rule's Quint relies on, and the names it is relied on
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`RuleCache`** | type | `WeakMap<readonly ReviewSpec[], WeakMap<ReviewSpec, WeakMap<Rule, T>>>` | [review.ts:169](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L169) |
+| **`RuleCache`** | type | `WeakMap<readonly ReviewSpec[], WeakMap<ReviewSpec, WeakMap<Rule, T>>>` | [review.ts:169](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L169) |
 
 :::
 
@@ -703,7 +703,7 @@ A rule whose Quint another rule's Quint relies on, and the names it is relied on
 
 #### emptyLock
 
-*Internal Helper* · [review.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L19)
+*Internal Helper* · [review.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L19)
 
 Returns [`ReviewLock`](#reviewlock).
 
@@ -711,7 +711,7 @@ Returns an object containing `version`, `specs`, [`contracts`](#contracts), and 
 
 #### importsOf
 
-*Internal Helper* · [review.ts:22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L22)
+*Internal Helper* · [review.ts:22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L22)
 
 Every spec a spec imports: those whose definitions its module takes, and the kinds its instances are of.
 
@@ -721,7 +721,7 @@ Returns `spec.kinds?.length ? [...spec.uses, ...spec.kinds] : spec.uses`.
 
 #### lockText
 
-*Internal Helper* · [review.ts:42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L42)
+*Internal Helper* · [review.ts:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L42)
 
 Takes `lock` ([`ReviewLock`](#reviewlock)); returns text.
 
@@ -729,7 +729,7 @@ Returns JSON.stringify(lock, null, 2) + "\n.
 
 #### proseFingerprint
 
-*Internal Helper* · [review.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L53)
+*Internal Helper* · [review.ts:53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L53)
 
 Prose may be re-wrapped without becoming a different sentence. Code may not: a line break can end a comment.
 
@@ -739,7 +739,7 @@ Delegates to `short(prose.replace(/\s+/g, " ").trim())`.
 
 #### fingerprint
 
-*Internal Helper* · [review.ts:55–62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L55-L62)
+*Internal Helper* · [review.ts:55–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L55-L62)
 
 Takes `r` ([`Rule`](/packages/vibestack/src/parse#rule)); returns `[string, string]`.
 
@@ -751,7 +751,7 @@ Takes `r` ([`Rule`](/packages/vibestack/src/parse#rule)); returns `[string, stri
 
 #### storyKey
 
-*Internal Helper* · [review.ts:64](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L64)
+*Internal Helper* · [review.ts:64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L64)
 
 A story is recorded under its heading, which no rule's key can be.
 
@@ -761,7 +761,7 @@ Returns ``## ${s.title}``.
 
 #### mentions
 
-*Internal Helper* · [review.ts:67–71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L67-L71)
+*Internal Helper* · [review.ts:67–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L67-L71)
 
 The identifiers a piece of Quint mentions, outside comments and strings: `A::n` as a qualified pair, every other one bare.
 
@@ -771,7 +771,7 @@ Sets the qualified to an empty list, calls `bare(code).replace(/([A-Za-z_]\w*)\s
 
 #### namesOf
 
-*Internal Helper* · [review.ts:104–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L104-L112)
+*Internal Helper* · [review.ts:104–112](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L104-L112)
 
 Takes `spec` (`ReviewSpec`); returns map from text to list of [`Rule`](/packages/vibestack/src/parse#rule).
 
@@ -799,7 +799,7 @@ flowchart TD
 
 #### ruleMentions
 
-*Internal Helper* · [review.ts:118–125](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L118-L125)
+*Internal Helper* · [review.ts:118–125](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L118-L125)
 
 Takes `rule` ([`Rule`](/packages/vibestack/src/parse#rule)); returns `{ bare: Set<string>; qualified: [string, string][]; }`.
 
@@ -811,7 +811,7 @@ Takes `rule` ([`Rule`](/packages/vibestack/src/parse#rule)); returns `{ bare: Se
 
 #### specsByName
 
-*Internal Helper* · [review.ts:127–134](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L127-L134)
+*Internal Helper* · [review.ts:127–134](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L127-L134)
 
 Takes `specs` (list of `ReviewSpec`); returns map from text to `ReviewSpec`.
 
@@ -823,7 +823,7 @@ Takes `specs` (list of `ReviewSpec`); returns map from text to `ReviewSpec`.
 
 #### usesOf
 
-*Internal Helper* · [review.ts:142–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L142-L166)
+*Internal Helper* · [review.ts:142–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L142-L166)
 
 Takes `spec` (`ReviewSpec`); returns [`UseIndex`](#useindex).
 
@@ -867,7 +867,7 @@ flowchart TD
 
 #### ruleCacheFor
 
-*Internal Helper* · [review.ts:173–179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L173-L179)
+*Internal Helper* · [review.ts:173–179](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L173-L179)
 
 Takes `root` (`RuleCache<T>`), `specs` (list of `ReviewSpec`), and `spec` (`ReviewSpec`); returns `WeakMap<Rule, T>`.
 
@@ -879,7 +879,7 @@ Takes `root` (`RuleCache<T>`), `specs` (list of `ReviewSpec`), and `spec` (`Revi
 
 #### directDependencies
 
-*Internal Helper* · [review.ts:181–229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L181-L229)
+*Internal Helper* · [review.ts:181–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L181-L229)
 
 Takes `spec` (`ReviewSpec`), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), `specs` (list of `ReviewSpec`), and `byName` (map from text to `ReviewSpec`); returns list of [`DirectDep`](#directdep).
 
@@ -931,7 +931,7 @@ Takes `spec` (`ReviewSpec`), `rule` ([`Rule`](/packages/vibestack/src/parse#rule
 
 #### dependencyFingerprint
 
-*Internal Helper* · [review.ts:271–272](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L271-L272)
+*Internal Helper* · [review.ts:271–272](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L271-L272)
 
 One fingerprint for the Quint of every rule a rule relies on; undefined if it relies on none.
 
@@ -941,7 +941,7 @@ Returns `deps.length ? short(deps.map((d) => `$\{d.spec.name\} / $\{d.rule.key\}
 
 #### ASKS
 
-*Configuration Table* · [review.ts:279–293](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L279-L293)
+*Configuration Table* · [review.ts:279–293](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L279-L293)
 
 | Key | Value |
 | :--- | :--- |
@@ -961,7 +961,7 @@ Returns `deps.length ? short(deps.map((d) => `$\{d.spec.name\} / $\{d.rule.key\}
 
 #### showCited
 
-*Internal Helper* · [review.ts:294](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L294)
+*Internal Helper* · [review.ts:294](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L294)
 
 Takes `p` ([`Pending`](#pending)); returns text.
 
@@ -969,7 +969,7 @@ Returns p.cited?.length ? `\n cited by ${p.cited.join(", ")}: read them again ag
 
 #### readLock
 
-*Internal Helper* · [review.ts:302–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L302-L313)
+*Internal Helper* · [review.ts:302–313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L302-L313)
 
 A spec's ledger. `locks` remembers the ones read, for a caller that reads many in a row while none of them changes.
 
@@ -1009,7 +1009,7 @@ flowchart TD
 
 #### reviewed
 
-*Internal Helper* · [review.ts:405–416](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L405-L416)
+*Internal Helper* · [review.ts:405–416](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L405-L416)
 
 Record every story and rule of a spec as reconciled.
 
@@ -1019,7 +1019,7 @@ Sorts `[ ...spec.stories.map((s) => ({ line: s.line, key: storyKey(s), value: [p
 
 #### contractOf
 
-*Internal Helper* · [review.ts:466–505](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L466-L505)
+*Internal Helper* · [review.ts:466–505](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L466-L505)
 
 The contract of a file: every `//@` comment line, under the declarations it sits in (`f: //@ requires …`), so that moving an annotation from one function to another changes it. Keep every line containing `//@`, including an annotation after code on the same line; source validation rejects occurrences in strings or block comments.
 
@@ -1087,7 +1087,7 @@ flowchart TD
 
 #### contractLedger
 
-*Internal Helper* · [review.ts:517–518](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L517-L518)
+*Internal Helper* · [review.ts:517–518](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/review.ts#L517-L518)
 
 What the ledger records of every contract: a fingerprint of its lines.
 

@@ -11,13 +11,13 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Supplies deterministic scripted model and world scenes so the assistant can be demoed and tested without live model calls.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/src/scripted.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe","kind":"VibeLang","revision":"6e4c8e2df705","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["scriptedModel","scriptedWorld"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/scripted.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/scripted.vibe","kind":"VibeLang","revision":"6e4c8e2df705","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["scriptedModel","scriptedWorld"]}]}} />
 
 ## Data Shapes & Contracts
 
 ### Scene
 
-*Data Shape* · [scripted.vibe:17–22](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe#L17-L22)
+*Data Shape* · [scripted.vibe:17–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/scripted.vibe#L17-L22)
 
 What the world shows and answers, which a script may change between turns, and what was done to it.
 
@@ -32,7 +32,7 @@ What the world shows and answers, which a script may change between turns, and w
 
 ### scriptedModel
 
-*Effect Function* · [scripted.vibe:6–14](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe#L6-L14)
+*Effect Function* · [scripted.vibe:6–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/scripted.vibe#L6-L14)
 
 Says each of `answers` once, in order, then stops answering.
 
@@ -44,7 +44,7 @@ Sets the left to `[...answers]`, then delegates to `Layer.succeed(Model, { choos
 
 ### scriptedWorld
 
-*Effect Function* · [scripted.vibe:24–40](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe#L24-L40)
+*Effect Function* · [scripted.vibe:24–40](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/scripted.vibe#L24-L40)
 
 Takes `scene` ([`Scene`](#scene)).
 

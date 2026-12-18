@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Makes the assistant's agent persistent by defining how sessions are opened and stored durably across requests.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/src/durable.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe","kind":"VibeLang","revision":"1eca63c55776","exportedCount":2,"internalCount":1,"uiCount":0,"testCount":2,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/durable.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/durable.vibe","kind":"VibeLang","revision":"1eca63c55776","exportedCount":2,"internalCount":1,"uiCount":0,"testCount":2,"usedBy":[]}} />
 
 ## Architecture
 
@@ -28,7 +28,7 @@ flowchart LR
 
 ### opened
 
-*Effect Function* · [durable.vibe:33–83](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe#L33-L83)
+*Effect Function* · [durable.vibe:33–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/durable.vibe#L33-L83)
 
 Takes `file` (text).
 
@@ -92,7 +92,7 @@ sequenceDiagram
 
 ### durable
 
-*Effect Function* · [durable.vibe:86–88](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe#L86-L88)
+*Effect Function* · [durable.vibe:86–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/durable.vibe#L86-L88)
 
 `opened(file)` as the Machine service.
 
@@ -108,7 +108,7 @@ Delegates to `Layer.effect(Machine, opened(file))`.
 
 #### randomHex16
 
-*Effect Function* · [durable.vibe:23–31](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe#L23-L31)
+*Effect Function* · [durable.vibe:23–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/src/durable.vibe#L23-L31)
 
 - Runs `Effect.serviceOption(SecureRandom.SecureRandom)`.
 - If the secure is present, runs `secure.value.uuidV4()`.

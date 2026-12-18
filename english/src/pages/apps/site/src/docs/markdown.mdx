@@ -11,7 +11,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Turns parsed markdown into React elements, including inline formatting, code blocks and embedded figures or videos, for docs pages.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/docs/Markdown.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Markdown.tsx","kind":"React UI","revision":"cb9913e35f29","exportedCount":3,"internalCount":2,"uiCount":2,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/DocsPage.tsx","route":"/apps/site/src/docs/DocsPage","symbols":["Inlines","MarkdownBlock"]}]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/docs/Markdown.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/Markdown.tsx","kind":"React UI","revision":"cb9913e35f29","exportedCount":3,"internalCount":2,"uiCount":2,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/DocsPage.tsx","route":"/apps/site/src/docs/DocsPage","symbols":["Inlines","MarkdownBlock"]}]}} />
 
 ## Architecture
 
@@ -28,7 +28,7 @@ flowchart LR
 
 ### CodeBlock
 
-*UI Component* · [Markdown.tsx:74–82](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Markdown.tsx#L74-L82)
+*UI Component* · [Markdown.tsx:74–82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/Markdown.tsx#L74-L82)
 
 <ComponentPreview spec={{"name":"CodeBlock","props":[{"name":"text","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"code","text":"{text}"}}} />
 
@@ -38,7 +38,7 @@ Renders a layout.
 
 ### MarkdownBlock
 
-*UI Component* · [Markdown.tsx:84–171](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Markdown.tsx#L84-L171)
+*UI Component* · [Markdown.tsx:84–171](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/Markdown.tsx#L84-L171)
 
 <ComponentPreview spec={{"name":"MarkdownBlock","props":[{"name":"block","type":"Block","optional":false,"humanType":"`Block`"}],"variants":[],"tree":{"role":"component","tag":"Tag","children":[{"role":"link","tag":"a","href":"`#${block.slug}`","children":[{"role":"component","tag":"Inlines","href":"#inlines"}]}],"href":"/packages/vibestack/src/stories/test/fixtures/src/Tag#tag"}}} />
 
@@ -71,7 +71,7 @@ Takes `block` (`Block`).
 
 ### Inlines
 
-*Exported Function* · [Markdown.tsx:8–69](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Markdown.tsx#L8-L69)
+*Exported Function* · [Markdown.tsx:8–69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/Markdown.tsx#L8-L69)
 
 Takes `inlines` (list of `Inline`); returns list of any value.
 
@@ -81,13 +81,13 @@ Transforms each item of the inlines.
 
 #### linkClass
 
-*Internal Helper* · [Markdown.tsx:6](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Markdown.tsx#L6)
+*Internal Helper* · [Markdown.tsx:6](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/Markdown.tsx#L6)
 
 Calls `cn(focusRing, "rounded-sm text-primary underline underline-offset-4 decoration-primary/…`.
 
 #### alignClass
 
-*Internal Helper* · [Markdown.tsx:71–72](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Markdown.tsx#L71-L72)
+*Internal Helper* · [Markdown.tsx:71–72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/Markdown.tsx#L71-L72)
 
 Takes `align` (`Align`); returns "text-center", "text-right", or "text-left".
 

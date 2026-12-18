@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # plain-properties.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/plain-properties.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts","kind":"TypeScript","revision":"203332517a89","exportedCount":5,"internalCount":12,"uiCount":0,"testCount":24,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/plain-properties.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts","kind":"TypeScript","revision":"203332517a89","exportedCount":5,"internalCount":12,"uiCount":0,"testCount":24,"usedBy":[]}} />
 
 ## Architecture
 
@@ -56,7 +56,7 @@ classDiagram
 
 ### StandardSchemaLike
 
-*Data Shape* · [plain-properties.ts:10–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L10-L16)
+*Data Shape* · [plain-properties.ts:10–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L10-L16)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -64,7 +64,7 @@ classDiagram
 
 ### PlainStoreModule
 
-*Data Shape* · [plain-properties.ts:18–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L18-L35)
+*Data Shape* · [plain-properties.ts:18–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L18-L35)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -83,7 +83,7 @@ classDiagram
 
 ### StorePropertyOptions
 
-*Data Shape* · [plain-properties.ts:37–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L37-L43)
+*Data Shape* · [plain-properties.ts:37–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L37-L43)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -97,11 +97,11 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`PlainResult`** | type | `{ readonly ok: true; readonly value: A } \| { readonly ok: false; readonly error: E }` | [plain-properties.ts:6–8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L6-L8) |
+| **`PlainResult`** | type | `{ readonly ok: true; readonly value: A } \| { readonly ok: false; readonly error: E }` | [plain-properties.ts:6–8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L6-L8) |
 
 ### describeStoreProperties
 
-*Exported Function* · [plain-properties.ts:219–380](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L219-L380)
+*Exported Function* · [plain-properties.ts:219–380](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L219-L380)
 
 Zero-Effect property-based test suite for generated plain TypeScript stores (`gen/*.store.ts`). Verifies `parseState`/`decodeState`, `parseEvent`/`decodeEvent`, `parseSender`/`decodeSender`, `StandardSchemas` roundtrips, invalid-input rejection, and `inv(step(s, e))` preservation.
 
@@ -127,7 +127,7 @@ Takes `name` (text), `store` ([`PlainStoreModule`](#plainstoremodule)), and opti
 
 #### SeededRng
 
-*Class* · [plain-properties.ts:45–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L45-L67)
+*Class* · [plain-properties.ts:45–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L45-L67)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -139,7 +139,7 @@ Takes `name` (text), `store` ([`PlainStoreModule`](#plainstoremodule)), and opti
 
 #### SeededRng.nextUint32
 
-*Internal Helper* · [plain-properties.ts:52–57](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L52-L57)
+*Internal Helper* · [plain-properties.ts:52–57](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L52-L57)
 
 Returns number.
 
@@ -147,7 +147,7 @@ Sets `t` to `this.state += 0x6d2b79f5`, updates `t` to whether `Math.imul(t ^ (t
 
 #### SeededRng.int
 
-*Internal Helper* · [plain-properties.ts:59–62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L59-L62)
+*Internal Helper* · [plain-properties.ts:59–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L59-L62)
 
 Takes `min` (number) and `max` (number); returns number.
 
@@ -155,7 +155,7 @@ Returns the minimum when the maximum is at most the minimum, otherwise returns `
 
 #### SeededRng.pick
 
-*Internal Helper* · [plain-properties.ts:64–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L64-L66)
+*Internal Helper* · [plain-properties.ts:64–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L64-L66)
 
 Takes `items` (list of `T`); returns `T`.
 
@@ -163,7 +163,7 @@ Returns `items[this.int(0, items.length - 1)]`.
 
 #### wireValue
 
-*Internal Helper* · [plain-properties.ts:69–82](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L69-L82)
+*Internal Helper* · [plain-properties.ts:69–82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L69-L82)
 
 Takes `value`.
 
@@ -214,7 +214,7 @@ flowchart TD
 
 #### deepEqual
 
-*Internal Helper* · [plain-properties.ts:84–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L84-L108)
+*Internal Helper* · [plain-properties.ts:84–108](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L84-L108)
 
 Takes `a` and `b`; returns yes/no flag.
 
@@ -275,7 +275,7 @@ flowchart TD
 
 #### isStandardValid
 
-*Internal Helper* · [plain-properties.ts:110–114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L110-L114)
+*Internal Helper* · [plain-properties.ts:110–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L110-L114)
 
 Takes `schema` ([`StandardSchemaLike`](#standardschemalike)) and `input`; returns `{ ok: true; value: unknown; } | { ok: false; }`.
 
@@ -283,7 +283,7 @@ Calls `schema["~standard"].validate(input)`, then returns `{ ok: false }` when `
 
 #### generateMalformedPayloads
 
-*Internal Helper* · [plain-properties.ts:116–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L116-L166)
+*Internal Helper* · [plain-properties.ts:116–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L116-L166)
 
 Takes `rng` ([`SeededRng`](#seededrng)), `template`, and `count` (number); returns list of any value.
 
@@ -337,7 +337,7 @@ flowchart TD
 
 #### collectParsedUnique
 
-*Internal Helper* · [plain-properties.ts:168–180](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L168-L180)
+*Internal Helper* · [plain-properties.ts:168–180](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L168-L180)
 
 Takes `candidates` (list of any value) and `parse` (function returning any value); returns list of any value.
 
@@ -367,7 +367,7 @@ flowchart TD
 
 #### discoverCandidateEvents
 
-*Internal Helper* · [plain-properties.ts:182–193](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L182-L193)
+*Internal Helper* · [plain-properties.ts:182–193](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L182-L193)
 
 Takes `store` ([`PlainStoreModule`](#plainstoremodule)) and optional `sampleEvents` (list of any value); returns list of any value.
 
@@ -394,7 +394,7 @@ flowchart TD
 
 #### discoverCandidateSenders
 
-*Internal Helper* · [plain-properties.ts:195–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L195-L204)
+*Internal Helper* · [plain-properties.ts:195–204](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L195-L204)
 
 Takes `store` ([`PlainStoreModule`](#plainstoremodule)) and optional `sampleSenders` (list of any value); returns list of any value.
 
@@ -425,7 +425,7 @@ flowchart TD
 
 #### unwrapNextState
 
-*Internal Helper* · [plain-properties.ts:206–212](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L206-L212)
+*Internal Helper* · [plain-properties.ts:206–212](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/plain-properties.ts#L206-L212)
 
 Takes `store` ([`PlainStoreModule`](#plainstoremodule)) and `stepped`.
 

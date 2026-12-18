@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # stamps.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/stamps.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts","kind":"TypeScript","revision":"92d5563ded5b","exportedCount":10,"internalCount":5,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["pageEnvironment"]},{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["POLYGLOT_TARGET_MANIFESTS","collectTargetFastStamps","pageEnvironment","sameEntries"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["sameEntries"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["targetEnvironment"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectTargetFastStamps"]},{"relFile":"packages/vibestack/src/targets/ts.ts","route":"/packages/vibestack/src/targets/ts","symbols":["sameEntries"]},{"relFile":"packages/vibestack/src/toolchain.ts","route":"/packages/vibestack/src/toolchain","symbols":["targetEnvironment"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/stamps.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts","kind":"TypeScript","revision":"92d5563ded5b","exportedCount":10,"internalCount":5,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["pageEnvironment"]},{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["POLYGLOT_TARGET_MANIFESTS","collectTargetFastStamps","pageEnvironment","sameEntries"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["sameEntries"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["targetEnvironment"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectTargetFastStamps"]},{"relFile":"packages/vibestack/src/targets/ts.ts","route":"/packages/vibestack/src/targets/ts","symbols":["sameEntries"]},{"relFile":"packages/vibestack/src/toolchain.ts","route":"/packages/vibestack/src/toolchain","symbols":["targetEnvironment"]}]}} />
 
 ## Architecture
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ### sameEntries
 
-*Exported Function* · [stamps.ts:9–13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L9-L13)
+*Exported Function* · [stamps.ts:9–13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L9-L13)
 
 Takes `a` (list of `[string, string]`) and `b` (list of `[string, string]`); returns yes/no flag.
 
@@ -66,7 +66,7 @@ Returns true.
 
 ### POLYGLOT_TARGET_MANIFESTS
 
-*Configuration Table* · [stamps.ts:15–22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L15-L22)
+*Configuration Table* · [stamps.ts:15–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L15-L22)
 
 | Key | Value |
 | :--- | :--- |
@@ -76,7 +76,7 @@ Returns true.
 
 ### pageEnvironment
 
-*Exported Function* · [stamps.ts:104–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L104-L107)
+*Exported Function* · [stamps.ts:104–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L104-L107)
 
 Returns text.
 
@@ -84,7 +84,7 @@ Sets the keys to `["VIBESTACK_EXPLORE_DEV", ...Object.keys(process.env).filter((
 
 ### targetEnvironment
 
-*Exported Function* · [stamps.ts:109–120](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L109-L120)
+*Exported Function* · [stamps.ts:109–120](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L109-L120)
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)) and optional `tests` (yes/no flag); returns text.
 
@@ -94,7 +94,7 @@ Validates conditions across 3 steps.
 
 ### collectTargetFastStamps
 
-*Exported Function* · [stamps.ts:266–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L266-L338)
+*Exported Function* · [stamps.ts:266–338](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L266-L338)
 
 Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)), `ownerDir` (text), `root` (text), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
 
@@ -110,7 +110,7 @@ Validates conditions across 4 steps.
 
 #### isExecutableFile
 
-*Internal Helper* · [stamps.ts:129–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L129-L136)
+*Internal Helper* · [stamps.ts:129–136](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L129-L136)
 
 Takes `candidate` (text); returns yes/no flag.
 
@@ -122,7 +122,7 @@ Takes `candidate` (text); returns yes/no flag.
 
 #### locateExecutable
 
-*Internal Helper* · [stamps.ts:138–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L138-L150)
+*Internal Helper* · [stamps.ts:138–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L138-L150)
 
 Takes `name` (text), optional `extraDirs` (list of text), and optional `preferExtra` (yes/no flag); returns optional text.
 
@@ -148,7 +148,7 @@ flowchart TD
 
 #### walkMatchingFiles
 
-*Internal Helper* · [stamps.ts:152–181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L152-L181)
+*Internal Helper* · [stamps.ts:152–181](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L152-L181)
 
 Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text), `skipDirs` (set of text), `matchFile` (function returning yes/no flag), optional `skipHiddenDirs` (yes/no flag), and optional `links` (list of text); returns list of text.
 
@@ -183,7 +183,7 @@ flowchart TD
 
 #### stampPaths
 
-*Internal Helper* · [stamps.ts:183–222](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L183-L222)
+*Internal Helper* · [stamps.ts:183–222](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/targets/stamps.ts#L183-L222)
 
 Takes `root` (text), `files` (list of text), optional `clock` (`{ maxCtimeMs: number }`), optional `genPrefixes` (list of text), optional `bins` (`{ readonly name: string; readonly path: string | u…`), and optional `links` (list of text); returns list of `[string, string]`.
 

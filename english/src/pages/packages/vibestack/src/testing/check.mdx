@@ -9,11 +9,11 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # check.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/check.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts","kind":"TypeScript","revision":"98411e8b4323","exportedCount":11,"internalCount":28,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["polyglotTestNames"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["polyglotTestCitationLines","typeScriptTestCitations"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["VITEST_CONFIG"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/check.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts","kind":"TypeScript","revision":"98411e8b4323","exportedCount":11,"internalCount":28,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["polyglotTestNames"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["polyglotTestCitationLines","typeScriptTestCitations"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["VITEST_CONFIG"]}]}} />
 
 ### TestsOptions
 
-*Data Shape* · [check.ts:22–28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L22-L28)
+*Data Shape* · [check.ts:22–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L22-L28)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -25,7 +25,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 ### PolyglotTestCheckResult
 
-*Data Shape* · [check.ts:625–629](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L625-L629)
+*Data Shape* · [check.ts:625–629](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L625-L629)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -35,7 +35,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 ### VITEST_CONFIG
 
-*Exported Function* · [check.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L20)
+*Exported Function* · [check.ts:20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L20)
 
 The configuration every package shares (vibestack/testing/vitest.ts): `spec init` writes it, and `check` where test/ has nothing to run it.
 
@@ -45,7 +45,7 @@ Sets the vitest config (`VITEST_CONFIG`) to \`\`import \{ project \} from "vibes
 
 ### forwardedVitest
 
-*Exported Function* · [check.ts:30–42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L30-L42)
+*Exported Function* · [check.ts:30–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L30-L42)
 
 Takes `root` (text) and `runsVitest` (function returning yes/no flag); returns optional text.
 
@@ -101,7 +101,7 @@ Validates conditions across 10 steps.
 
 ### tests
 
-*Exported Function* · [check.ts:162–256](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L162-L256)
+*Exported Function* · [check.ts:162–256](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L162-L256)
 
 The tests stage of one of [`codeDirs`](/packages/vibestack/src/util#codedirs): the rules its tests are held to, then its own `test` script, run in its directory. A pass is remembered until something the tests read changes, and not at all when it changed while they ran, as a test that writes the code does; in a `check` that Turborepo runs, which waits for the package's `test`, the script has just run and is not run again.
 
@@ -206,7 +206,7 @@ Returns the said.
 
 ### typeScriptTestCitations
 
-*Exported Function* · [check.ts:479–481](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L479-L481)
+*Exported Function* · [check.ts:479–481](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L479-L481)
 
 Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns list of [`Citation`](/packages/vibestack/src/util#citation).
 
@@ -216,7 +216,7 @@ Returns `readTestsCached(absFile, relFile, specDir).result?.citations` (falling 
 
 ### polyglotTestNames
 
-*Exported Function* · [check.ts:1055–1057](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1055-L1057)
+*Exported Function* · [check.ts:1055–1057](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L1055-L1057)
 
 Takes `absFile` (text) and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns `ReadonlyMap<number, readonly string[]>`.
 
@@ -224,7 +224,7 @@ Returns `polyglotBindings(absFile, absFile, specDir).byCitation`.
 
 ### polyglotTestCitationLines
 
-*Exported Function* · [check.ts:1059–1062](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1059-L1062)
+*Exported Function* · [check.ts:1059–1062](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L1059-L1062)
 
 Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns set of number.
 
@@ -232,7 +232,7 @@ Returns `new Set()` when `POLYGLOT_DRIVER_FILE_RE.test(relFile)`, otherwise retu
 
 ### checkPolyglotTestFiles
 
-*Exported Function* · [check.ts:1078–1219](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1078-L1219)
+*Exported Function* · [check.ts:1078–1219](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L1078-L1219)
 
 Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns [`PolyglotTestCheckResult`](#polyglottestcheckresult).
 
@@ -244,7 +244,7 @@ Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack
 
 #### PolyglotTestFn
 
-*Data Shape* · [check.ts:631–637](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L631-L637)
+*Data Shape* · [check.ts:631–637](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L631-L637)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -258,7 +258,7 @@ Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ReadTestsResult`** | type | `ReturnType<typeof readTests>` | [check.ts:458](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L458) |
+| **`ReadTestsResult`** | type | `ReturnType<typeof readTests>` | [check.ts:458](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L458) |
 
 :::
 
@@ -266,7 +266,7 @@ Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack
 
 #### resolveTsconfigExtends
 
-*Internal Helper* · [check.ts:44–59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L44-L59)
+*Internal Helper* · [check.ts:44–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L44-L59)
 
 Takes `fromFile` (text) and `specifier` (text); returns optional text.
 
@@ -306,7 +306,7 @@ flowchart TD
 
 #### tsconfigChain
 
-*Internal Helper* · [check.ts:61–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L61-L100)
+*Internal Helper* · [check.ts:61–100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L61-L100)
 
 Takes `root` (text); returns list of `[string, string]`.
 
@@ -374,7 +374,7 @@ flowchart TD
 
 #### isVitestScript
 
-*Internal Helper* · [check.ts:102–105](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L102-L105)
+*Internal Helper* · [check.ts:102–105](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L102-L105)
 
 Takes `script` (text); returns yes/no flag.
 
@@ -382,7 +382,7 @@ Returns `/^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|
 
 #### specBelongsTo
 
-*Internal Helper* · [check.ts:107–116](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L107-L116)
+*Internal Helper* · [check.ts:107–116](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L107-L116)
 
 Takes `checking` (text), `dir` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns function returning yes/no flag.
 
@@ -395,7 +395,7 @@ Takes `checking` (text), `dir` (text), and [`specDir`](/packages/studio/src/page
 
 #### staticAnalysisKey
 
-*Internal Helper* · [check.ts:118–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L118-L154)
+*Internal Helper* · [check.ts:118–154](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L118-L154)
 
 Takes `checking` (text), `dir` (text), `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `codeFiles` (list of text), and `scripts` (map from text to text); returns text.
 
@@ -455,7 +455,7 @@ flowchart TD
 
 #### addVitest
 
-*Internal Helper* · [check.ts:259–265](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L259-L265)
+*Internal Helper* · [check.ts:259–265](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L259-L265)
 
 Set a package up to run test/ with Vitest, as `spec init` does, and say what was added.
 
@@ -469,7 +469,7 @@ Takes `root` (text); returns text.
 
 #### reaches
 
-*Internal Helper* · [check.ts:268–271](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L268-L271)
+*Internal Helper* · [check.ts:268–271](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L268-L271)
 
 What a module import reaches: generated code, a test library, or anything else (the shell, a service, a helper).
 
@@ -479,7 +479,7 @@ Calls `quoted.replace(/^["'`]|["'`]$/g, "")`, then returns `/(?:^|\/)gen\//.test
 
 #### citationsInSpan
 
-*Internal Helper* · [check.ts:273–285](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L273-L285)
+*Internal Helper* · [check.ts:273–285](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L273-L285)
 
 Takes `spans` (`ReturnType<typeof fileCitationSpans>`), `start` (number), and `end` (number); returns list of [`Citation`](/packages/vibestack/src/util#citation).
 
@@ -520,7 +520,7 @@ flowchart TD
 
 #### readTests
 
-*Internal Helper* · [check.ts:293–456](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L293-L456)
+*Internal Helper* · [check.ts:293–456](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L293-L456)
 
 The tests of one file, each as its line, whether it reaches only generated code and whether a citation covers it; `generated` when the file imports nothing but gen/ and test libraries. A test is a call of `it` or `test` and what it calls in the same file; it is covered by a citation in it, on the `describe` or layer around it, or in the file's header. Nothing, if the file cannot be read as tokens.
 
@@ -644,7 +644,7 @@ Takes `text` (text), `file` (text), and [`specDir`](/packages/studio/src/page/st
 
 #### readTestsCached
 
-*Internal Helper* · [check.ts:462–477](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L462-L477)
+*Internal Helper* · [check.ts:462–477](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L462-L477)
 
 Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns `{ result: ReadTestsResult; lines: number; }`.
 
@@ -688,7 +688,7 @@ flowchart TD
 
 #### driverImportsCached
 
-*Internal Helper* · [check.ts:483–520](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L483-L520)
+*Internal Helper* · [check.ts:483–520](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L483-L520)
 
 Takes `root` (text) and `driverFiles` (list of text); returns list of text.
 
@@ -751,7 +751,7 @@ flowchart TD
 
 #### testRules
 
-*Internal Helper* · [check.ts:527–567](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L527-L567)
+*Internal Helper* · [check.ts:527–567](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L527-L567)
 
 The rules a package's tests are held to (AGENTS.md, "Tests"): each reaches past generated code, which the spec proves, and cites what it serves. Beside them, notes: test files to consolidate, and specs of this package that its src/ may shell but that no test or driver checks.
 
@@ -793,7 +793,7 @@ Takes `checking` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibes
 
 #### driverImports
 
-*Internal Helper* · [check.ts:570–623](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L570-L623)
+*Internal Helper* · [check.ts:570–623](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L570-L623)
 
 Each place a `test/drivers/` module of the package `root` imports or re-exports `gen/` as a value, as `file:line: module`.
 
@@ -808,7 +808,7 @@ Takes `root` (text) and `entries` (list of `(readonly [string, string])`); retur
 
 #### stripLineCommentsByExt
 
-*Internal Helper* · [check.ts:663–688](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L663-L688)
+*Internal Helper* · [check.ts:663–688](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L663-L688)
 
 Takes `lines` (list of text) and `ext` (text); returns list of text.
 
@@ -836,7 +836,7 @@ Takes `lines` (list of text) and `ext` (text); returns list of text.
 
 #### parsePolyglotTestFunctions
 
-*Internal Helper* · [check.ts:690–752](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L690-L752)
+*Internal Helper* · [check.ts:690–752](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L690-L752)
 
 Takes `lines` (list of text), `ext` (text), and `code` (list of text); returns list of [`PolyglotTestFn`](#polyglottestfn).
 
@@ -887,7 +887,7 @@ Takes `lines` (list of text), `ext` (text), and `code` (list of text); returns l
 
 #### classifyPolyglotImports
 
-*Internal Helper* · [check.ts:768–839](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L768-L839)
+*Internal Helper* · [check.ts:768–839](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L768-L839)
 
 Takes `codeLines` (list of text) and `ext` (text); returns `{ hasGen: boolean; hasOutside: boolean; }`.
 
@@ -932,13 +932,13 @@ Takes `codeLines` (list of text) and `ext` (text); returns `{ hasGen: boolean; h
 
 #### isSkippableLeadingLine
 
-*Internal Helper* · [check.ts:841–847](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L841-L847)
+*Internal Helper* · [check.ts:841–847](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L841-L847)
 
 Takes `trimmed` (text) and `ext` (text); returns yes/no flag.
 
 #### readPolyglotSourceLines
 
-*Internal Helper* · [check.ts:849–853](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L849-L853)
+*Internal Helper* · [check.ts:849–853](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L849-L853)
 
 Takes `ownerRoot` (text) and `file` (text); returns `{ ext: string; rawLines: string[]; codeLines: string[]; }`.
 
@@ -946,7 +946,7 @@ Calls `path.extname(file).toLowerCase()`, splits `readFileWithDigest(path.join(o
 
 #### checkPolyglotDriverOracle
 
-*Internal Helper* · [check.ts:893–928](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L893-L928)
+*Internal Helper* · [check.ts:893–928](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L893-L928)
 
 Takes `ownerRoot` (text) and `driverFiles` (list of text); returns list of text.
 
@@ -980,7 +980,7 @@ flowchart TD
 
 #### polyglotCacheSig
 
-*Internal Helper* · [check.ts:944–973](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L944-L973)
+*Internal Helper* · [check.ts:944–973](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L944-L973)
 
 Takes `ownerRoot` (text), [`specDir`](/packages/studio/src/page/studio#specdir) (text), `codeFiles` (list of text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)), and `workspaceMembers` (list of text); returns text.
 
@@ -1015,7 +1015,7 @@ flowchart TD
 
 #### analyzeTestCitations
 
-*Internal Helper* · [check.ts:975–1037](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L975-L1037)
+*Internal Helper* · [check.ts:975–1037](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L975-L1037)
 
 Takes `lines` (list of text), `code` (list of text), `ext` (text) and `citeLines` (list of line numbers).
 
@@ -1069,7 +1069,7 @@ Takes `lines` (list of text), `code` (list of text), `ext` (text) and `citeLines
 
 #### polyglotBindings
 
-*Internal Helper* · [check.ts:1039–1053](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1039-L1053)
+*Internal Helper* · [check.ts:1039–1053](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L1039-L1053)
 
 Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.
 
@@ -1079,7 +1079,7 @@ Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/p
 
 #### isPolyglotTestFile
 
-*Internal Helper* · [check.ts:1068–1072](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1068-L1072)
+*Internal Helper* · [check.ts:1068–1072](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/check.ts#L1068-L1072)
 
 Takes `file` (text); returns yes/no flag.
 

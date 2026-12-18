@@ -11,7 +11,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 Renders a documentation page with sidebar navigation, article content, page links and a not-found fallback.
 
-<ModuleBanner {...{"sourcePath":"apps/site/src/docs/DocsPage.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx","kind":"React UI","revision":"86337acfb7ce","exportedCount":5,"internalCount":3,"uiCount":5,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["DocsPage"]}]}} />
+<ModuleBanner {...{"sourcePath":"apps/site/src/docs/DocsPage.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx","kind":"React UI","revision":"86337acfb7ce","exportedCount":5,"internalCount":3,"uiCount":5,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["DocsPage"]}]}} />
 
 ## Architecture
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ### DocsNav
 
-*UI Component* · [DocsPage.tsx:41–88](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L41-L88)
+*UI Component* · [DocsPage.tsx:41–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L41-L88)
 
 <ComponentPreview spec={{"name":"DocsNav","props":[{"name":"current","type":"DocPage | undefined","optional":false,"humanType":"optional `DocPage`"}],"variants":[],"tree":{"role":"nav","tag":"nav","label":"Docs","children":[{"role":"repeat","collection":"DOC_NAV_GROUPS","sample":{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{group.label}"},{"role":"list","tag":"ul","children":[{"role":"repeat","collection":"group.pages","sample":null}]}]}}]}}} />
 
@@ -46,7 +46,7 @@ Renders a "Docs" navigation sidebar, iterating over `DOC_NAV_GROUPS`, `group.pag
 
 ### PageLink
 
-*UI Component* · [DocsPage.tsx:90–105](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L90-L105)
+*UI Component* · [DocsPage.tsx:90–105](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L90-L105)
 
 <ComponentPreview spec={{"name":"PageLink","props":[{"name":"page","type":"DocNavPage","optional":false,"humanType":"`DocNavPage`"},{"name":"rel","type":"\"prev\" | \"next\"","optional":false,"humanType":"\"prev\" or \"next\""}],"variants":[{"label":"rel=\"prev\"","props":{"rel":"prev"}},{"label":"rel=\"next\"","props":{"rel":"next"}}],"tree":{"role":"link","tag":"a","href":"page.path","children":[{"role":"text","tag":"span","text":"← Previous / Next →","variantText":{"prop":"rel","value":"prev","whenTrue":"← Previous","whenFalse":"Next →"}},{"role":"text","tag":"span","text":"{page.label}"}]}}} />
 
@@ -56,9 +56,9 @@ Renders a link to `page.path`, with conditional content.
 
 ### Article
 
-*UI Component* · [DocsPage.tsx:107–135](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L107-L135)
+*UI Component* · [DocsPage.tsx:107–135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L107-L135)
 
-<ComponentPreview spec={{"name":"Article","props":[{"name":"page","type":"DocPage","optional":false,"humanType":"`DocPage`"},{"name":"statesFigure","type":"ComponentType","optional":true,"humanType":"`ComponentType`"}],"variants":[],"tree":{"role":"group","tag":"fragment","children":[{"role":"section","tag":"article","children":[{"role":"heading","tag":"h1","children":[{"role":"component","tag":"Inlines","href":"/apps/site/src/docs/Markdown#inlines"}]},{"role":"repeat","collection":"parts","sample":null}]},{"role":"nav","tag":"nav","label":"Pages","children":[{"role":"conditional","condition":"previous","whenTrue":{"role":"component","tag":"PageLink","href":"#pagelink"},"whenFalse":null},{"role":"conditional","condition":"next","whenTrue":{"role":"component","tag":"PageLink","href":"#pagelink"},"whenFalse":null}]}]}}} />
+<ComponentPreview spec={{"name":"Article","props":[{"name":"page","type":"DocPage","optional":false,"humanType":"`DocPage`"},{"name":"statesFigure","type":"ComponentType","optional":true,"humanType":"`ComponentType`"}],"variants":[],"tree":{"role":"group","tag":"fragment","children":[{"role":"section","tag":"article","children":[{"role":"heading","tag":"h1","children":[{"role":"component","tag":"Inlines","href":"/apps/site/src/docs/markdown#inlines"}]},{"role":"repeat","collection":"parts","sample":null}]},{"role":"nav","tag":"nav","label":"Pages","children":[{"role":"conditional","condition":"previous","whenTrue":{"role":"component","tag":"PageLink","href":"#pagelink"},"whenFalse":null},{"role":"conditional","condition":"next","whenTrue":{"role":"component","tag":"PageLink","href":"#pagelink"},"whenFalse":null}]}]}}} />
 
 Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`).
 
@@ -76,7 +76,7 @@ Renders an article view, composed of [`Inlines`](/apps/site/src/docs/markdown#in
 
 ### NotFound
 
-*UI Component* · [DocsPage.tsx:137–153](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L137-L153)
+*UI Component* · [DocsPage.tsx:137–153](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L137-L153)
 
 <ComponentPreview spec={{"name":"NotFound","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"heading","tag":"h1","text":"Page not found"},{"role":"text","tag":"p","text":"or go   .","children":[{"role":"link","tag":"a","text":"Read the docs","href":"/docs"},{"role":"link","tag":"a","text":"home","href":"/"}]}]}}} />
 
@@ -84,7 +84,7 @@ Renders a "Page not found" view, with a link to `/docs`.
 
 ### DocsPage
 
-*UI Component* · [DocsPage.tsx:155–200](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L155-L200)
+*UI Component* · [DocsPage.tsx:155–200](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L155-L200)
 
 <ComponentPreview spec={{"name":"DocsPage","props":[{"name":"pathname","type":"string","optional":false,"humanType":"text"},{"name":"pages","type":"readonly DocPage[]","optional":false,"humanType":"list of `DocPage`"},{"name":"statesFigure","type":"ComponentType","optional":true,"humanType":"`ComponentType`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"SiteHeader","href":"/apps/site/src/SiteHeader#siteheader"},{"role":"section","tag":"main","children":[{"role":"conditional","condition":"page","whenTrue":{"role":"component","tag":"Article","href":"#article"},"whenFalse":{"role":"component","tag":"NotFound","href":"#notfound"}}]},{"role":"component","tag":"StackFooter","href":"/apps/site/src/StackFooter#stackfooter"}]}}} />
 
@@ -108,7 +108,7 @@ Renders a layout, composed of [`SiteHeader`](/apps/site/src/SiteHeader#siteheade
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Part`** | type | `{ readonly kind: "block"; readonly block: Block } \| { readonly kind: "figure"; readonly key: string; readonly Figure: ComponentType }` | [DocsPage.tsx:11–13](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L11-L13) |
+| **`Part`** | type | `{ readonly kind: "block"; readonly block: Block } \| { readonly kind: "figure"; readonly key: string; readonly Figure: ComponentType }` | [DocsPage.tsx:11–13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L11-L13) |
 
 :::
 
@@ -116,7 +116,7 @@ Renders a layout, composed of [`SiteHeader`](/apps/site/src/SiteHeader#siteheade
 
 #### figureFor
 
-*Internal Helper* · [DocsPage.tsx:15–18](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L15-L18)
+*Internal Helper* · [DocsPage.tsx:15–18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L15-L18)
 
 Takes `key` (``${DocFile}#${string}``) and optional `statesFigure` (`ComponentType`).
 
@@ -124,7 +124,7 @@ Returns the states figure when the key is "README.md#studio" and the states figu
 
 #### partsOf
 
-*Internal Helper* · [DocsPage.tsx:20–39](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L20-L39)
+*Internal Helper* · [DocsPage.tsx:20–39](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/docs/DocsPage.tsx#L20-L39)
 
 Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`); returns list of `Part`.
 

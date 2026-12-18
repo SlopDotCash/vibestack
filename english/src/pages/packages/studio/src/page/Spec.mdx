@@ -10,7 +10,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # Spec.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Spec.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx","kind":"React UI","revision":"6649fa6876f2","exportedCount":14,"internalCount":8,"uiCount":14,"testCount":15,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Spec.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx","kind":"React UI","revision":"6649fa6876f2","exportedCount":14,"internalCount":8,"uiCount":14,"testCount":15,"usedBy":[]}} />
 
 ## Architecture
 
@@ -48,7 +48,7 @@ flowchart LR
 
 ### RuleGlyph
 
-*UI Component* · [Spec.tsx:65–72](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L65-L72)
+*UI Component* · [Spec.tsx:65–72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L65-L72)
 
 <ComponentPreview spec={{"name":"RuleGlyph","props":[{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"text","tag":"span","text":"{g.symbol}"}],"href":"/packages/studio/src/page/text#tooltip"}}} />
 
@@ -58,7 +58,7 @@ Sets `g` to `ROLE_GLYPH_META[role ?? "domain"]`, then renders a [`Tooltip`](/pac
 
 ### MoveMenu
 
-*UI Component* · [Spec.tsx:82–96](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L82-L96)
+*UI Component* · [Spec.tsx:82–96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L82-L96)
 
 "Move to…": every story of every spec for a rule, every other spec for a story. Keyboard users' drag and drop.
 
@@ -77,7 +77,7 @@ Takes `id` (text) and `kind` ("story" or "rule").
 
 ### TextBox
 
-*UI Component* · [Spec.tsx:99–110](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L99-L110)
+*UI Component* · [Spec.tsx:99–110](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L99-L110)
 
 A text box that grows with what it holds; in code, Tab indents.
 
@@ -89,7 +89,7 @@ Renders a [`Textarea`](/template/packages/ui/src/components/Textarea#textarea) c
 
 ### Status
 
-*UI Component* · [Spec.tsx:112–114](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L112-L114)
+*UI Component* · [Spec.tsx:112–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L112-L114)
 
 <ComponentPreview spec={{"name":"Status","props":[{"name":"mark","type":"\"review\" | \"bad\"","optional":false,"humanType":"\"review\" or \"bad\""},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"mark=\"review\"","props":{"mark":"review"}},{"label":"mark=\"bad\"","props":{"mark":"bad"}}],"tree":{"role":"box","tag":"div","text":"{children}"}}} />
 
@@ -99,7 +99,7 @@ Renders a layout.
 
 ### Failure
 
-*UI Component* · [Spec.tsx:117–122](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L117-L122)
+*UI Component* · [Spec.tsx:117–122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L117-L122)
 
 A failing check result: its stage and summary, and what it found, such as a counterexample trace.
 
@@ -111,7 +111,7 @@ Renders a layout, composed of [`Status`](#status), [`Code`](/packages/studio/src
 
 ### ModelSummaryStrip
 
-*UI Component* · [Spec.tsx:129–182](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L129-L182)
+*UI Component* · [Spec.tsx:129–182](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L129-L182)
 
 Quiet inline Model & UI Summary Strip beneath the spec title and intro.
 
@@ -133,7 +133,7 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` (o
 
 ### StoryTraceStrip
 
-*UI Component* · [Spec.tsx:185–234](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L185-L234)
+*UI Component* · [Spec.tsx:185–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L185-L234)
 
 Quiet Story Trace Strip summarizing state path, transitions, rule counts, tests, and review/proof status.
 
@@ -192,7 +192,7 @@ flowchart TD
 
 ### DoneButton
 
-*UI Component* · [Spec.tsx:236–242](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L236-L242)
+*UI Component* · [Spec.tsx:236–242](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L236-L242)
 
 <ComponentPreview spec={{"name":"DoneButton","props":[{"name":"id","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"component","tag":"Button","text":"Done","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}],"href":"/packages/studio/src/page/text#tooltip"}}} />
 
@@ -202,7 +202,7 @@ Renders a [`Tooltip`](/packages/studio/src/page/text#tooltip) component, compose
 
 ### StoryEditor
 
-*UI Component* · [Spec.tsx:252–270](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L252-L270)
+*UI Component* · [Spec.tsx:252–270](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L252-L270)
 
 True in-place story editor (replaces the story heading and narrative without duplicating a header row).
 
@@ -220,7 +220,7 @@ Takes `id` (text), `story` ([`Story`](/packages/vibestack/src/parse#story)), and
 
 ### RuleEditor
 
-*UI Component* · [Spec.tsx:432–478](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L432-L478)
+*UI Component* · [Spec.tsx:432–478](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L432-L478)
 
 True in-place rule editor inside a single primary-accented card, with integrated Quint micro-toolbar.
 
@@ -242,7 +242,7 @@ Takes `id` (text), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `r
 
 ### ComponentPeek
 
-*UI Component* · [Spec.tsx:481–547](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L481-L547)
+*UI Component* · [Spec.tsx:481–547](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L481-L547)
 
 On-demand right Component Peek Drawer showing live story states, wired guards, and linked rules.
 
@@ -254,7 +254,7 @@ Sets the wired rules to `graph ? Object.values(graph.rules).filter((rm) => rm.co
 
 ### Conflict
 
-*UI Component* · [Spec.tsx:550–563](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L550-L563)
+*UI Component* · [Spec.tsx:550–563](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L550-L563)
 
 A spec changed on disk while this page edits it: what changed there, so that keeping these edits is a choice.
 
@@ -275,7 +275,7 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
 ### HeadEditor
 
-*UI Component* · [Spec.tsx:567–582](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L567-L582)
+*UI Component* · [Spec.tsx:567–582](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L567-L582)
 
 <ComponentPreview spec={{"name":"HeadEditor","props":[{"name":"headId","type":"string","optional":false,"humanType":"text"},{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"Input","label":"Title","placeholder":"Title","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"component","tag":"TextBox","href":"#textbox"}]}}} />
 
@@ -293,7 +293,7 @@ Renders a "Title" layout, composed of [`Input`](/packages/vibestack/src/action#i
 
 ### Spec
 
-*UI Component* · [Spec.tsx:584–643](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L584-L643)
+*UI Component* · [Spec.tsx:584–643](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L584-L643)
 
 <ComponentPreview spec={{"name":"Spec","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"conditional","condition":"S.conflicts.includes(spec.file)","whenTrue":{"role":"component","tag":"Conflict","href":"#conflict"},"whenFalse":null},{"role":"conditional","condition":"spec.deleted","whenTrue":{"role":"component","tag":"Alert","href":"/template/packages/ui/src/components/Alert#alert"},"whenFalse":null},{"role":"component","tag":"ModelSummaryStrip","href":"#modelsummarystrip"},{"role":"repeat","collection":"o.stories","sample":{"role":"component","tag":"StoryCard","href":"#storycard"}},{"role":"component","tag":"Button","text":"Story","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"conditional","condition":"peeked","whenTrue":{"role":"component","tag":"ComponentPeek","href":"#componentpeek"},"whenFalse":null}]}}} />
 
@@ -328,7 +328,7 @@ Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Drop`** | type | "before", "after", or "into" | [Spec.tsx:19](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L19) |
+| **`Drop`** | type | "before", "after", or "into" | [Spec.tsx:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L19) |
 
 :::
 
@@ -336,7 +336,7 @@ Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`
 
 #### useDrag
 
-*Internal Helper* · [Spec.tsx:22–62](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L22-L62)
+*Internal Helper* · [Spec.tsx:22–62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L22-L62)
 
 Drag a story or rule, and drop one before or after it, or a rule into a story.
 
@@ -350,7 +350,7 @@ Takes `uid` (text), `kind` ("story" or "rule"), and `accepts` (function returnin
 
 #### DROP
 
-*Configuration Table* · [Spec.tsx:63](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L63)
+*Configuration Table* · [Spec.tsx:63](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L63)
 
 | Key | Value |
 | :--- | :--- |
@@ -360,7 +360,7 @@ Takes `uid` (text), `kind` ("story" or "rule"), and `accepts` (function returnin
 
 #### keys
 
-*Internal Helper* · [Spec.tsx:75–79](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L75-L79)
+*Internal Helper* · [Spec.tsx:75–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L75-L79)
 
 The keys on a focused story or rule, beside opening it: move up or down with Alt, delete with Ctrl or ⌘.
 
@@ -380,7 +380,7 @@ Takes `e` (`KeyboardEvent`) and `id` (text).
 
 #### markOf
 
-*Internal Helper* · [Spec.tsx:125–126](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L125-L126)
+*Internal Helper* · [Spec.tsx:125–126](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L125-L126)
 
 The mark a story or rule carries: failing a check, waiting for review, or unpublished.
 
@@ -390,7 +390,7 @@ Returns `fails?.length ? ["bad", fails.map((r) => `$\{r.stage\}: $\{r.summary\}`
 
 #### focusFirstTextarea
 
-*Internal Helper* · [Spec.tsx:244–249](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L244-L249)
+*Internal Helper* · [Spec.tsx:244–249](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L244-L249)
 
 Takes `e` (`KeyboardEvent<HTMLInputElement>`).
 
@@ -400,13 +400,13 @@ Takes `e` (`KeyboardEvent<HTMLInputElement>`).
 
 #### StoryCard
 
-*Internal Helper* · [Spec.tsx:272–336](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L272-L336)
+*Internal Helper* · [Spec.tsx:272–336](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L272-L336)
 
 Calls `memo(function StoryCard({ spec, was: _was, stories, story, s, byKey, graph }: { spec: W…`.
 
 #### RuleItem
 
-*Internal Helper* · [Spec.tsx:338–429](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L338-L429)
+*Internal Helper* · [Spec.tsx:338–429](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/Spec.tsx#L338-L429)
 
 Calls `memo(function RuleItem({ spec, was: _was, story, rule, r, byKey, ruleMeta }: { spec: Wo…`.
 

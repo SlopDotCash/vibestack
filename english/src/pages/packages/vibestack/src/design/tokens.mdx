@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # tokens.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/tokens.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts","kind":"TypeScript","revision":"358cddc2ff16","exportedCount":9,"internalCount":12,"uiCount":0,"testCount":8,"usedBy":[{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Tokens"]},{"relFile":"packages/studio/src/preview.ts","route":"/packages/studio/src/preview","symbols":["Tokens","parseTokens"]},{"relFile":"packages/studio/vite.config.ts","route":"/packages/studio/vite.config","symbols":["parseTokens"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["applyChanges"]},{"relFile":"packages/vibestack/src/design/eslint.ts","route":"/packages/vibestack/src/design/eslint","symbols":["Tokens"]},{"relFile":"packages/vibestack/src/design/generate.ts","route":"/packages/vibestack/src/design/generate","symbols":["Tokens","contrastIssues"]},{"relFile":"packages/vibestack/src/design/project.ts","route":"/packages/vibestack/src/design/project","symbols":["Tokens","parseTokens"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["parseTokens"]},{"relFile":"packages/vibestack/src/testing/typescript-evidence.ts","route":"/packages/vibestack/src/testing/typescript-evidence","symbols":["Tokens"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["parseTokens"]},{"relFile":"packages/vibestack/src/witness-source.ts","route":"/packages/vibestack/src/witness-source","symbols":["Tokens"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/tokens.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts","kind":"TypeScript","revision":"358cddc2ff16","exportedCount":9,"internalCount":12,"uiCount":0,"testCount":8,"usedBy":[{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Tokens"]},{"relFile":"packages/studio/src/preview.ts","route":"/packages/studio/src/preview","symbols":["Tokens","parseTokens"]},{"relFile":"packages/studio/vite.config.ts","route":"/packages/studio/vite.config","symbols":["parseTokens"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["applyChanges"]},{"relFile":"packages/vibestack/src/design/eslint.ts","route":"/packages/vibestack/src/design/eslint","symbols":["Tokens"]},{"relFile":"packages/vibestack/src/design/generate.ts","route":"/packages/vibestack/src/design/generate","symbols":["Tokens","contrastIssues"]},{"relFile":"packages/vibestack/src/design/project.ts","route":"/packages/vibestack/src/design/project","symbols":["Tokens","parseTokens"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["parseTokens"]},{"relFile":"packages/vibestack/src/testing/typescript-evidence.ts","route":"/packages/vibestack/src/testing/typescript-evidence","symbols":["Tokens"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["parseTokens"]},{"relFile":"packages/vibestack/src/witness-source.ts","route":"/packages/vibestack/src/witness-source","symbols":["Tokens"]}]}} />
 
 ## Architecture
 
@@ -74,7 +74,7 @@ classDiagram
 
 ### Tokens
 
-*Data Shape* · [tokens.ts:12–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L12-L48)
+*Data Shape* · [tokens.ts:12–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L12-L48)
 
 Beside the required colors, `color.light` may name a project palette (`lilac`, `glass` …); `color.dark` may give any of them a dark value, and one it does not give keeps its light value.
 
@@ -102,7 +102,7 @@ Beside the required colors, `color.light` may name a project palette (`lilac`, `
 
 ### TextSize
 
-*Data Shape* · [tokens.ts:50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L50)
+*Data Shape* · [tokens.ts:50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L50)
 
 A font size with the line height and letter spacing that go with it, as Tailwind's `--text-<name>--line-height`.
 
@@ -116,7 +116,7 @@ A font size with the line height and letter spacing that go with it, as Tailwind
 
 ### colorNames
 
-*Exported Function* · [tokens.ts:1–5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L1-L5)
+*Exported Function* · [tokens.ts:1–5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L1-L5)
 
 Returns `["background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground", "secondary", "secondary-foreground", "muted", "m…`.
 
@@ -124,7 +124,7 @@ Sets the color names to `[ "background", "foreground", "card", "card-foreground"
 
 ### palette
 
-*Exported Function* · [tokens.ts:77](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L77)
+*Exported Function* · [tokens.ts:77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L77)
 
 Tailwind v4's default palette (tailwindcss 4.3 theme.css): the colors of `bg-red-500` and the like.
 
@@ -134,7 +134,7 @@ Sets the palette to slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|g
 
 ### leaves
 
-*Exported Function* · [tokens.ts:97–98](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L97-L98)
+*Exported Function* · [tokens.ts:97–98](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L97-L98)
 
 Takes `value` and optional `path` (text); returns list of `[string, unknown]`.
 
@@ -142,7 +142,7 @@ Returns `isRecord(value) ? Object.entries(value).flatMap(([key, each]) => leaves
 
 ### parseTokens
 
-*Exported Function* · [tokens.ts:101–129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L101-L129)
+*Exported Function* · [tokens.ts:101–129](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L101-L129)
 
 `input` as tokens: every leaf a known path holding a valid value, nothing missing. Throws with every problem.
 
@@ -165,7 +165,7 @@ Takes `input`; returns [`Tokens`](#tokens).
 
 ### contrast
 
-*Exported Function* · [tokens.ts:148–151](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L148-L151)
+*Exported Function* · [tokens.ts:148–151](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L148-L151)
 
 WCAG 2 contrast ratio of two oklch colors.
 
@@ -175,7 +175,7 @@ Sorts `[luminance(one), luminance(other)]`, then returns `(light + 0.05) / (dark
 
 ### contrastIssues
 
-*Exported Function* · [tokens.ts:164–170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L164-L170)
+*Exported Function* · [tokens.ts:164–170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L164-L170)
 
 Every pair below WCAG AA, in both themes: 4.5:1 for text, 3:1 for a boundary.
 
@@ -185,7 +185,7 @@ Delegates to `(["light", "dark"] as const).flatMap((theme) => ([[contrastPairs, 
 
 ### applyChanges
 
-*Exported Function* · [tokens.ts:173–191](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L173-L191)
+*Exported Function* · [tokens.ts:173–191](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L173-L191)
 
 Validates changes (shape, existing path, value, AA contrast); returns the new tokens and a before/after diff, or throws.
 
@@ -214,7 +214,7 @@ Takes `tokens` ([`Tokens`](#tokens)) and `input`; returns `{ tokens: Tokens; dif
 
 #### TokenChange
 
-*Data Shape* · [tokens.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L52)
+*Data Shape* · [tokens.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L52)
 
 The only way a proposed change enters: a token's dotted path, its new value and why.
 
@@ -228,8 +228,8 @@ The only way a proposed change enters: a token's dotted path, its new value and 
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`ColorName`** | type | `(typeof colorNames)[number]` | [tokens.ts:6](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L6) |
-| **`Named`** | type | map from text to text | [tokens.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L7) |
+| **`ColorName`** | type | `(typeof colorNames)[number]` | [tokens.ts:6](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L6) |
+| **`Named`** | type | map from text to text | [tokens.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L7) |
 
 :::
 
@@ -237,7 +237,7 @@ The only way a proposed change enters: a token's dotted path, its new value and 
 
 #### tokenPath
 
-*Internal Helper* · [tokens.ts:70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L70)
+*Internal Helper* · [tokens.ts:70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L70)
 
 Takes `pattern` (text); returns `RegExp`.
 
@@ -245,7 +245,7 @@ Returns `new RegExp(`^$\{pattern.replaceAll(".", "\\.").replace("*", "[a-z][a-z0
 
 #### tokenKinds
 
-*Internal Helper* · [tokens.ts:71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L71)
+*Internal Helper* · [tokens.ts:71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L71)
 
 Returns list of `{ path: RegExp; kind: [RegExp, string]; }`.
 
@@ -253,7 +253,7 @@ Transforms each item of the kinds.
 
 #### kindOf
 
-*Internal Helper* · [tokens.ts:72](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L72)
+*Internal Helper* · [tokens.ts:72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L72)
 
 Takes `path` (text); returns optional `[RegExp, string]`.
 
@@ -261,7 +261,7 @@ Returns `tokenKinds.find((entry) => entry.path.test(path))?.kind`.
 
 #### tokenGroups
 
-*Internal Helper* · [tokens.ts:73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L73)
+*Internal Helper* · [tokens.ts:73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L73)
 
 Returns list of `RegExp`.
 
@@ -269,7 +269,7 @@ Transforms each item of `[...new Set(kinds.flatMap(([pattern]) => pattern.split(
 
 #### required
 
-*Internal Helper* · [tokens.ts:74](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L74)
+*Internal Helper* · [tokens.ts:74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L74)
 
 Returns list of text.
 
@@ -277,7 +277,7 @@ Calls `["light", "dark"].flatMap((theme) => colorNames.map((name) => `color.$\{t
 
 #### isRecord
 
-*Internal Helper* · [tokens.ts:96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L96)
+*Internal Helper* · [tokens.ts:96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L96)
 
 Takes `value`; returns yes/no flag.
 
@@ -285,7 +285,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### linear
 
-*Internal Helper* · [tokens.ts:131–142](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L131-L142)
+*Internal Helper* · [tokens.ts:131–142](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L131-L142)
 
 Takes `color` (text); returns `[number, number, number]`.
 
@@ -299,7 +299,7 @@ Takes `color` (text); returns `[number, number, number]`.
 
 #### luminance
 
-*Internal Helper* · [tokens.ts:143–146](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L143-L146)
+*Internal Helper* · [tokens.ts:143–146](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L143-L146)
 
 Takes `color` (text); returns number.
 
@@ -307,7 +307,7 @@ Calls `linear(color)`, then returns `0.2126 * r + 0.7152 * g + 0.0722 * b`.
 
 #### boundaryPairs
 
-*Internal Helper* · [tokens.ts:161](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/tokens.ts#L161)
+*Internal Helper* · [tokens.ts:161](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/tokens.ts#L161)
 
 WCAG 1.4.11: the edge of a control and the focus ring, on what they sit on.
 

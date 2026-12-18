@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # ssh.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/ssh.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts","kind":"TypeScript","revision":"805e3e095734","exportedCount":14,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["Box"]},{"relFile":"packages/vibestack/src/alchemy.ts","route":"/packages/vibestack/src/alchemy","symbols":["Provider"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["shellQuote"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["Provider","sshControl"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["BoxStatus","shellQuote","sshOptions","sshRun"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["Box","BoxWant","Provider","gitSshCommand","repoUrl"]},{"relFile":"packages/vibestack/src/remote/image.ts","route":"/packages/vibestack/src/remote/image","symbols":["Box","Provider"]},{"relFile":"packages/vibestack/src/remote/provider.ts","route":"/packages/vibestack/src/remote/provider","symbols":["Provider","sshControl","sshRun"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["Box"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["shellQuote"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Box"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/ssh.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts","kind":"TypeScript","revision":"805e3e095734","exportedCount":14,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["Box"]},{"relFile":"packages/vibestack/src/alchemy.ts","route":"/packages/vibestack/src/alchemy","symbols":["Provider"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["shellQuote"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["Provider","sshControl"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["BoxStatus","shellQuote","sshOptions","sshRun"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["Box","BoxWant","Provider","gitSshCommand","repoUrl"]},{"relFile":"packages/vibestack/src/remote/image.ts","route":"/packages/vibestack/src/remote/image","symbols":["Box","Provider"]},{"relFile":"packages/vibestack/src/remote/provider.ts","route":"/packages/vibestack/src/remote/provider","symbols":["Provider","sshControl","sshRun"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["Box"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["shellQuote"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Box"]}]}} />
 
 ## Architecture
 
@@ -75,7 +75,7 @@ classDiagram
 
 ### SshTarget
 
-*Data Shape* · [ssh.ts:8–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L8-L16)
+*Data Shape* · [ssh.ts:8–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L8-L16)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -88,7 +88,7 @@ classDiagram
 
 ### Box
 
-*Data Shape* · [ssh.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L18)
+*Data Shape* · [ssh.ts:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L18)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -97,7 +97,7 @@ classDiagram
 
 ### BoxWant
 
-*Data Shape* · [ssh.ts:20–25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L20-L25)
+*Data Shape* · [ssh.ts:20–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L20-L25)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -108,7 +108,7 @@ classDiagram
 
 ### BoxStatus
 
-*Data Shape* · [ssh.ts:28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L28)
+*Data Shape* · [ssh.ts:28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L28)
 
 `stoppedAt`: when the provider stopped it, for a stopped sandbox it can say so of.
 
@@ -121,7 +121,7 @@ classDiagram
 
 ### Provider
 
-*Data Shape* · [ssh.ts:33–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L33-L52)
+*Data Shape* · [ssh.ts:33–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L33-L52)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -139,7 +139,7 @@ classDiagram
 
 ### ImageStore
 
-*Data Shape* · [ssh.ts:55–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L55-L61)
+*Data Shape* · [ssh.ts:55–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L55-L61)
 
 Saved copies of whole boxes, by name, that the provider starts new boxes from (image.ts).
 
@@ -153,13 +153,13 @@ Saved copies of whole boxes, by name, that the provider starts new boxes from (i
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Existing`** | type | The box a worktree already has: reachable, stopped by its provider (`name`), or none yet. (`{ readonly kind: "box"; readonly box: Box } \| { readonly kind: "stopped"; readonly name: string } \| { readonly kind: "none" }`) | [ssh.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L31) |
+| **`Existing`** | type | The box a worktree already has: reachable, stopped by its provider (`name`), or none yet. (`{ readonly kind: "box"; readonly box: Box } \| { readonly kind: "stopped"; readonly name: string } \| { readonly kind: "none" }`) | [ssh.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L31) |
 
 ## Public API
 
 ### sshOptions
 
-*Exported Function* · [ssh.ts:63–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L63-L83)
+*Exported Function* · [ssh.ts:63–83](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L63-L83)
 
 Takes `target` ([`SshTarget`](#sshtarget)); returns list of text.
 
@@ -206,7 +206,7 @@ Validates conditions across 7 steps.
 
 ### destination
 
-*Exported Function* · [ssh.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L85)
+*Exported Function* · [ssh.ts:85](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L85)
 
 Takes `target` ([`SshTarget`](#sshtarget)); returns text.
 
@@ -214,7 +214,7 @@ Returns `target.user ? `$\{target.user\}@$\{target.host\}` : target.host`.
 
 ### shellQuote
 
-*Exported Function* · [ssh.ts:88](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L88)
+*Exported Function* · [ssh.ts:88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L88)
 
 Takes `args` (list of text); returns text.
 
@@ -222,7 +222,7 @@ Joins `args.map(quote)` with " ".
 
 ### gitSshCommand
 
-*Exported Function* · [ssh.ts:91](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L91)
+*Exported Function* · [ssh.ts:91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L91)
 
 For GIT_SSH_COMMAND: git appends the destination and the remote command.
 
@@ -232,7 +232,7 @@ Delegates to `shellQuote(["ssh", ...sshOptions(target)])`.
 
 ### repoUrl
 
-*Exported Function* · [ssh.ts:93–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L93-L96)
+*Exported Function* · [ssh.ts:93–96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L93-L96)
 
 Takes `target` ([`SshTarget`](#sshtarget)) and `repoKey` (text); returns text.
 
@@ -240,7 +240,7 @@ Sets the host to ``[${target.host}]`` when `target.host.includes(":")`, otherwis
 
 ### sshRun
 
-*Exported Function* · [ssh.ts:99–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L99-L128)
+*Exported Function* · [ssh.ts:99–128](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L99-L128)
 
 Runs one command on the box over the shared connection.
 
@@ -250,7 +250,7 @@ Returns `new Promise((resolve) => { const child = spawn("ssh", [...sshOptions(ta
 
 ### sshControl
 
-*Exported Function* · [ssh.ts:131–135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L131-L135)
+*Exported Function* · [ssh.ts:131–135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L131-L135)
 
 ssh -O control commands (forward, cancel, check, exit) on the master connection.
 
@@ -262,7 +262,7 @@ Returns `new Promise((resolve) => { execFile("ssh", [...sshOptions(target), "-O"
 
 #### quote
 
-*Internal Helper* · [ssh.ts:87](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L87)
+*Internal Helper* · [ssh.ts:87](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/ssh.ts#L87)
 
 Takes `arg` (text); returns text.
 

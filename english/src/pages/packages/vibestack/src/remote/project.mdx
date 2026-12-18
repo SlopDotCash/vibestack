@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # project.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts","kind":"TypeScript","revision":"73cbb07833b1","exportedCount":24,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/memory.ts","route":"/packages/vibestack/src/memory","symbols":["workingSet"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["BOX_SHARE"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["BOX_SHARE","Requirements","heldByRuns","oomAdvice","spareLimit"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["SHIMMED","Tool","boxRequirements","parseRemoteProject","requirementsFor"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["BOX_NODE","Requirements","boxRequirements","isOutput","oomAdvice"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["RemoteProject","parseRemoteProject"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["pnpmSubcommand"]},{"relFile":"packages/vibestack/src/remote/presets.ts","route":"/packages/vibestack/src/remote/presets","symbols":["RemoteProject"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["Requirements"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Tool"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts","kind":"TypeScript","revision":"73cbb07833b1","exportedCount":24,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/memory.ts","route":"/packages/vibestack/src/memory","symbols":["workingSet"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["BOX_SHARE"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["BOX_SHARE","Requirements","heldByRuns","oomAdvice","spareLimit"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["SHIMMED","Tool","boxRequirements","parseRemoteProject","requirementsFor"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["BOX_NODE","Requirements","boxRequirements","isOutput","oomAdvice"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["RemoteProject","parseRemoteProject"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["pnpmSubcommand"]},{"relFile":"packages/vibestack/src/remote/presets.ts","route":"/packages/vibestack/src/remote/presets","symbols":["RemoteProject"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["Requirements"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Tool"]}]}} />
 
 ## Architecture
 
@@ -86,7 +86,7 @@ classDiagram
 
 ### CommandOverride
 
-*Data Shape* · [project.ts:7–17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L7-L17)
+*Data Shape* · [project.ts:7–17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L7-L17)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -99,7 +99,7 @@ classDiagram
 
 ### RemoteProject
 
-*Data Shape* · [project.ts:19–50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L19-L50)
+*Data Shape* · [project.ts:19–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L19-L50)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -122,7 +122,7 @@ classDiagram
 
 ### Requirements
 
-*Data Shape* · [project.ts:52–78](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L52-L78)
+*Data Shape* · [project.ts:52–78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L52-L78)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -149,12 +149,12 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Tool`** | type | `(typeof SHIMMED)[number]` | [project.ts:287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L287) |
-| **`Route`** | type | `{ readonly where: "local" } \| { readonly where: "runner"; readonly command: RunnerCommand; readonly args: readonly st… \| { readonly where: "remote"; readonly argv: readonly string[]; readonly script: string \|…` | [project.ts:294–297](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L294-L297) |
+| **`Tool`** | type | `(typeof SHIMMED)[number]` | [project.ts:287](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L287) |
+| **`Route`** | type | `{ readonly where: "local" } \| { readonly where: "runner"; readonly command: RunnerCommand; readonly args: readonly st… \| { readonly where: "remote"; readonly argv: readonly string[]; readonly script: string \|…` | [project.ts:294–297](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L294-L297) |
 
 ### DEFAULTS
 
-*Configuration Table* · [project.ts:80–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L80-L93)
+*Configuration Table* · [project.ts:80–93](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L80-L93)
 
 | Key | Value |
 | :--- | :--- |
@@ -171,7 +171,7 @@ classDiagram
 
 ### BOX_NODE
 
-*Exported Function* · [project.ts:96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L96)
+*Exported Function* · [project.ts:96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L96)
 
 The box's Node unless the project names one: exact, so every box of a repository computes the same cache keys.
 
@@ -183,7 +183,7 @@ Sets the box node (`BOX_NODE`) to "26.13.1".
 
 ### KEYS
 
-*Exported Function* · [project.ts:104](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L104)
+*Exported Function* · [project.ts:104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L104)
 
 The keys of `remote` in vibestack.json.
 
@@ -193,7 +193,7 @@ Sets the keys (`KEYS`) to `new Set(["memoryGb", "cpus", "commands", "include", "
 
 ### LIMITS
 
-*Configuration Table* · [project.ts:106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L106)
+*Configuration Table* · [project.ts:106](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L106)
 
 The numbers a project sets, for every command or for one, and the most each may be.
 
@@ -206,7 +206,7 @@ The numbers a project sets, for every command or for one, and the most each may 
 
 ### parseRemoteProject
 
-*Exported Function* · [project.ts:129–167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L129-L167)
+*Exported Function* · [project.ts:129–167](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L129-L167)
 
 "strict" rejects unknown keys (the repo's own config check); "lenient" ignores them (the machine-installed client reading an older or newer branch).
 
@@ -298,7 +298,7 @@ Returns the out.
 
 ### requirementsFor
 
-*Exported Function* · [project.ts:170–207](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L170-L207)
+*Exported Function* · [project.ts:170–207](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L170-L207)
 
 Later layers win. `script` is the pnpm script or subcommand, or null.
 
@@ -323,7 +323,7 @@ Takes `layers` (list of [`RemoteProject`](#remoteproject)) and `script` (text or
 
 ### isOutput
 
-*Exported Function* · [project.ts:212](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L212)
+*Exported Function* · [project.ts:212](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L212)
 
 Pure. Whether the laptop never sends `file` and only takes it back: an ignored file among `outputs`.
 
@@ -335,7 +335,7 @@ Delegates to `matches(needs.outputs, file)`.
 
 ### returnsToLaptop
 
-*Exported Function* · [project.ts:219](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L219)
+*Exported Function* · [project.ts:219](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L219)
 
 Pure. Whether a file a run left on the box comes back to the laptop when the run ends: every file but a lazy output, which stays on the box until `vsr pull` asks for it. The box's result tree and the state it takes the laptop to hold are both built with it.
 
@@ -347,7 +347,7 @@ Returns `!matches(needs.lazyOutputs, file)`.
 
 ### boxRequirements
 
-*Exported Function* · [project.ts:222–230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L222-L230)
+*Exported Function* · [project.ts:222–230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L222-L230)
 
 The box this project needs: room for its largest remote command, so the box is sized once, not per command.
 
@@ -366,7 +366,7 @@ Takes `layers` (list of [`RemoteProject`](#remoteproject)); returns `{ memoryByt
 
 ### BOX_SHARE
 
-*Exported Function* · [project.ts:233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L233)
+*Exported Function* · [project.ts:233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L233)
 
 The share of a box's memory its runs may use together: the rest is the system's, and what a run's own limit grows into.
 
@@ -376,7 +376,7 @@ Sets the box share (`BOX_SHARE`) to 0.9.
 
 ### spareLimit
 
-*Exported Function* · [project.ts:240–242](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L240-L242)
+*Exported Function* · [project.ts:240–242](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L240-L242)
 
 Pure. The memory limit a run starts with: what the box can spare it, its ceiling less what the other runs reserved, and never less than the limit its command asked for (capped at the ceiling). A run alone on a box grows into all of it, on a bigger box into more; the reservation, not the limit, is what keeps runs from crowding each other.
 
@@ -388,7 +388,7 @@ Takes the larger of `Math.min(asked, ceiling)` and `ceiling - othersReserved`.
 
 ### workingSet
 
-*Exported Function* · [project.ts:245–248](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L245-L248)
+*Exported Function* · [project.ts:245–248](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L245-L248)
 
 Pure. What a cgroup holds that the kernel cannot take back: memory.current less its page cache, shared memory kept.
 
@@ -405,7 +405,7 @@ Takes `current` (number) and `stat` (text); returns number.
 
 ### oomAdvice
 
-*Exported Function* · [project.ts:257–265](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L257-L265)
+*Exported Function* · [project.ts:257–265](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L257-L265)
 
 Pure. What to say when the kernel killed a process of `command` for memory. A kill from the slice (the runs together filled what they share, this one under its own limit) asks nothing of the command. One at a limit near all a run may have on the box (85% of it, beside the 90% runs share) means it used the whole box, so it must run fewer things at once: no larger reservation or plan helps. One at any smaller limit means other runs held the rest, so a larger reservation makes it wait until that much is free.
 
@@ -422,7 +422,7 @@ Takes `o` (`{ command: string; cause?: "limit" | "slice"; limitBytes: n…`); re
 
 ### admitsRun
 
-*Exported Function* · [project.ts:272–275](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L272-L275)
+*Exported Function* · [project.ts:272–275](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L272-L275)
 
 Pure. Whether a run reserving `bytes` may start: at once when nothing runs and no run asked before it; else when what runs take, its reservation and the reservation of the run that has waited longest fit the share runs have, so a large run is not passed over forever; and when it has waited past the box's bound with no run ahead of it.
 
@@ -434,7 +434,7 @@ Returns true when the o's ahead is missing and the o's running is 0 or `o.overdu
 
 ### heldByRuns
 
-*Exported Function* · [project.ts:282–284](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L282-L284)
+*Exported Function* · [project.ts:282–284](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L282-L284)
 
 Pure. What runs take of the share they have between them: each run what it reserved or what it holds, whichever is more, since a run that grew past its reservation cannot give that back to a newcomer; and never less than the slice they all sit in holds, setups and what no reservation names included.
 
@@ -446,7 +446,7 @@ Takes the larger of `sliceHolds` and `runs.reduce((sum, run) => sum + Math.max(r
 
 ### SHIMMED
 
-*Exported Function* · [project.ts:286](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L286)
+*Exported Function* · [project.ts:286](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L286)
 
 Returns `["pnpm", "npx", "pnpx", "vsr"]`.
 
@@ -454,7 +454,7 @@ Sets the shimmed (`SHIMMED`) to `["pnpm", "npx", "pnpx", "vsr"]`.
 
 ### pnpmSubcommand
 
-*Exported Function* · [project.ts:311–320](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L311-L320)
+*Exported Function* · [project.ts:311–320](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L311-L320)
 
 The first positional argument of a pnpm command line.
 
@@ -475,7 +475,7 @@ Takes `args` (list of text); returns `{ name: string | null; index: number; }`.
 
 ### scriptOf
 
-*Exported Function* · [project.ts:355–365](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L355-L365)
+*Exported Function* · [project.ts:355–365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L355-L365)
 
 The name `commands` overrides are looked up by.
 
@@ -537,7 +537,7 @@ Returns `pnpmScript(args).name`.
 
 ### route
 
-*Exported Function* · [project.ts:368–383](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L368-L383)
+*Exported Function* · [project.ts:368–383](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L368-L383)
 
 Pure. Decides where one shimmed invocation runs, given the project's requirements lookup.
 
@@ -601,7 +601,7 @@ flowchart TD
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`RunnerCommand`** | type | `(typeof RUNNER_COMMANDS)[number]` | [project.ts:291](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L291) |
+| **`RunnerCommand`** | type | `(typeof RUNNER_COMMANDS)[number]` | [project.ts:291](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L291) |
 
 :::
 
@@ -609,7 +609,7 @@ flowchart TD
 
 #### isRecord
 
-*Internal Helper* · [project.ts:102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L102)
+*Internal Helper* · [project.ts:102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L102)
 
 Takes `value`; returns yes/no flag.
 
@@ -617,7 +617,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 #### isLimit
 
-*Internal Helper* · [project.ts:107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L107)
+*Internal Helper* · [project.ts:107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L107)
 
 Takes `key` (text); returns yes/no flag.
 
@@ -625,7 +625,7 @@ Delegates to `Object.hasOwn(LIMITS, key)`.
 
 #### positive
 
-*Internal Helper* · [project.ts:111–114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L111-L114)
+*Internal Helper* · [project.ts:111–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L111-L114)
 
 Takes `value`, `field` (text), `source` (text), and `max` (number); returns number.
 
@@ -633,7 +633,7 @@ Throws an error (`${source}.${field} must be a number between 0 and ${max}`) if 
 
 #### strings
 
-*Internal Helper* · [project.ts:116–121](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L116-L121)
+*Internal Helper* · [project.ts:116–121](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L116-L121)
 
 Takes `value`, `field` (text), `source` (text), and optional `check` (function returning yes/no flag); returns list of text.
 
@@ -641,7 +641,7 @@ Throws an error if the value is not an array or `!value.every((item) => typeof i
 
 #### relativeGlob
 
-*Internal Helper* · [project.ts:123](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L123)
+*Internal Helper* · [project.ts:123](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L123)
 
 Takes `item` (text); returns yes/no flag.
 
@@ -649,7 +649,7 @@ Returns whether the item does not start with "/" and `!item.split("/").includes(
 
 #### matches
 
-*Internal Helper* · [project.ts:209](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L209)
+*Internal Helper* · [project.ts:209](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L209)
 
 Takes `globs` (list of text) and `file` (text); returns yes/no flag.
 
@@ -657,7 +657,7 @@ Checks whether any item in the globs satisfies `path.matchesGlob(file, glob)`.
 
 #### isRunnerCommand
 
-*Internal Helper* · [project.ts:292](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L292)
+*Internal Helper* · [project.ts:292](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L292)
 
 Takes `name` (optional text); returns yes/no flag.
 
@@ -665,7 +665,7 @@ Checks whether any item in the runner commands (`RUNNER_COMMANDS`) satisfies the
 
 #### pnpmScript
 
-*Internal Helper* · [project.ts:323–328](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L323-L328)
+*Internal Helper* · [project.ts:323–328](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L323-L328)
 
 The script a pnpm command line runs, by name or through `run`, and its position.
 
@@ -675,7 +675,7 @@ Calls `pnpmSubcommand(args)` (The first positional argument of a pnpm command li
 
 #### afterEnv
 
-*Internal Helper* · [project.ts:334–344](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L334-L344)
+*Internal Helper* · [project.ts:334–344](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L334-L344)
 
 The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` splits its value into words of it.
 
@@ -696,7 +696,7 @@ Takes `args` (list of text); returns list of text.
 
 #### programScript
 
-*Internal Helper* · [project.ts:347–352](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L347-L352)
+*Internal Helper* · [project.ts:347–352](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/project.ts#L347-L352)
 
 The name of a program's command line, through `env` and into the shimmed tools it runs: `env -u X pnpm verify` is `verify`.
 

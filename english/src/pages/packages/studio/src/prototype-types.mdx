@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # prototype-types.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/prototype-types.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts","kind":"TypeScript","revision":"f117d86fe79f","exportedCount":12,"internalCount":0,"uiCount":0,"testCount":14,"usedBy":[{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["PrototypeFile","PrototypeNote"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["ParentToProtoMessage","PctPoint","ProtoMode","ProtoNoteMutationResult","ProtoNoteOp"]},{"relFile":"packages/studio/src/prototypes.ts","route":"/packages/studio/src/prototypes","symbols":["PctPoint","ProtoNoteMutationResult","PrototypeFile","PrototypeNote","PrototypesSnapshot"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/prototype-types.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts","kind":"TypeScript","revision":"f117d86fe79f","exportedCount":12,"internalCount":0,"uiCount":0,"testCount":14,"usedBy":[{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["PrototypeFile","PrototypeNote"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["ParentToProtoMessage","PctPoint","ProtoMode","ProtoNoteMutationResult","ProtoNoteOp"]},{"relFile":"packages/studio/src/prototypes.ts","route":"/packages/studio/src/prototypes","symbols":["PctPoint","ProtoNoteMutationResult","PrototypeFile","PrototypeNote","PrototypesSnapshot"]}]}} />
 
 ## Architecture
 
@@ -60,7 +60,7 @@ classDiagram
 
 ### PrototypeFile
 
-*Data Shape* · [prototype-types.ts:6–11](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L6-L11)
+*Data Shape* · [prototype-types.ts:6–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L6-L11)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -71,7 +71,7 @@ classDiagram
 
 ### PrototypeNote
 
-*Data Shape* · [prototype-types.ts:13–22](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L13-L22)
+*Data Shape* · [prototype-types.ts:13–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L13-L22)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -86,7 +86,7 @@ classDiagram
 
 ### PrototypesSnapshot
 
-*Data Shape* · [prototype-types.ts:24–33](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L24-L33)
+*Data Shape* · [prototype-types.ts:24–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L24-L33)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -101,7 +101,7 @@ classDiagram
 
 ### ProtoNoteMutationResult
 
-*Data Shape* · [prototype-types.ts:49–52](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L49-L52)
+*Data Shape* · [prototype-types.ts:49–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L49-L52)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -110,7 +110,7 @@ classDiagram
 
 ### ProtoPin
 
-*Data Shape* · [prototype-types.ts:54–61](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L54-L61)
+*Data Shape* · [prototype-types.ts:54–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L54-L61)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -125,13 +125,13 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`PctPoint`** | type | `[number, number]` | [prototype-types.ts:1](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L1) |
-| **`PrototypeViewport`** | type | `"m"` | [prototype-types.ts:2](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L2) |
-| **`ProtoMode`** | type | "interact" or "comment" | [prototype-types.ts:3](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L3) |
-| **`ProtoTheme`** | type | "light" or "dark" | [prototype-types.ts:4](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L4) |
-| **`ProtoNoteOp`** | type | `{ readonly op: "add"; readonly file: string; readonly xy: PctPoint; readonly sel?: stri… \| { readonly op: "edit"; readonly id: string; readonly note: string } \| { readonly op: "delete"; readonly id: string }` | [prototype-types.ts:35–47](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L35-L47) |
-| **`ProtoToParentMessage`** | type | `{ readonly type: "vs-proto:ready"; readonly file: string; readonly title: string } \| { readonly type: "vs-proto:pick"; readonly token: string; readonly file: string; readon… \| { readonly type: "vs-proto:selectPin"; readonly token: string; readonly id: string }` | [prototype-types.ts:63–74](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L63-L74) |
-| **`ParentToProtoMessage`** | type | `{ readonly type: "vs-proto:sync"; readonly token: string; readonly mode: ProtoMode; rea… \| { readonly type: "vs-proto:focus"; readonly token: string; readonly id: string; readonl…` | [prototype-types.ts:76–90](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/prototype-types.ts#L76-L90) |
+| **`PctPoint`** | type | `[number, number]` | [prototype-types.ts:1](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L1) |
+| **`PrototypeViewport`** | type | `"m"` | [prototype-types.ts:2](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L2) |
+| **`ProtoMode`** | type | "interact" or "comment" | [prototype-types.ts:3](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L3) |
+| **`ProtoTheme`** | type | "light" or "dark" | [prototype-types.ts:4](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L4) |
+| **`ProtoNoteOp`** | type | `{ readonly op: "add"; readonly file: string; readonly xy: PctPoint; readonly sel?: stri… \| { readonly op: "edit"; readonly id: string; readonly note: string } \| { readonly op: "delete"; readonly id: string }` | [prototype-types.ts:35–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L35-L47) |
+| **`ProtoToParentMessage`** | type | `{ readonly type: "vs-proto:ready"; readonly file: string; readonly title: string } \| { readonly type: "vs-proto:pick"; readonly token: string; readonly file: string; readon… \| { readonly type: "vs-proto:selectPin"; readonly token: string; readonly id: string }` | [prototype-types.ts:63–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L63-L74) |
+| **`ParentToProtoMessage`** | type | `{ readonly type: "vs-proto:sync"; readonly token: string; readonly mode: ProtoMode; rea… \| { readonly type: "vs-proto:focus"; readonly token: string; readonly id: string; readonl…` | [prototype-types.ts:76–90](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L76-L90) |
 
 ## Related tests
 

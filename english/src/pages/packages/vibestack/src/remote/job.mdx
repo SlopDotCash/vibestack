@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # job.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/job.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts","kind":"TypeScript","revision":"86fa3e796e4c","exportedCount":43,"internalCount":18,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/adopt.ts","route":"/packages/vibestack/src/remote/adopt","symbols":["isLive","readJob","runsDir","sweepJobs"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["BOAT_ON"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["BOAT_ON","JobInfo","Journal","Lifetime","PREPARE_MS"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["BOAT_ON","JobListing"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["JobListing"]},{"relFile":"packages/vibestack/src/remote/project.ts","route":"/packages/vibestack/src/remote/project","symbols":["Lifetime"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/job.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts","kind":"TypeScript","revision":"86fa3e796e4c","exportedCount":43,"internalCount":18,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/adopt.ts","route":"/packages/vibestack/src/remote/adopt","symbols":["isLive","readJob","runsDir","sweepJobs"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["BOAT_ON"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["BOAT_ON","JobInfo","Journal","Lifetime","PREPARE_MS"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["BOAT_ON","JobListing"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["JobListing"]},{"relFile":"packages/vibestack/src/remote/project.ts","route":"/packages/vibestack/src/remote/project","symbols":["Lifetime"]}]}} />
 
 ## Architecture
 
@@ -71,7 +71,7 @@ classDiagram
 
 ### JobClock
 
-*Data Shape* · [job.ts:32–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L32-L48)
+*Data Shape* · [job.ts:32–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L32-L48)
 
 Everything [`judge`](#judge) reads, from the owner's counters.
 
@@ -88,7 +88,7 @@ Everything [`judge`](#judge) reads, from the owner's counters.
 
 ### JournalEntry
 
-*Data Shape* · [job.ts:91](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L91)
+*Data Shape* · [job.ts:91](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L91)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -97,7 +97,7 @@ Everything [`judge`](#judge) reads, from the owner's counters.
 
 ### Journal
 
-*Data Shape* · [job.ts:98–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L98-L107)
+*Data Shape* · [job.ts:98–107](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L98-L107)
 
 The frames of one job on disk, numbered as on the wire: the only replay store. Output frames beyond `limit` bytes are dropped from the middle, keeping the first eighth and the newest; every other frame is kept.
 
@@ -111,7 +111,7 @@ The frames of one job on disk, numbered as on the wire: the only replay store. O
 
 ### JobInfo
 
-*Data Shape* · [job.ts:258–267](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L258-L267)
+*Data Shape* · [job.ts:258–267](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L258-L267)
 
 What a job is, fixed by its start. `client` is the client that started it.
 
@@ -128,7 +128,7 @@ What a job is, fixed by its start. `client` is the client that started it.
 
 ### JobListing
 
-*Data Shape* · [job.ts:282–289](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L282-L289)
+*Data Shape* · [job.ts:282–289](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L282-L289)
 
 One line of `vibestack-remote runs`.
 
@@ -143,7 +143,7 @@ One line of `vibestack-remote runs`.
 
 ### WorktreeAt
 
-*Data Shape* · [job.ts:503](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L503)
+*Data Shape* · [job.ts:503](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L503)
 
 What a box worktree holds: the laptop state last moved into it (`tree` is its files), the result that laptop said it had applied (`delivered`), and the jobs that took these files and run on them ([`runs`](#runs)).
 
@@ -158,19 +158,19 @@ What a box worktree holds: the laptop state last moved into it (`tree` is its fi
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`Lifetime`** | type | How a job ends when nobody ends it. Derived from `watch`. (`{ readonly kind: "result"; readonly ceilingMs: number; readonly stallMs: number } \| { readonly kind: "service"; readonly orphanMs: number }`) | [job.ts:25–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L25-L29) |
-| **`StopReason`** | type | `orphaned`: no client confirmed the job, or a dev server's client stayed away. `unclaimed`: it waited for a client's files with no client there. `preparing`: the box did not get to the command in PREPARE_MS. `ceiling`, `stalled`: the command ran too long, or did nothing. `listening`: a server nobody can reach. (`"orphaned" \| "unclaimed" \| "preparing" \| "ceiling" \| "stalled" \| "listening"`) | [job.ts:55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L55) |
-| **`Verdict`** | type | `{ readonly kind: "go" } \| { readonly kind: "stop"; readonly reason: StopReason }` | [job.ts:56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L56) |
-| **`JobState`** | type | `info` is null until the start frame arrives. (`{ readonly s: "live"; readonly startedAt: number; readonly pid: number; readonly boot: … \| { readonly s: "finished"; readonly startedAt: number; readonly at: number; readonly exi…`) | [job.ts:270–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L270-L279) |
-| **`StopWhy`** | type | Why another process signals a job's owner: to stop it, or (`moved`) to tell it a start moved its worktree to other files. ("cancelled", "superseded", or "moved") | [job.ts:292](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L292) |
-| **`Replacing`** | type | What of a start decides which older jobs it replaces. (`Pick<JobInfo, "key" \| "cwd" \| "script" \| "argv" \| "tree" \| "kind">`) | [job.ts:425](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L425) |
-| **`StayedOnBy`** | type | Who keeps the box on: the box itself, or only the heartbeat of a connected client. ("self" or "laptop") | [job.ts:544](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L544) |
+| **`Lifetime`** | type | How a job ends when nobody ends it. Derived from `watch`. (`{ readonly kind: "result"; readonly ceilingMs: number; readonly stallMs: number } \| { readonly kind: "service"; readonly orphanMs: number }`) | [job.ts:25–29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L25-L29) |
+| **`StopReason`** | type | `orphaned`: no client confirmed the job, or a dev server's client stayed away. `unclaimed`: it waited for a client's files with no client there. `preparing`: the box did not get to the command in PREPARE_MS. `ceiling`, `stalled`: the command ran too long, or did nothing. `listening`: a server nobody can reach. (`"orphaned" \| "unclaimed" \| "preparing" \| "ceiling" \| "stalled" \| "listening"`) | [job.ts:55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L55) |
+| **`Verdict`** | type | `{ readonly kind: "go" } \| { readonly kind: "stop"; readonly reason: StopReason }` | [job.ts:56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L56) |
+| **`JobState`** | type | `info` is null until the start frame arrives. (`{ readonly s: "live"; readonly startedAt: number; readonly pid: number; readonly boot: … \| { readonly s: "finished"; readonly startedAt: number; readonly at: number; readonly exi…`) | [job.ts:270–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L270-L279) |
+| **`StopWhy`** | type | Why another process signals a job's owner: to stop it, or (`moved`) to tell it a start moved its worktree to other files. ("cancelled", "superseded", or "moved") | [job.ts:292](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L292) |
+| **`Replacing`** | type | What of a start decides which older jobs it replaces. (`Pick<JobInfo, "key" \| "cwd" \| "script" \| "argv" \| "tree" \| "kind">`) | [job.ts:425](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L425) |
+| **`StayedOnBy`** | type | Who keeps the box on: the box itself, or only the heartbeat of a connected client. ("self" or "laptop") | [job.ts:544](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L544) |
 
 ## Public API
 
 ### PREPARE_MS
 
-*Exported Function* · [job.ts:59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L59)
+*Exported Function* · [job.ts:59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L59)
 
 What a check may spend before its command starts: history, setup, provision, the wait for the worktree and for memory. Its `timeoutMinutes` count from the command's start.
 
@@ -182,7 +182,7 @@ Sets the prepare milliseconds (`PREPARE_MS`) to `3 * 60 * 60_000`.
 
 ### LISTENER_MS
 
-*Exported Function* · [job.ts:61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L61)
+*Exported Function* · [job.ts:61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L61)
 
 A command that is not watched, listens on a port and has no client is a server nobody can reach: it gets this long to do something, when its stall window is longer.
 
@@ -192,7 +192,7 @@ Sets the listener milliseconds (`LISTENER_MS`) to `10 * 60_000`.
 
 ### stallCpuMs
 
-*Exported Function* · [job.ts:63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L63)
+*Exported Function* · [job.ts:63](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L63)
 
 The CPU time a job's processes must use within its stall window to count as working: 2% of one core, so the timers of a hung process never do.
 
@@ -204,7 +204,7 @@ Takes the larger of `1000` and `stallMs / 50`.
 
 ### judge
 
-*Exported Function* · [job.ts:69–84](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L69-L84)
+*Exported Function* · [job.ts:69–84](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L69-L84)
 
 Pure. The whole policy for when a job is stopped without being asked.
 
@@ -257,7 +257,7 @@ Branches on the lifetime's kind:
 
 ### openJournal
 
-*Exported Function* · [job.ts:114–215](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L114-L215)
+*Exported Function* · [job.ts:114–215](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L114-L215)
 
 Opens (or creates) the journal in `dir`; a torn last line from a crash is cut off.
 
@@ -388,7 +388,7 @@ flowchart TD
 
 ### bootId
 
-*Exported Function* · [job.ts:238](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L238)
+*Exported Function* · [job.ts:238](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L238)
 
 ------------------------------------------------------------- jobs on disk
 
@@ -398,7 +398,7 @@ flowchart TD
 
 ### runs
 
-*Exported Function* · [job.ts:250](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L250)
+*Exported Function* · [job.ts:250](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L250)
 
 Whether `pid` is a process of the run `runId`: its owner, or the relay that starts it. Another process that got the pid later is not.
 
@@ -408,7 +408,7 @@ Delegates to `argvOf(pid).includes(runId)`.
 
 ### JOIN_FINISHED_MS
 
-*Exported Function* · [job.ts:255](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L255)
+*Exported Function* · [job.ts:255](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L255)
 
 A finished job no client took is joined by a start of the same command on the same files for this long; later that start runs anew.
 
@@ -420,13 +420,13 @@ Sets the join finished milliseconds (`JOIN_FINISHED_MS`) to `60 * 60_000`.
 
 ### runsDir
 
-*Exported Function* · [job.ts:296](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L296)
+*Exported Function* · [job.ts:296](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L296)
 
 Builds a temporary path alongside the destination.
 
 ### jobDir
 
-*Exported Function* · [job.ts:297](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L297)
+*Exported Function* · [job.ts:297](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L297)
 
 Takes `runId` (text).
 
@@ -434,7 +434,7 @@ Builds a temporary path alongside the destination.
 
 ### readJob
 
-*Exported Function* · [job.ts:304–309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L304-L309)
+*Exported Function* · [job.ts:304–309](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L304-L309)
 
 Takes `runId` (text); returns `JobState` or none.
 
@@ -446,7 +446,7 @@ Takes `runId` (text); returns `JobState` or none.
 
 ### writeJob
 
-*Exported Function* · [job.ts:311–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L311-L313)
+*Exported Function* · [job.ts:311–313](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L311-L313)
 
 Takes `runId` (text) and `state` (`JobState`).
 
@@ -456,7 +456,7 @@ Calls `writeAtomically(path.join(jobDir(runId), "job.json"), JSON.stringify(stat
 
 ### OWED_MS
 
-*Exported Function* · [job.ts:320](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L320)
+*Exported Function* · [job.ts:320](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L320)
 
 A client that followed a job and left it, or lost its link, is expected back for this long: until then another client taking the exit does not forget the job, and such a client still collects it by its id.
 
@@ -466,7 +466,7 @@ Sets the owed milliseconds (`OWED_MS`) to `10 * 60_000`.
 
 ### isLive
 
-*Exported Function* · [job.ts:325](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L325)
+*Exported Function* · [job.ts:325](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L325)
 
 Takes `runId` (text) and `state` (`JobState` or none); returns yes/no flag.
 
@@ -474,7 +474,7 @@ Returns whether the state's s is "live" and the state's boot is `bootId()` and `
 
 ### findJob
 
-*Exported Function* · [job.ts:345–352](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L345-L352)
+*Exported Function* · [job.ts:345–352](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L345-L352)
 
 The job a start with `job` joins: one that is live, or finished within JOIN_FINISHED_MS with a result no client has taken, on the files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every retry is a new client, so one agent that detached and came back would otherwise be served the same result again; the clients still owed it collect it by its id.
 
@@ -514,7 +514,7 @@ Returns nothing (`null`).
 
 ### claimJob
 
-*Exported Function* · [job.ts:355–369](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L355-L369)
+*Exported Function* · [job.ts:355–369](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L355-L369)
 
 Names `runId` as the job for `job`; false when another start named one first.
 
@@ -556,7 +556,7 @@ Tries the following:
 
 ### collected
 
-*Exported Function* · [job.ts:376–384](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L376-L384)
+*Exported Function* · [job.ts:376–384](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L376-L384)
 
 A client took a finished job's exit: forgets the job unless other clients that followed it may still come back for it.
 
@@ -566,7 +566,7 @@ Delegates to `withLock(`$\{jobDir(runId)\}.collect.lock`, () => { const state = 
 
 ### forgetJob
 
-*Exported Function* · [job.ts:387–391](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L387-L391)
+*Exported Function* · [job.ts:387–391](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L387-L391)
 
 Removes a job and its key: a client took its result, or nobody can want it.
 
@@ -582,7 +582,7 @@ Takes `runId` (text).
 
 ### buryJob
 
-*Exported Function* · [job.ts:394–397](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L394-L397)
+*Exported Function* · [job.ts:394–397](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L394-L397)
 
 Forgets a job the box stopped, leaving one line for a client that comes back for it by its id.
 
@@ -592,7 +592,7 @@ Calls `forgetJob(runId)` (Removes a job and its key: a client took its result, o
 
 ### epitaph
 
-*Exported Function* · [job.ts:400–402](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L400-L402)
+*Exported Function* · [job.ts:400–402](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L400-L402)
 
 Why the box stopped and forgot the job `runId`; null when it did not.
 
@@ -602,7 +602,7 @@ Takes `runId` (text); returns text or none.
 
 ### jobsOf
 
-*Exported Function* · [job.ts:414–422](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L414-L422)
+*Exported Function* · [job.ts:414–422](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L414-L422)
 
 This worktree's live jobs and the finished ones no client has collected, oldest first.
 
@@ -612,7 +612,7 @@ Sorts `listJobs() .filter(({ runId, state }) => state.info?.key === key && (stat
 
 ### replaces
 
-*Exported Function* · [job.ts:435–439](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L435-L439)
+*Exported Function* · [job.ts:435–439](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L435-L439)
 
 Pure. Whether the start `next` replaces the live job `job`, which has no linked client: never unless both are of one worktree, directory and kind. A check replaces the same command on other files: its result would describe files that have changed. A dev server replaces every server of its script, whatever its files and arguments: the ports and memory an abandoned one holds are the new one's.
 
@@ -622,7 +622,7 @@ Returns false if the job's key is not the next's key or the job's working direct
 
 ### superseded
 
-*Exported Function* · [job.ts:445–451](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L445-L451)
+*Exported Function* · [job.ts:445–451](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L445-L451)
 
 The live jobs with no linked client that the start `next`, running as `self`, replaces. A job whose worktree another start moved runs on a mix of files, which no start's tree names: the same command replaces it whatever its files.
 
@@ -632,7 +632,7 @@ Delegates to `listJobs().flatMap(({ runId, state }) => { if (runId === self || s
 
 ### stopJob
 
-*Exported Function* · [job.ts:454–474](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L454-L474)
+*Exported Function* · [job.ts:454–474](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L454-L474)
 
 Asks a live job's owner to stop, saying why; a finished job is forgotten. False: no such job.
 
@@ -704,7 +704,7 @@ flowchart TD
 
 ### stopWhy
 
-*Exported Function* · [job.ts:476–481](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L476-L481)
+*Exported Function* · [job.ts:476–481](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L476-L481)
 
 Takes `runId` (text); returns [`StopWhy`](#stopwhy).
 
@@ -716,7 +716,7 @@ Takes `runId` (text); returns [`StopWhy`](#stopwhy).
 
 ### sweepJobs
 
-*Exported Function* · [job.ts:484–495](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L484-L495)
+*Exported Function* · [job.ts:484–495](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L484-L495)
 
 Forgets finished jobs nobody collected, jobs a restart ended and the lines stopped jobs left, after KEEP_MS.
 
@@ -765,7 +765,7 @@ Walks through each name in the left:
 
 ### worktreeAt
 
-*Exported Function* · [job.ts:507–514](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L507-L514)
+*Exported Function* · [job.ts:507–514](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L507-L514)
 
 Takes `key` (text); returns [`WorktreeAt`](#worktreeat) or none.
 
@@ -777,7 +777,7 @@ Takes `key` (text); returns [`WorktreeAt`](#worktreeat) or none.
 
 ### moveWorktree
 
-*Exported Function* · [job.ts:523–536](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L523-L536)
+*Exported Function* · [job.ts:523–536](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L523-L536)
 
 Records that the job `runId` moved the worktree `key` to `to`; call it under the worktree's lock, with the move. When these are other files than the worktree held, the jobs that ran on those lose their key, so no start joins a job whose result would describe files it did not start on, and each live check is told (`moved`): it goes on, on a mix of both, and its files are not brought back. Only a newer start of the same command stops it ([`superseded`](#superseded)).
 
@@ -834,7 +834,7 @@ Calls `writeAtomically(atFile(key), JSON.stringify({ ...to, runs: [...riding, ru
 
 ### BOAT_ON
 
-*Exported Function* · [job.ts:541](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L541)
+*Exported Function* · [job.ts:541](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L541)
 
 The states in which boat reports a sandbox on: asked by the laptop, and by the sandbox about itself.
 
@@ -844,7 +844,7 @@ Sets the boat on (`BOAT_ON`) to `/running|ready|idle|provisioned/i`.
 
 ### keepOn
 
-*Exported Function* · [job.ts:571–593](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L571-L593)
+*Exported Function* · [job.ts:571–593](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L571-L593)
 
 Runs `stayOn.argv` every `everyMs` until `ended` resolves, and once more then, so the box stops `idleMs` after its last job ended. A renewal that fails, or does not answer within [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms), is tried again after a tenth of `everyMs`, for as long as the job lives. `report` hears "laptop" and why when renewals start to fail (a connected client's heartbeat is then all that keeps the box on) and "self" when they work again. Resolves when the last renewal is over. Many owners running it at once is harmless: it sets a remaining lifetime, it does not add to one. The command runs with BOAT_NO_UPDATE=1, so boat's CLI never stops to update itself.
 
@@ -862,7 +862,7 @@ Returns `new Promise((resolve) => { let over = false; let failing = false; let t
 
 #### Slot
 
-*Data Shape* · [job.ts:109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L109)
+*Data Shape* · [job.ts:109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L109)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -877,7 +877,7 @@ Returns `new Promise((resolve) => { let over = false; let failing = false; let t
 
 #### stop
 
-*Internal Helper* · [job.ts:66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L66)
+*Internal Helper* · [job.ts:66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L66)
 
 Takes `reason` (`StopReason`); returns `Verdict`.
 
@@ -885,7 +885,7 @@ Returns a `"stop"` record with `reason`.
 
 #### index
 
-*Internal Helper* · [job.ts:217–229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L217-L229)
+*Internal Helper* · [job.ts:217–229](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L217-L229)
 
 Takes `text` (text); returns list of [`Slot`](#slot).
 
@@ -902,7 +902,7 @@ Takes `text` (text); returns list of [`Slot`](#slot).
 
 #### newlines
 
-*Internal Helper* · [job.ts:231–234](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L231-L234)
+*Internal Helper* · [job.ts:231–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L231-L234)
 
 Takes `line` (text); returns number.
 
@@ -910,13 +910,13 @@ Sets the data to `(JSON.parse(line) as { data?: unknown }).data`, then returns w
 
 #### PROC
 
-*Internal Helper* · [job.ts:240](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L240)
+*Internal Helper* · [job.ts:240](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L240)
 
 Checks whether `"/proc/self/cmdline"` exists.
 
 #### argvOf
 
-*Internal Helper* · [job.ts:243–247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L243-L247)
+*Internal Helper* · [job.ts:243–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L243-L247)
 
 The arguments a running process was started with, none when it is gone; from `ps` where there is no /proc (a test on macOS).
 
@@ -929,13 +929,13 @@ Takes `pid` (number); returns list of text.
 
 #### root
 
-*Internal Helper* · [job.ts:295](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L295)
+*Internal Helper* · [job.ts:295](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L295)
 
 Builds a temporary path alongside the destination.
 
 #### byJob
 
-*Internal Helper* · [job.ts:298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L298)
+*Internal Helper* · [job.ts:298](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L298)
 
 Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)).
 
@@ -943,7 +943,7 @@ Builds a temporary path alongside the destination.
 
 #### movedMark
 
-*Internal Helper* · [job.ts:299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L299)
+*Internal Helper* · [job.ts:299](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L299)
 
 Takes `runId` (text).
 
@@ -951,13 +951,13 @@ Builds a temporary path alongside the destination.
 
 #### stoppedDir
 
-*Internal Helper* · [job.ts:300](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L300)
+*Internal Helper* · [job.ts:300](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L300)
 
 Builds a temporary path alongside the destination.
 
 #### writeAtomically
 
-*Internal Helper* · [job.ts:302](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L302)
+*Internal Helper* · [job.ts:302](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L302)
 
 Takes `file` (text) and `body` (text).
 
@@ -965,7 +965,7 @@ Delegates to `writeFileAtomically(file, body, { dirMode: 0o700 })`.
 
 #### expired
 
-*Internal Helper* · [job.ts:323](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L323)
+*Internal Helper* · [job.ts:323](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L323)
 
 A finished job whose exit a client took more than OWED_MS ago: nobody is owed it any more.
 
@@ -975,7 +975,7 @@ Returns whether the state's s is "finished" and the state's collected at is a nu
 
 #### onItsFiles
 
-*Internal Helper* · [job.ts:332–337](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L332-L337)
+*Internal Helper* · [job.ts:332–337](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L332-L337)
 
 Whether a job still stands for its key: the box worktree holds the files it started on and has held them since. A job that has not moved the worktree to its files yet stands for them until it does, and so does a live one whose start frame has not arrived: the key it was claimed for names those files.
 
@@ -985,7 +985,7 @@ Returns false if `fs.existsSync(movedMark(runId))`, returns state.s === "live if
 
 #### forgetKey
 
-*Internal Helper* · [job.ts:371–373](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L371-L373)
+*Internal Helper* · [job.ts:371–373](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L371-L373)
 
 Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)) and `runId` (text).
 
@@ -993,7 +993,7 @@ Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)) and `runId` (text)
 
 #### listJobs
 
-*Internal Helper* · [job.ts:404–411](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L404-L411)
+*Internal Helper* · [job.ts:404–411](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L404-L411)
 
 Returns list of `{ readonly runId: string; readonly state: JobState; }`.
 
@@ -1003,7 +1003,7 @@ Returns list of `{ readonly runId: string; readonly state: JobState; }`.
 
 #### sameArgv
 
-*Internal Helper* · [job.ts:427](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L427)
+*Internal Helper* · [job.ts:427](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L427)
 
 Takes `a` (list of text) and `b` (list of text); returns yes/no flag.
 
@@ -1011,7 +1011,7 @@ Returns `a.length === b.length && a.every((arg, i) => arg === b[i])`.
 
 #### atFile
 
-*Internal Helper* · [job.ts:505](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L505)
+*Internal Helper* · [job.ts:505](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L505)
 
 Takes `key` (text).
 
@@ -1019,7 +1019,7 @@ Builds a temporary path alongside the destination.
 
 #### renew
 
-*Internal Helper* · [job.ts:547–558](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L547-L558)
+*Internal Helper* · [job.ts:547–558](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/job.ts#L547-L558)
 
 One run of the stay-on command, stopped after [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms): null when it worked, else why it did not.
 

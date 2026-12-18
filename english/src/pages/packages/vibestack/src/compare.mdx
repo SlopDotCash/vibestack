@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # compare.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/compare.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts","kind":"TypeScript","revision":"c5bbbba5d30d","exportedCount":6,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["compileScratchSpecs","copyLocalImports"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runCompareCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runCompareCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/compare.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts","kind":"TypeScript","revision":"c5bbbba5d30d","exportedCount":6,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["compileScratchSpecs","copyLocalImports"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runCompareCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runCompareCommand"]}]}} />
 
 ## Architecture
 
@@ -49,7 +49,7 @@ flowchart LR
 
 ### CompareOptions
 
-*Data Shape* · [compare.ts:19–33](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L19-L33)
+*Data Shape* · [compare.ts:19–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L19-L33)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -63,7 +63,7 @@ flowchart LR
 
 ### CompareResult
 
-*Data Shape* · [compare.ts:35–49](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L35-L49)
+*Data Shape* · [compare.ts:35–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L35-L49)
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -78,7 +78,7 @@ flowchart LR
 
 ### copyLocalImports
 
-*Exported Function* · [compare.ts:69–98](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L69-L98)
+*Exported Function* · [compare.ts:69–98](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L69-L98)
 
 Takes `specText` (text), [`srcDir`](/packages/vibestack/scripts/build#srcdir) (optional text), `destFileDir` (text), optional `seen` (set of text), and optional `specRootBound` (text).
 
@@ -134,7 +134,7 @@ Walks through each `m` in `specText.matchAll(/\bimport\s+[\w.*]+(?:\s+as\s+\w+)?
 
 ### compileScratchSpecs
 
-*Exported Function* · [compare.ts:246–257](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L246-L257)
+*Exported Function* · [compare.ts:246–257](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L246-L257)
 
 Takes `scratch` (text); asynchronously returns `{ specs: ReturnType<typeof readSpecs>; models: Map<string, Model>; memory: Memory; }`.
 
@@ -180,7 +180,7 @@ Returns `specs`, `models`, and `memory`.
 
 ### compareSpecs
 
-*Exported Function* · [compare.ts:414–538](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L414-L538)
+*Exported Function* · [compare.ts:414–538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L414-L538)
 
 Takes `specAPath` (text), `specBPath` (text), and optional `opts` ([`CompareOptions`](#compareoptions)); asynchronously returns [`CompareResult`](#compareresult).
 
@@ -279,7 +279,7 @@ flowchart TD
 
 ### runCompareCommand
 
-*Exported Function* · [compare.ts:540–586](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L540-L586)
+*Exported Function* · [compare.ts:540–586](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L540-L586)
 
 Takes `args` (list of text) and optional `cwd`; asynchronously returns number.
 
@@ -348,7 +348,7 @@ Iterates over entries and validates conditions across 13 steps.
 
 #### PRIMITIVE_DAFNY
 
-*Configuration Table* · [compare.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L51)
+*Configuration Table* · [compare.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L51)
 
 | Key | Value |
 | :--- | :--- |
@@ -358,7 +358,7 @@ Iterates over entries and validates conditions across 13 steps.
 
 #### TRIED_QUINT
 
-*Configuration Table* · [compare.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L52)
+*Configuration Table* · [compare.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L52)
 
 | Key | Value |
 | :--- | :--- |
@@ -368,7 +368,7 @@ Iterates over entries and validates conditions across 13 steps.
 
 #### loadSpecSource
 
-*Internal Helper* · [compare.ts:54–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L54-L67)
+*Internal Helper* · [compare.ts:54–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L54-L67)
 
 Takes `specRef` (text) and `cwd` (text); returns `{ text: string; dir?: string; label: string; }`.
 
@@ -384,7 +384,7 @@ Takes `specRef` (text) and `cwd` (text); returns `{ text: string; dir?: string; 
 
 #### spellInAlias
 
-*Internal Helper* · [compare.ts:100–102](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L100-L102)
+*Internal Helper* · [compare.ts:100–102](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L100-L102)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `alias` (text), and `t` (`Json`); returns text.
 
@@ -392,7 +392,7 @@ Delegates to `model.ir.types.qType(t).replace(/^M::/g, `$\{alias\}::`).replace(/
 
 #### dafnyTypeInPrefix
 
-*Internal Helper* · [compare.ts:104–118](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L104-L118)
+*Internal Helper* · [compare.ts:104–118](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L104-L118)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `prefix` (text), and `t` (`Json`); returns text.
 
@@ -448,7 +448,7 @@ flowchart TD
 
 #### sameExternalType
 
-*Internal Helper* · [compare.ts:120–124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L120-L124)
+*Internal Helper* · [compare.ts:120–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L120-L124)
 
 Takes `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `tA` (`Json`), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), and `tB` (`Json`); returns yes/no flag.
 
@@ -456,7 +456,7 @@ Sets the d a to `modelA.ir.types.typedef(tA.name)` when the t a is a const, othe
 
 #### buildEquiv
 
-*Internal Helper* · [compare.ts:126–230](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L126-L230)
+*Internal Helper* · [compare.ts:126–230](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L126-L230)
 
 Takes `lang` ("quint" or "dafny"), `aExpr` (text), `bExpr` (text), `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `tA0` (`Json`), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), `tB0` (`Json`), and optional `depth` (number); returns text.
 
@@ -512,7 +512,7 @@ Takes `lang` ("quint" or "dafny"), `aExpr` (text), `bExpr` (text), `modelA` ([`M
 
 #### paramCompatible
 
-*Internal Helper* · [compare.ts:232–234](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L232-L234)
+*Internal Helper* · [compare.ts:232–234](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L232-L234)
 
 Takes `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `pA` (`Param`), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), and `pB` (`Param`); returns yes/no flag.
 
@@ -520,7 +520,7 @@ Returns whether the p a's name is the p b's name and `modelA.ir.types.shape(pA.t
 
 #### quintSampleFor
 
-*Internal Helper* · [compare.ts:236–244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L236-L244)
+*Internal Helper* · [compare.ts:236–244](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L236-L244)
 
 Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `alias` (text), and `p` (`Param`); returns text.
 
@@ -528,7 +528,7 @@ Finds the entry in the model's exports samples whose name matches ``${p.name}Val
 
 #### makeArgMapper
 
-*Internal Helper* · [compare.ts:259–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L259-L279)
+*Internal Helper* · [compare.ts:259–279](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L259-L279)
 
 Takes `lang` ("quint" or "dafny"), `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), `a` (`Transition`), and `b` (`Transition`); returns function returning text.
 
@@ -545,7 +545,7 @@ Takes `lang` ("quint" or "dafny"), `modelA` ([`Model`](/packages/vibestack/src/g
 
 #### outputEquivExpr
 
-*Internal Helper* · [compare.ts:281–294](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L281-L294)
+*Internal Helper* · [compare.ts:281–294](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L281-L294)
 
 Takes `lang` ("quint" or "dafny"), `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), `a` (`Transition`), `b` (`Transition`), `call1` (text), and `call2` (text); returns text.
 
@@ -553,7 +553,7 @@ If `a.emits` and `b.emits` and `modelA.output` and `modelB.output`, delegates to
 
 #### buildProductQuintHarness
 
-*Internal Helper* · [compare.ts:296–339](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L296-L339)
+*Internal Helper* · [compare.ts:296–339](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L296-L339)
 
 Takes `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), `paired` (list of `{ a: Transition; b: Transition }`), and optional `customEquiv` (text); returns text.
 
@@ -579,7 +579,7 @@ Takes `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `modelB` ([`Model
 
 #### buildProductDafny
 
-*Internal Helper* · [compare.ts:341–403](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L341-L403)
+*Internal Helper* · [compare.ts:341–403](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L341-L403)
 
 Takes `models` (`ReadonlyMap<string, Model>`), `modelA` ([`Model`](/packages/vibestack/src/gen#model)), `modelB` ([`Model`](/packages/vibestack/src/gen#model)), `paired` (list of `{ a: Transition; b: Transition }`), and optional `customDafnyEquiv` (text); returns `{ dfy: string; prelude: Set<string>; }`.
 
@@ -655,7 +655,7 @@ flowchart TD
 
 #### resolveEquivPredicate
 
-*Internal Helper* · [compare.ts:405–412](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/compare.ts#L405-L412)
+*Internal Helper* · [compare.ts:405–412](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/compare.ts#L405-L412)
 
 Takes `equiv` (optional text) and `cwd` (text); returns optional text.
 

@@ -158,10 +158,31 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   test("no Markdown document is added beside the spec trees, skills and fixtures: guidance goes in an existing document, a check or a tool's message", async () => {
     const documents = (await trackedEntries()).map((entry) => entry.file)
       .filter((file) => /\.mdx?$/.test(file) && !/(^|\/)spec\/|^\.agents\/skills\/|^selftest\/fixtures\/|^packages\/vibestack\/src\/std\//.test(file));
-    const pages = new Set([...read("english/vocs.config.ts").matchAll(/"link":\s*"\/([^"]*)"/g)].map(([, route]) => (route || "index") + ".mdx"));
-    const archive = [...pages].sort();
+    const config = read("english/vocs.config.ts");
+    const pages = new Set([...config.matchAll(/"link":\s*"(\/[^"]*)"/g)].map(([, route]) => route));
+    const prefix = "english/src/pages/";
+    const archive = documents.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length)).sort();
     assert.equal(archive.length, 388);
-    assert.equal(hash("sha256", archive.join("\n")), "1208c6df03d3611d418bef82ac7e10d4ae4292c5b851a7d0e84930569fd24f68", "The imported English archive is closed to new pages");
+    assert.equal(hash("sha256", archive.join("\n")), "b2e0ebab6d9ae9b5cc9085319133348581de8e5ebb0e94a75681dc9d66de434f", "The imported English archive is closed to new pages");
+    assert.doesNotMatch(config, /checkDeadlinks:\s*false/);
+    const route = (file: string) => "/" + file.replace(/(^|\/)index\.mdx$/, "").replace(/\.mdx$/, "");
+    assert.deepEqual([...pages].sort(), archive.map(route).sort());
+    for (const file of archive) {
+      const text = read(prefix + file);
+      assert.doesNotMatch(file, /(^|\/)\./);
+      assert.doesNotMatch(text, /github\.com\/lalalune\/vibestack\/(blob|tree)\/(?![a-f0-9]{40}\/)/, file);
+      const linked = (target: string) => assert.ok(pages.has(target.split("#")[0] || route(file)), file + " links to " + target);
+      for (const [, target] of text.matchAll(/"route":"(\/[^"]+)"/g)) linked(target);
+      for (const [, data] of text.matchAll(/^<ComponentPreview spec=\{(.*)\} \/>$/gm)) {
+        JSON.parse(data, (_key: string, node: unknown) => {
+          if (node && typeof node === "object" && "role" in node && node.role === "component" && "href" in node) {
+            assert.equal(typeof node.href, "string");
+            linked(String(node.href));
+          }
+          return node;
+        });
+      }
+    }
     assert.deepEqual(documents.sort(), [
       "AGENTS.md",
       "CONTRIBUTING.md",
@@ -169,7 +190,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       "SPEC.md",
       "apps/site/public/SKILL.md",
       "english/README.md",
-      ...archive.map((file) => "english/src/pages/" + file),
+      ...archive.map((file) => prefix + file),
       "examples/assistant/README.md",
       "examples/dashboard/README.md",
       "examples/everything-dev/README.md",

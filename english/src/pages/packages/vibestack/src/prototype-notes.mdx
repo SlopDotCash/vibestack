@@ -8,7 +8,7 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # prototype-notes.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/prototype-notes.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prototype-notes.ts","kind":"TypeScript","revision":"81ac8744e7df","exportedCount":4,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["pendingNotes"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["PROTOTYPE_NOTES","notesLine","pendingNotes"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["notesLineAbove"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/prototype-notes.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prototype-notes.ts","kind":"TypeScript","revision":"81ac8744e7df","exportedCount":4,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["pendingNotes"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["PROTOTYPE_NOTES","notesLine","pendingNotes"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["notesLineAbove"]}]}} />
 
 ## Architecture
 
@@ -28,7 +28,7 @@ flowchart LR
 
 ### PROTOTYPE_NOTES
 
-*Exported Function* · [prototype-notes.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prototype-notes.ts#L5)
+*Exported Function* · [prototype-notes.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prototype-notes.ts#L5)
 
 Where Studio keeps the notes a person leaves on a prototype, relative to the project root.
 
@@ -38,7 +38,7 @@ Sets the prototype notes (`PROTOTYPE_NOTES`) to "prototype/.notes.json".
 
 ### pendingNotes
 
-*Exported Function* · [prototype-notes.ts:8–41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prototype-notes.ts#L8-L41)
+*Exported Function* · [prototype-notes.ts:8–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prototype-notes.ts#L8-L41)
 
 The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes.
 
@@ -101,7 +101,7 @@ flowchart TD
 
 ### notesLine
 
-*Exported Function* · [prototype-notes.ts:44–50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prototype-notes.ts#L44-L50)
+*Exported Function* · [prototype-notes.ts:44–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prototype-notes.ts#L44-L50)
 
 What an agent is told about notes still waiting in Studio, naming the file as `shown`, or nothing when none wait.
 
@@ -119,7 +119,7 @@ Takes `root` (text) and optional `shown` (text); returns optional text.
 
 ### notesLineAbove
 
-*Exported Function* · [prototype-notes.ts:53–59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prototype-notes.ts#L53-L59)
+*Exported Function* · [prototype-notes.ts:53–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/prototype-notes.ts#L53-L59)
 
 The notes line for the nearest directory at or above `cwd`, up to its repository's root, whose prototype/ holds notes.
 
