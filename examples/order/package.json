@@ -17,7 +17,7 @@
     "dev:cf": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 alchemy dev",
     "deploy": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 alchemy deploy --yes --no-input",
     "deploy:plan": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 alchemy plan",
-    "test:deploy": "pnpm -s build:web && ALCHEMY_FAST_DISTILLED=1 vitest run -c deploy/vitest.config.ts",
+    "test:deploy": "pnpm -s gen && ALCHEMY_FAST_DISTILLED=1 vitest run -c deploy/vitest.config.ts",
     "build:web": "pnpm -s gen && vite build",
     "dev": "node scripts/checkout.ts && vite build && ALCHEMY_FAST_DISTILLED=1 alchemy dev"
   },

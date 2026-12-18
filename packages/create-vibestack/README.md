@@ -28,7 +28,7 @@ workflows only at a repository's root, and the next steps say that repository's 
 | `--example <name>` | Scaffold an example instead of the starter template (`order`, `dashboard`, `fullstack`, `assistant`, `everything-dev`). Examples include the template's `.github/workflows/check.yml` and `.nvmrc` |
 | `--mode <mode>` | Set `mode` (`vibelang`, `typescript`, or `specs-only`) in `vibestack.json`, merging into an existing `vibestack.json` (preserving `spec.owners`, `defaults`, and `stages`) when present |
 | `--no-install` | Skip `pnpm install`, `vibestack init`, and `vibestack doctor --install` (which sets up Dafny 4.11, Z3 and Chromium where needed). The next steps it prints list them, with a second `pnpm install` for what `vibestack init` adds to `package.json`, and, where it made the repository, a `git add --all && git commit` of the lockfile and agent files they write, which the project's `.github/workflows/check.yml` installs from |
-| `--dev` / `--no-dev` | Start `pnpm dev` (Studio and the app) when done, or do not; by default a person in a terminal is asked |
+| `--dev` / `--no-dev` | Start the project's `dev` script if present or skip it. The default in a terminal is to ask. In the standard scaffold it starts Studio and the app |
 | `--vibestack-version <ver\|path>` | Override a target's pin with a GitHub release, `latest`, a URL, a registry range, a local directory or a tarball |
 
 ### Open-set targets and version locking
@@ -50,7 +50,7 @@ Unknown target names are refused before anything is written, listing every avail
 
 Exact versions such as `0.4.4`, `v0.4.4` and `0.4.4-rc.1` select the matching GitHub Release tarball. Use an exact version for an official release. Ranges such as `^0.4.4` use your configured registry, where the public npm name `vibestack` belongs to a different package.
 
-When `--vibestack-version` is omitted, directory targets and `npm:<pkg>` kits keep their own verified `vibestack` pin from root `package.json` (`dependencies.vibestack` or `devDependencies.vibestack`), or from `catalog.vibestack` in `pnpm-workspace.yaml` when root uses `"catalog:"` (preserving sibling catalog entries). Targets that pin authoring-repo-only specifiers (`file:`, `link:`, `workspace:`, or paths starting with `.` or `/`) or contain malformed JSON in `package.json` or `vibestack.json` are refused before any files are written. Default starter scaffolds and `--example <name>` always resolve to the matching GitHub Release tarball when `--vibestack-version` is omitted.
+When `--vibestack-version` is omitted, directory targets and `npm:<pkg>` kits keep their declared `vibestack` pin from root `package.json` (`dependencies.vibestack` or `devDependencies.vibestack`), or from `catalog.vibestack` in `pnpm-workspace.yaml` when root uses `"catalog:"` (preserving sibling catalog entries). Review the kit and verify its package source and version before installation. The creator does not authenticate that pin. Targets that pin authoring-repo-only specifiers (`file:`, `link:`, `workspace:`, or paths starting with `.` or `/`) or contain malformed JSON in `package.json` or `vibestack.json` are refused before any files are written. Default starter scaffolds and `--example <name>` always resolve to the matching GitHub Release tarball when `--vibestack-version` is omitted.
 
 ### `--target everything-dev`
 

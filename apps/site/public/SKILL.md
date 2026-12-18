@@ -53,7 +53,7 @@ pnpm check
    Commit the `spec/lock.json` it writes: where the project is its repository's root, its `.github/workflows/check.yml` runs `pnpm check --frozen` on each push and pull request (inside another repository, that repository's CI must run it in the project's directory), which records nothing and fails where a check would change it.
 
 8. Never edit `gen/`, `.spec-cache/`, `.studio/`, or `spec/lock.json`, and never weaken or delete a rule to pass checks.
-9. Show the user the app: `pnpm dev` serves Vibestack Studio and the app. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), start `pnpm dev` as a background task without asking (Claude Code's `run_in_background`, or your client's equivalent). Skip starting it for pure read-only questions and in a headless or remote environment without a browser, such as a cloud container, where you give no Studio address. Give the user Studio's address and the app's: the `Local: http://…` line `pnpm dev` prints, http://localhost:5173 unless that port was taken. Then always read out any new, changed, or removed stories, rules, or contracts from `review` with an explanation — whether accepted or not. Where the project sets `"signOff": true`, run `pnpm accept` when the user explicitly asked to change a feature or how it works and the rules accurately reflect their requested change; if changes go beyond or sit separate from the request, might not be clear to the user, or require `pnpm accept unproved`, do not auto-accept — explain the changes and prompt the user to accept to finish.
+9. Check the project's scripts. In the standard scaffold, `pnpm dev` serves Studio and the app. In `ts-web`, `evm` and `everything-dev`, start the app with `pnpm dev` and Studio with `pnpm studio`. In `ts-api` and `specs-only`, use `pnpm studio` alone. While Studio serves, `.studio/serving.json` names its `url`. If that file is missing or its `url` does not answer (`curl -sf <url>`), start `pnpm dev` in the standard scaffold or `pnpm studio` in the other scaffolds as a background task without asking (Claude Code's `run_in_background`, or your client's equivalent). Skip starting it for pure read-only questions and in a headless or remote environment without a browser, such as a cloud container, where you give no Studio address. Give the user Studio's address and, when the app runs, its printed address. Then always read out any new, changed, or removed stories, rules, or contracts from `review` with an explanation — whether accepted or not. Where the project sets `"signOff": true`, run `pnpm accept` when the user explicitly asked to change a feature or how it works and the rules accurately reflect their requested change; if changes go beyond or sit separate from the request, might not be clear to the user, or require `pnpm accept unproved`, do not auto-accept — explain the changes and prompt the user to accept to finish.
 
 ---
 
@@ -61,10 +61,11 @@ pnpm check
 
 ### Check compatibility first
 
-Before installing, upgrading or opening an older project in Studio, save a
+Before installing, upgrading or opening an existing project in Studio, save a
 restorable copy including lockfiles, generated files, hooks and agent settings.
 Select an exact CLI version. Verify its GitHub Release archive against the
-release SHA-256 and extract it outside the project. From the extracted CLI run
+release SHA-256 and extract it outside the project. Verify Studio separately
+when installed. A URL entry in the lockfile can omit the integrity hash. From the extracted CLI run
 `node /path/to/package/dist/preflight.js /path/to/project --json`.
 Stop if the scanner is missing, exits nonzero or omits `compatible: true`.
 An old upgrader can change pins before it fails. Review copied workflows,
@@ -127,7 +128,7 @@ npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/downlo
 pnpm dlx --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio ./path/to/project
 ```
 
-pnpm and npx keep what they first downloaded from a `latest` URL; to run a given release, name its tarball (`https://github.com/lalalune/vibestack/releases/download/v<version>/vibestack-studio-<version>.tgz`). Inside a scaffolded Vibestack project, `pnpm dev` runs Vibestack Studio, from the release of the project's `vibestack`, alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
+pnpm and npx keep what they first downloaded from a `latest` URL; to run a given release, name its tarball (`https://github.com/lalalune/vibestack/releases/download/v<version>/vibestack-studio-<version>.tgz`). In the standard scaffold, `pnpm dev` runs Vibestack Studio, from the release of the project's `vibestack`, alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
 
 ---
 
@@ -136,12 +137,12 @@ pnpm and npx keep what they first downloaded from a `latest` URL; to run a given
 | Command | Does |
 | --- | --- |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant\|everything-dev]` | Scaffolds a new Vibestack project or standalone example |
-| `pnpm add -D "https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz" && pnpm exec vibestack init` | Non-destructively adds Vibestack to an existing repository |
+| `pnpm add -D "https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz" && pnpm exec vibestack init` | Adds Vibestack to a repository that passed [preflight](#check-compatibility-first) |
 | `pnpm exec vibestack upgrade <version>` | After [preflight](#check-compatibility-first), upgrades Vibestack, refreshes managed agent skills/docs, and aligns pins |
 | `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11, Z3, the bundled TypeScript Quint evaluator, Chromium and stale worktrees. `--install-dafny` installs Dafny and its Z3. `--install` also installs Chromium with its system libraries. A `!` marks a missing tool. |
 | `pnpm exec vibestack cache why [--json]` | Says which part of each cache key changed where `check` produced a result again |
-| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Studio. Match the CLI release for existing projects |
-| `pnpm dev` | Starts Vibestack Studio and every workspace app dev server together, on `localhost` |
+| `pnpm dlx --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio [<dir>]` | After [preflight](#check-compatibility-first), launch the verified Studio release matching the project's CLI |
+| `pnpm dev` | In the standard scaffold, starts Vibestack Studio and every workspace app dev server together, on `localhost` |
 | `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs. `--ios` opens it in the iOS Simulator and `--android` sends an Android emulator a VIEW intent for it through `adb reverse`, booting one when none runs; in a simulator and an emulator, where this was checked, a saved `.tsx` edit or design token is a hot update that keeps what was typed, and a saved `.vibe` edit a hot update that does not reload the page and keeps what was typed, where focus was and what the app's components hold, while the machine's state is the new layer's, kept as far as that layer stores it; an Android phone attached over USB reaches it at `localhost` without a flag, and `--https` serves it with a self-signed certificate for a phone; `--ios` and `--android` refuse it, since `localhost` is already secure |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |
 | `pnpm run deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via Alchemy (`pnpm cli deploy`); it needs `run`, since `deploy` is also a command of pnpm's own |

@@ -70,7 +70,12 @@ jobs:
               cd "examples/$ex"
               pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts --prefer-offline
               pnpm gen
-              pnpm build
+              if [[ "$ex" == order ]]; then
+                pnpm exec playwright install --only-shell chromium
+                pnpm exec vibelang
+              else
+                pnpm build
+              fi
               pnpm exec vitest run -c deploy/vitest.config.ts
             ) >"$RUNNER_TEMP/example-${ex}.log" 2>&1 &
             pids+=($!)

@@ -279,6 +279,9 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.equal(concurrency.group, name + "-${{ " + offline + " && format('verify-{0}', github.run_attempt == '1' && github.ref || github.run_id) || github.ref }}");
       assert.equal(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' || (" + offline + " && github.run_attempt == '1') }}");
     }
+    const verifyExamples = parseDocument(read(".github/workflows/deploy-examples.yml")).toJS().jobs.verify.steps as { run?: string }[];
+    const exercise = verifyExamples.find((s) => s.run?.includes("deploy/vitest.config.ts"))?.run ?? "";
+    assert.match(exercise, /if \[\[ "\$ex" == order \]\]; then\s+pnpm exec playwright install --only-shell chromium\s+pnpm exec vibelang\s+else\s+pnpm build\s+fi\s+pnpm exec vitest run -c deploy\/vitest\.config\.ts/);
     const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string }> = workflow.jobs;
     assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' }}");
     assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
@@ -813,6 +816,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     ]);
     assert.equal(child.status, 0, child.stderr);
     assert.ok(child.stdout.includes(browserPath), child.stdout);
+    const { version }: { version: string } = JSON.parse(read("packages/vibestack/package.json"));
+    assert.equal(parseDocument(read("pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]), version);
+    for (const owner of ["app", "cli", "design-system", "ui"]) for (const task of ["build", "typecheck"]) {
+      const id = `@repo/${owner}#${task}`;
+      assert.ok(tasks.get(id)?.dependencies.includes("vibestack#build"), `${id} needs Vibestack ${version} exports`);
+    }
     const reach = (id: string, seen = new Set<string>()): Set<string> => {
       for (const dependency of tasks.get(id)!.dependencies) if (!seen.has(dependency)) reach(dependency, seen.add(dependency));
       return seen;
