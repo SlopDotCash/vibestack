@@ -18,6 +18,16 @@
 <p>Order and Role · spec/types.md, line 4<br>Pay button · src/Order.tsx, line 54<br>paymentAllowed · src/ledger.ts, line 18<br><code>amount &lt;= due − paid</code> still permits the last cent.</p>
 <p>Assumed whole cents. Proof pending. Example reachability unchecked. No sign-off.</p></details>
 </article>
+<section data-story='spec/index.md, "Story: Check"' aria-label="Saved rule check">
+<button id="runCheck" data-story='spec/index.md, "Story: Check"' data-quint="check">Run check</button>
+<button disabled id="stopCheck" data-story='spec/index.md, "Story: Check"' data-quint="stop">Stop</button>
+<button hidden id="finishCheck" data-story='spec/index.md, "Story: Check"' data-quint="checked">Show sample result</button>
+<span role="status" id="checkStatus">Sample result for the saved rule</span>
+<details id="scope">
+<summary data-story='spec/index.md, "Story: Check"' data-quint="checked">Proof scope and simulation limits</summary>
+<p>Illustrative last check of the saved rule. The proof assumes whole cents. The simulation covered up to 21 steps with seed 1. The proposed change still needs a check.</p>
+</details>
+</section>
 <label for="state">Explore a review state </label><select id="state"><option value="open">Current proposal</option><option value="conflict">Source changed</option><option value="busy">Provider pending</option><option value="offline">Provider unavailable</option></select>
 <p id="status" role="status" aria-live="polite"></p>
 <label id="confirm"><input type="checkbox" id="checked"> I reviewed the changed limit and its effects.</label>
@@ -30,6 +40,18 @@
 </main>
 <script>
 const el=id=>document.getElementById(id)
+function checkState(state){
+ const running=state==='checking'
+ el('runCheck').disabled=running
+ el('stopCheck').disabled=!running
+ el('finishCheck').hidden=!running
+ el('scope').hidden=state!=='checked'
+ el('scope').open=false
+ el('checkStatus').textContent={checking:'Checking the saved rule…',stopped:'Stopped. No current result.',checked:'Sample result for the saved rule'}[state]
+}
+el('runCheck').onclick=()=>checkState('checking')
+el('stopCheck').onclick=()=>checkState('stopped')
+el('finishCheck').onclick=()=>checkState('checked')
 function show(mode, text){
  el('checked').checked=false
  el('apply').disabled=true

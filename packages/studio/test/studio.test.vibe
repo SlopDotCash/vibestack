@@ -237,8 +237,22 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     ))
 
     // spec/index.md, "A sync that ends well leaves nothing waiting and checks again"
-    const { page, on, issue } = try browse(url)
+    const { page, on, bound, issue } = try browse(url)
     try on(() => page.getByRole("button", { name: "Session pipeline" }).click())
+    // spec/index.md, "Story: Check"
+    try on(async () => {
+      const scope = bound("index", "Check")("checked").and(page.getByText("Proof scope and simulation limits", { exact: true }))
+      const details = scope.locator("..")
+      await scope.press("Enter")
+      assert.equal(await details.getAttribute("open"), "")
+      const shown = await details.innerText()
+      const results = overwritten.check!.results.filter((r: Result) => r.ok && (r.stage === "proof" || r.stage === "always"))
+      assert.ok(results.some((r: Result) => r.stage === "proof"))
+      assert.ok(results.some((r: Result) => r.stage === "always"))
+      for (const r of results) assert.ok(shown.includes(r.summary), r.summary)
+      await scope.press("Space")
+      assert.equal(await details.getAttribute("open"), null)
+    })
     const started = try issue("Sync with an agent", "sync", "Run Fake", "agent")
     const synced = try settled()
     const prompt = try fs.readFileString(`${root}/prompt.txt`)

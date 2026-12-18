@@ -2,6 +2,9 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CheckScope } from "../src/page/CheckScope.tsx";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
 import { Simulator, locateGenModule } from "../src/graph.ts";
@@ -76,6 +79,21 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
       closeTreeMeta(tree);
     }
     expect(tree.meta?.watchers).toBeUndefined();
+  });
+
+  it('keeps proof assumptions, accepted gaps and simulation bounds visible (spec/index.md, "Story: Check")', () => {
+    const results = [
+      { stage: "proof", summary: "shop.ts: 2 obligations, of which 1 are simulated only (accepted) and the rest proved · assumed laws lawChoose",
+        detail: "simulated only, accepted in spec/lock.json: guard: enough" },
+      { stage: "proof", summary: "src-pay.ts: all 1 obligations proved for all states and inputs, assuming the obligations that are simulated only (1 of shop.ts)", detail: "" },
+      { stage: "proof", summary: "empty.ts: no proof obligations", detail: "" },
+      { stage: "always", summary: "bounded simulation, up to 21 steps, seed 1 · fairness release=weak", detail: "" },
+      { stage: "skipped", summary: "replay: no traces", detail: "" },
+    ] as const;
+    const html = renderToStaticMarkup(createElement(CheckScope, { results: results.map((r) => ({ ...r, ok: true })) }));
+    for (const row of results) expect(html).toContain(row.summary);
+    expect(html).toContain(results[0].detail);
+    expect(renderToStaticMarkup(createElement(CheckScope, { results: [] }))).toBe("");
   });
 
   it("resolves projectName across package.json, foundry.toml, and dirname", () => {

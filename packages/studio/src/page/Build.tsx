@@ -6,6 +6,7 @@ import { headingsAreSound } from "../../gen/outline.ts";
 import { SIGN, edits, nodesOfOutline } from "../markdown.ts";
 import type { DeviceCommand, DeviceView, QrCode as QrModules } from "../device.ts";
 import type { JobView } from "../project.ts";
+import { CheckScope } from "./CheckScope.tsx";
 import { formatAppCommand } from "./projectView.ts";
 import {
   S, can, dirtySpecs, discard, failing, findDevice, graphOf, locate, openComponent, openPrototype, openStateFocus, pipelineSteps, publish,
@@ -284,6 +285,7 @@ export function BuildDrawer() {
             {running === "Checking" && <IconButton data-story='spec/index.md, "Story: Check"' data-quint="stop" name="stop" label="Stop" onClick={() => start("stop")} />}
           </div>
         )}
+        {check?.finished !== undefined && snap.session.verdict !== "Unknown" && <CheckScope results={check.results} />}
         {jobs.check?.status === "failed" && !check?.finished && (
           <details open className="text-xs"><summary className="cursor-pointer text-destructive">The check did not finish</summary><Code className="mt-1 max-h-65">{jobs.check.log.join("\n")}</Code></details>
         )}
