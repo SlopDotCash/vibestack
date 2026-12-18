@@ -412,6 +412,7 @@ describe.concurrent("create-vibestack CLI", () => {
   test("help documents that default scaffolding runs install, init, and doctor", async () => {
     const out = await runNode([cliPath, "--help"]);
     expect(out).toContain("Skip pnpm install, init, and doctor --install");
+    expect(out).toContain("Run pnpm dev after setup (fails if the project has no dev script)");
   });
 
   test("refuses a Node older than 26 before writing anything, and says how to get Node 26", () => withTempDir(async (cwd) => {
@@ -609,6 +610,13 @@ describe("offline example packages", () => {
         expect(fs.readFileSync(path.join(project, file), "utf8")).toBe(fs.readFileSync(path.join(source, file), "utf8"));
       }
       expect(fs.existsSync(path.join(project, ".github/workflows/check.yml"))).toBe(true);
+      if (name === "everything-dev") {
+        const recipe = fs.readFileSync(path.join(project, "Dockerfile"), "utf8");
+        expect(recipe).toContain("npm install -g " + JSON.parse(fs.readFileSync(path.join(project, "package.json"), "utf8")).packageManager);
+        expect(recipe).toContain("pnpm install --frozen-lockfile");
+        for (const input of ["spec", "emulators"]) expect(recipe).toContain(`COPY ${input} ./${input}`);
+        expect(recipe).toContain("RUN pnpm gen && pnpm build");
+      }
       for (const file of ["host.txt", "pnpm-lock.yaml", "_gitignore", ".env", "node_modules", "gen"]) {
         expect(fs.existsSync(path.join(project, file))).toBe(false);
       }

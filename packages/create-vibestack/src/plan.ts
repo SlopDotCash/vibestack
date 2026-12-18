@@ -157,7 +157,7 @@ export function formatUsage(discovered: ReadonlyMap<string, string> = new Map())
     "                                                   Scaffold an official example",
     `  --mode <${MODES.join("|")}>          Set project mode (legacy alias for --lang)`,
     "  --no-install                                     Skip pnpm install, init, and doctor --install",
-    "  --dev                                            Start pnpm dev (Studio and the app) when done",
+    "  --dev                                            Run pnpm dev after setup (fails if the project has no dev script)",
     "  --no-dev                                         Do not offer to start pnpm dev",
     "  --vibestack-version <ver|path>                   Pin a GitHub release, URL or local path",
     "  -v, --version                                    Show CLI version",

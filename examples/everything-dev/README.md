@@ -1,6 +1,6 @@
 # Everything.dev Full-Stack Verified Plugin Example
 
-Complete, live-verified `everything.dev` full-stack plugin application demonstrating Vibestack across every verification stage (`model`, `always`/`sometimes`, `replay`, `types`, `lint`, `proof` with Dafny 4.11, `tests`, `traces`, `emulate audit`, `qa run`, and live `explore` with Bombadil).
+This local `everything.dev` plugin demonstrates Vibestack checks (`model`, `always`/`sometimes`, `replay`, `types`, `lint`, `proof` with Dafny 4.11, `tests`, `traces`, `emulate audit`, `qa run`, and live `explore` with Bombadil).
 
 ## Layout
 
@@ -11,7 +11,7 @@ Complete, live-verified `everything.dev` full-stack plugin application demonstra
   - `src/auth.ts` — Better Auth session to `Sender<Role>` adapter (sole `authenticated(...)` call site, `machine/senders` clean).
   - `src/audit.egress.ts` — Redacted audit webhook delivery (sole `declassifyToWebhook(...)` call site, `machine/egress` clean).
   - `src/contract.ts` — Real `@orpc/contract` procedures backed by generated Standard Schema v1 (`StandardSchemas` / `StandardJsonSchemas`, zero Zod).
-  - `src/storage.ts` — `@electric-sql/pglite` durable key-value table (`machine_state`) wrapped as `PluginStateStore`.
+  - `src/storage.ts` — `@electric-sql/pglite` key-value table (`machine_state`) wrapped as `PluginStateStore`.
   - `src/service.ts` — Effect 4 `Machine` over `PluginStateStore` (`makeSerializedMachineLayer`, propagating `NotAState` as `StorageCorruptionError`) wired into real `@orpc/server` (`implement(counterContract)`).
   - `src/server.ts` — Live HTTP server serving `/rpc/counter.*` and the built React UI (`--port 0` supported for Bombadil exploration).
   - `test/drivers/counter.ts` — The conformance driver calls oRPC and compares its public result with the persisted PGlite row.
@@ -20,6 +20,12 @@ Complete, live-verified `everything.dev` full-stack plugin application demonstra
 - `apps/app/ui/` — React 19 + Vite UI mounted at `/counter` with live role switcher, RPC procedures, refusal error banner, and semantic ARIA roles for Bombadil.
 - `emulators/` — Stateful loopback webhook emulator (`webhook-emulator.mjs`) registered in `emulators/manifest.json`.
 - `test/bombadil.ts` — Bombadil browser exploration properties.
+
+## Local container
+
+Use the standalone project created with `--example everything-dev` after its install writes `pnpm-lock.yaml`. The repository copy uses local package paths outside the build context. Build from the created project with `docker build -t counter-demo .` and run `docker run --rm -p 127.0.0.1:5173:5173 counter-demo`. Open `http://127.0.0.1:5173/counter`.
+
+Keep this demo private. The browser chooses a role and the demo server constructs a session from that choice. The checks exercise role decisions, without verifying a real user identity. The default server keeps its PGlite database in memory and loses those rows when it stops.
 
 ## Verification
 
