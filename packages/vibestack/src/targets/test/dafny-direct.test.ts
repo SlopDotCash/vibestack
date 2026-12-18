@@ -4,13 +4,14 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { BigNumber } from "bignumber.js";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Memory } from "../../cache.ts";
 import { compareSpecs, comparisonVerdict } from "../../compare.ts";
 import type { Model } from "../../gen.ts";
 import { emitDafnyBundle, emitDafnyModule, escapeDafny } from "../../gen/dafny.ts";
 import { mutateSpec } from "../../mutate.ts";
 import { located, readSpecs } from "../../parse.ts";
+import { absoluteEntries } from "../../path-entries.ts";
 import { check } from "../../pipeline.ts";
 import { moved, pendingContracts, reviewedLock } from "../../review.ts";
 import { findDafny } from "../../run.ts";
@@ -24,7 +25,12 @@ const SUITE_CACHE = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-dafny-suite
 const SHARED_MEMORY: Memory = { root: SUITE_CACHE, fresh: false, used: new Set() };
 const BATCH_AUDITOR = createBatchAuditor();
 
+beforeAll(() => {
+  vi.stubEnv("PATH", absoluteEntries(process.env.PATH));
+});
+
 afterAll(() => {
+  vi.unstubAllEnvs();
   fs.rmSync(SUITE_CACHE, { recursive: true, force: true });
 });
 
@@ -672,6 +678,25 @@ export function bounded(): bigint {
       expect(result.proof?.ok).toBe(false);
     }
   }, 180_000);
+
+  it("keeps parallel guard mutations independent and replays the same witness serially", async () => {
+    const file = path.join(SUITE_CACHE, "count.md");
+    fs.writeFileSync(file, [
+      "# Count", "## Limit", "### One increment", "```quint",
+      "pure val initial = 0",
+      "pure def canInc(n: int): bool = n >= 0 and n < 1",
+      "pure def inc(n: int): int = n + 1",
+      "pure def alwaysValid(n: int): bool = n <= 1",
+      "```",
+    ].join("\n"));
+    const options = { samples: 3, steps: 4 };
+    const parallel = await mutateSpec(file, { ...options, concurrency: 2 });
+    expect(parallel.mutants.map((m) => [m.expr, m.status])).toEqual([["n >= 0", "survived"], ["n < 1", "killed"]]);
+    const witness = parallel.mutants[1].witness;
+    if (witness?.kind !== "trace") throw new Error("missing mutation witness");
+    expect(witness.states.at(-1)).toMatchObject({ state: { "#bigint": "2" } });
+    expect(await mutateSpec(file, { ...options, concurrency: 1 })).toEqual(parallel);
+  }, 120_000);
 
   it("mutates the actual opaque harness and requires a settled trace before judging the guard", async () => {
     const spec = path.join(SUITE_CACHE, "slots.md");

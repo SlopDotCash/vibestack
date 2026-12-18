@@ -6,10 +6,38 @@ import { expect, it } from "vitest";
 import { checkoutReference, prepareCheckout } from "../src/docs/checkout.ts";
 import { checkoutPage } from "../src/docs/checkout-page.ts";
 import { manifest, order } from "../src/docs/checkout-context.ts";
-import { attestation, checksum, verifiedCheckout } from "../src/docs/checkout-observations.ts";
+import { attestation, checkoutMeasurements, checksum, verifiedCheckout } from "../src/docs/checkout-observations.ts";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const revision = "a".repeat(40);
+
+const scope = {
+  model: "bounded simulation separately checks leadsToReleased with fairness release=weak",
+  ledger: "JavaScript array inputs have length at most 4294967295",
+};
+
+it("binds the checkout proof to the actual bounded release check and the ledger input limit", () => {
+  const results = [
+    { stage: "always", where: "spec/index.md", summary: "no rule broken in 12000 simulated traces, and no fair run that stops or loops in 2000 of them breaks a `leadsTo` rule (152585 loops found) · bounded simulation, up to 21 steps, seed 1 · fairness release=weak · deadlines leadsToReleased=1 · sampled choices accessValues, formValues" },
+    { stage: "replay", where: "spec/index.md", summary: "generated TypeScript agrees with Quint on 2208 traces: every state, every law, and 51 definitions evaluated on them" },
+    { stage: "proof", where: "index.ts", summary: "index.ts: all 106 obligations proved for all states and inputs · " + scope.model },
+    { stage: "proof", where: "src-ledger.ts", summary: "src-ledger.ts: all 4 obligations proved for all states and inputs, under 1 //@ requires that its unverified callers must meet · " + scope.ledger },
+  ].map((row) => ({ ...row, ok: true }));
+  const check = (rows: typeof results) => checkoutMeasurements({ ok: true, next: "all green", results: rows }, ["balance requires inv(order)"]);
+  expect(check(results)).toEqual({ traces: 2208, definitions: 51, model: 106, ledger: 4, scope });
+  for (const [i, original, replacement] of [
+    [0, "release=weak", "release=strong"], [0, "leadsToReleased=1", "leadsToReleased=2"],
+    [2, " · " + scope.model, ""], [2, "all 106 obligations proved", "106 obligations, of which 1 are simulated only (accepted) and the rest proved"],
+    [2, "release=weak", "release=strong"], [2, scope.model, scope.model + " · assumed laws other"],
+    [3, "under 1", "under 2"], [3, " · " + scope.ledger, ""], [3, "4294967295", "4096"],
+  ] as const) {
+    const changed = structuredClone(results);
+    changed[i].summary = changed[i].summary.replace(original, replacement);
+    expect(() => check(changed)).toThrow(/Invalid checkout evidence/);
+  }
+  expect(() => check(results.slice(1))).toThrow(/spec\/index/);
+  expect(() => check([...results, results[2]])).toThrow(/index.ts/);
+});
 
 it("derives a pinned checkout from its own typed declarations and rejects stale context", { timeout: 90_000 }, () => {
   using scratch = mkdtempDisposableSync(path.join(tmpdir(), "site-checkout-"));
@@ -50,7 +78,7 @@ it("derives a pinned checkout from its own typed declarations and rejects stale 
   expect(page.ruleId).toBe("checkout.payment");
   expect(page.balanceLimit).toBe("is at most");
   const badReplay = {
-    traces: 1, definitions: 1, model: 1, ledger: 1, qa: "0".repeat(64),
+    traces: 1, definitions: 1, model: 1, ledger: 1, scope, qa: "0".repeat(64),
     cases: page.tests.map((test) => checksum([test.source.file, test.name])),
     observations: [
       { cents: 0, decision: "Refused", paid: 4 },
@@ -66,6 +94,12 @@ it("derives a pinned checkout from its own typed declarations and rejects stale 
   expect(() => verifiedCheckout(page, revision, { ...stale, evidence: { ...badReplay, traces: 5 } })).toThrow(/receipts/);
   expect(() => verifiedCheckout(page, revision, stale)).toThrow(/payment replay/);
   badReplay.observations[2] = { cents: 6, decision: "Paid", paid: 10 };
+  const unscoped = { ...badReplay, scope: { ...scope, model: "proved" } };
+  expect(() => verifiedCheckout(page, revision, attestation(page, revision, unscoped))).toThrow(/release simulation scope/);
+  const checked = verifiedCheckout(page, revision, attestation(page, revision, badReplay));
+  const output = JSON.stringify(checkoutPage({ reference: page, revision, evidence: checked }));
+  expect(output).toContain(scope.model);
+  expect(output).toContain(scope.ledger);
   for (const i of [0, 1, 3]) {
     const mismatched = structuredClone(badReplay);
     mismatched.observations[i].decision = i === 1 ? "Refused" : "Pending";

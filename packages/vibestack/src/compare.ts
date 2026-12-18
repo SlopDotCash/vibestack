@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Input } from "./action.ts";
-import type { Memory } from "./cache.ts";
+import { steady, type Memory } from "./cache.ts";
 import type { Model } from "./gen.ts";
 import type { Param, Transition } from "./gen/classify.ts";
 import { emitDafnyDefinitions, escapeDafny } from "./gen/dafny.ts";
@@ -426,8 +426,9 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
   const customEquiv = resolveEquivPredicate(opts.equiv, cwd);
   const customDafnyEquiv = resolveEquivPredicate(opts.dafnyEquiv, cwd) ?? customEquiv;
 
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-compare-"));
-  try {
+  using folder = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vibestack-compare-"));
+  const scratch = folder.path;
+  return await steady(async () => {
     const specDir = path.join(scratch, "spec");
     fs.mkdirSync(specDir, { recursive: true });
     const inputs = [stageComparison(cwd, specAPath, specDir, "v1"), stageComparison(cwd, specBPath, specDir, "v2")] as const;
@@ -539,9 +540,7 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
       ...assumptions,
     ].join(" · ");
     return { ...base, verdict, ok: equivalent, equivalent, simulation, proof, summary };
-  } finally {
-    fs.rmSync(scratch, { recursive: true, force: true });
-  }
+  });
 }
 
 export function comparisonVerdict({ simulation, proof, assumptions }: Pick<CompareResult, "simulation" | "proof" | "assumptions">): ComparisonVerdict {

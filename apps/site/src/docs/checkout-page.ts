@@ -57,6 +57,8 @@ export function checkoutPage(input: ReturnType<typeof readCheckout>): DocPage {
         text(". With 6¢ due it blocked 0¢ and 7¢, then recorded 5¢ in local SQLite.")]],
       [[text("Sampled agreement")], [text(evidence.traces + " Quint traces replayed in TypeScript across " + evidence.definitions + " definitions.")]],
       [[text("Proof")], [text(evidence.model + " generated obligations and " + evidence.ledger + " ledger obligations. See the "), link("caller requirements", "#assumptions"), text(".")]],
+      [[text("Temporal check")], [text("A " + evidence.scope.model + ".")]],
+      [[text("Ledger limit")], [text(evidence.scope.ledger + ".")]],
       [[text("Tests")], [text(evidence.cases.length + " linked cases passed. The source links below identify the executed cases.")]],
     ]));
   } else blocks.push(paragraph(text("These links describe the source. No matching test, replay or proof receipt is available.")));

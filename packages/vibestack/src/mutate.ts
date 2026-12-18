@@ -7,8 +7,8 @@ import path from "node:path";
 import { act } from "./action.ts";
 import type { Model } from "./gen.ts";
 import { VALUES } from "./simulator.ts";
-import type { Memory } from "./cache.ts";
-import { compileScratchSpecs, copyLocalImports } from "./compare.ts";
+import { steady, type Memory } from "./cache.ts";
+import { compileScratchSpecs, copyLocalImports, scratchTypecheck } from "./compare.ts";
 import { loadConfig } from "./config.ts";
 import { emitDafnyBundle, escapeDafny } from "./gen/dafny.ts";
 import { generated } from "./units.ts";
@@ -346,8 +346,9 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
   }
   const specText = fs.readFileSync(resolved, "utf8");
 
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-mutate-"));
-  try {
+  using folder = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vibestack-mutate-"));
+  const scratch = folder.path;
+  return await steady(async () => {
     const specDir = path.join(scratch, "spec");
     fs.mkdirSync(specDir, { recursive: true });
     const relInsideSpec = resolveScratchRelPath(resolved, cwd, specText);
@@ -405,14 +406,7 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
       const jobMemory: Memory = { root: jobRoot, fresh: true, used: new Set() };
 
       const mutatedSpec: Spec = { ...spec, qnt: mutatedQnt, code: codeOf(mutatedQnt) };
-      const mutInputs = modules(mutatedSpec, specs);
-      const tc = await act(
-        jobMemory,
-        "simulator",
-        ["typecheck", "--out", "ir.json", `${spec.name}.qnt`],
-        { tempPrefix: "vibestack-mutate-tc-" },
-        mutInputs,
-      );
+      const tc = await scratchTypecheck(`${spec.name}.qnt`, modules(mutatedSpec, specs));
       if (!tc.ok || !tc.files["ir.json"]) {
         const invalid = !tc.stopped && !!tc.files["ir.json"] && JSON.parse(tc.files["ir.json"]).errors?.length;
         return { ...info, status: invalid ? "invalid" : "unknown", hint: tc.stopped || tc.stderr || tc.out || "mutation typecheck failed" };
@@ -422,7 +416,7 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
           return { ...info, status: "unknown", hint: "unmodified model did not pass the same simulation budget" };
         const files = harnessFiles(mutatedSpec, specs, model);
         let states: Record<string, unknown>[] | undefined;
-        const sim = await simulate({ memory: jobMemory, model, files, onCounterexample: (trace) => { states = trace; } }, "inv", 1, samples, "step", false, steps);
+        const sim = await simulate({ memory, model, files, directory: jobRoot, onCounterexample: (trace) => { states = trace; } }, "inv", 1, samples, "step", false, steps);
         if (sim.broken && states && states.length > 1 && sim.traces.some((trace) => trace.some((step) => step.event)))
           return { ...info, status: "killed", witness: { kind: "trace", states } };
         if (sim.broken || !sim.traces.length)
@@ -493,9 +487,7 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
     });
     const count = (status: MutantOutcome["status"]) => outcomes.filter((m) => m.status === status).length;
     return { spec: specPath, assumptions, total: outcomes.length, killed: count("killed"), survived: count("survived"), invalid: count("invalid"), unknown: count("unknown"), mutants: outcomes };
-  } finally {
-    fs.rmSync(scratch, { recursive: true, force: true });
-  }
+  });
 }
 
 export async function runMutateCommand(args: string[], cwd = process.cwd()): Promise<number> {

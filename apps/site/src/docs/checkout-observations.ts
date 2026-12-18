@@ -8,6 +8,7 @@ export interface RunEvidence {
   definitions: number;
   model: number;
   ledger: number;
+  scope: { model: string; ledger: string };
   qa: string;
   cases: string[];
   observations: { cents: number; decision: string; paid: number }[];
@@ -34,14 +35,15 @@ function only<T>(items: T[], context: string) {
   return items[0];
 }
 
-function results(report: unknown, root: string) {
+function results(report: unknown, root: string, owner: "test" | "deploy") {
   const data = record(report);
   requireEvidence(data.success === true && data.numPendingTests === 0 && data.numTodoTests === 0 &&
     data.numFailedTests === 0 && data.numTotalTests === data.numPassedTests, "test totals");
   const cases = rows(data.testResults).flatMap((suite) => {
     requireEvidence(suite.status === "passed" && typeof suite.name === "string", "test file");
     const file = path.relative(root, suite.name).split(path.sep).join("/");
-    requireEvidence(file.startsWith(order + "/"), "test owner");
+    const roots = owner === "test" ? ["test", ".cache/generated/tests"] : ["deploy"];
+    requireEvidence(roots.some((dir) => file.startsWith(order + "/" + dir + "/")), "test owner");
     return rows(suite.assertionResults).map(({ status, title }) => {
       requireEvidence(status === "passed" && typeof title === "string" && title.length, "test outcome");
       return { title, file };
@@ -58,22 +60,44 @@ function verifyReplay(reference: CheckoutReference, observations: Record<string,
     cents === expected[i][0] && decision === expected[i][1] && paid === expected[i][2]), "typed payment replay");
 }
 
+function verifiedScope(input: unknown) {
+  const { model, ledger } = record(input);
+  requireEvidence(model === "bounded simulation separately checks leadsToReleased with fairness release=weak", "release simulation scope");
+  requireEvidence(ledger === "JavaScript array inputs have length at most 4294967295", "ledger proof scope");
+  return { model, ledger };
+}
+
+export function checkoutMeasurements(input: unknown, assumptions: string[]) {
+  const check = record(input);
+  const checked = rows(check.results);
+  requireEvidence(check.ok === true && check.next === "all green" && checked.every((item) => item.ok === true), "frozen check");
+  const summary = (stage: string, where: string) => {
+    const row = only(checked.filter((item) => item.stage === stage && item.where === where), where);
+    requireEvidence(typeof row.summary === "string", stage + " in " + where);
+    return row.summary;
+  };
+  const measurement = (stage: string, where: string, pattern: RegExp) => {
+    const match = summary(stage, where).match(pattern);
+    requireEvidence(match, stage + " in " + where);
+    return match.slice(1);
+  };
+  const [traces, definitions] = measurement("replay", "spec/index.md", /^generated TypeScript agrees with Quint on ([1-9]\d*) traces: every state, every law, and ([1-9]\d*) definitions evaluated on them$/);
+  const [model, temporal] = measurement("proof", "index.ts", /^index\.ts: all ([1-9]\d*) obligations proved for all states and inputs · (.+)$/);
+  const [ledger, conditions, arithmetic] = measurement("proof", "src-ledger.ts", /^src-ledger\.ts: all ([1-9]\d*) obligations proved for all states and inputs, under ([1-9]\d*) \/\/@ requires that its unverified callers must meet · (.+)$/);
+  const scope = verifiedScope({ model: temporal, ledger: arithmetic });
+  const simulation = summary("always", "spec/index.md").split(" · ");
+  requireEvidence(/^no rule broken in [1-9]\d* simulated traces, and no fair run that stops or loops in [1-9]\d* of them breaks a `leadsTo` rule \(\d+ loops found\)$/.test(simulation[0]) &&
+    /^bounded simulation, up to [1-9]\d* steps, seed \d+$/.test(simulation[1]) &&
+    simulation[2] === "fairness release=weak" && simulation[3] === "deadlines leadsToReleased=1" &&
+    simulation[4] === "sampled choices accessValues, formValues" && simulation.length === 5, "release simulation");
+  requireEvidence(Number(conditions) === assumptions.filter((item) => item.includes(" requires ")).length, "ledger preconditions");
+  return { traces: Number(traces), definitions: Number(definitions), model: Number(model), ledger: Number(ledger), scope };
+}
+
 export function observedCheckout(reference: CheckoutReference, root: string, run: {
   check: unknown; qa: unknown; app: unknown; worker: unknown; replay: unknown;
 }): RunEvidence {
-  const check = record(run.check);
-  const checked = rows(check.results);
-  requireEvidence(check.ok === true && check.next === "all green" && checked.every((item) => item.ok === true), "frozen check");
-  const measurement = (stage: string, where: string, pattern: RegExp) => {
-    const row = only(checked.filter((item) => item.stage === stage && item.where === where), where);
-    const match = typeof row.summary === "string" && row.summary.match(pattern);
-    requireEvidence(match, stage + " in " + where);
-    return match.slice(1).map(Number);
-  };
-  const [traces, definitions] = measurement("replay", "spec/index.md", /^generated TypeScript agrees with Quint on ([1-9]\d*) traces: every state, every law, and ([1-9]\d*) definitions evaluated on them$/);
-  const [model] = measurement("proof", "index.ts", /^index\.ts: all ([1-9]\d*) obligations proved for all states and inputs$/);
-  const [ledger, conditions] = measurement("proof", "src-ledger.ts", /^src-ledger\.ts: all ([1-9]\d*) obligations proved for all states and inputs, under ([1-9]\d*) \/\/@ requires that its unverified callers must meet$/);
-  requireEvidence(conditions === reference.assumptions.filter((item) => item.includes(" requires ")).length, "ledger preconditions");
+  const measurements = checkoutMeasurements(run.check, reference.assumptions);
   const qa = record(run.qa);
   const story = only(rows(qa.stories).filter((item) => item.id === reference.control.story), "story");
   const status = record(story.qa);
@@ -82,7 +106,7 @@ export function observedCheckout(reference: CheckoutReference, root: string, run
   requireEvidence(qa.ok === true && story.links === "linked" && status.status === "cached" &&
     receipt.status === "pass" && receipt.manual === false &&
     typeof fingerprint === "string" && /^[0-9a-f]{64}$/.test(fingerprint), "story receipt");
-  const ran = [...results(run.app, root), ...results(run.worker, root)];
+  const ran = [...results(run.app, root, "test"), ...results(run.worker, root, "deploy")];
   const cases = reference.tests.map(({ name, source }) => {
     only(ran.filter((test) => test.file === source.file && test.title === name), source.file + " / " + name);
     return checksum([source.file, name]);
@@ -98,7 +122,7 @@ export function observedCheckout(reference: CheckoutReference, root: string, run
     return { cents, decision: allowed ? state : "Refused", paid };
   });
   verifyReplay(reference, observations);
-  return { traces, definitions, model, ledger, qa: fingerprint, cases, observations };
+  return { ...measurements, qa: fingerprint, cases, observations };
 }
 
 export function attestation(reference: CheckoutReference, revision: string, evidence: RunEvidence) {
@@ -111,6 +135,7 @@ export function verifiedCheckout(reference: CheckoutReference, revision: string,
   const data = record(claim.evidence);
   const expected = attestation(reference, revision, claim.evidence as RunEvidence);
   requireEvidence(claim.seal === expected.seal && claim.context === expected.context, "revision, sources or receipts");
+  verifiedScope(data.scope);
   for (const name of ["traces", "definitions", "model", "ledger"]) {
     const n = data[name];
     requireEvidence(typeof n === "number" && Number.isSafeInteger(n) && n > 0, name);

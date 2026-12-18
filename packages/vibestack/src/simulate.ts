@@ -183,7 +183,7 @@ const MAX_SHARDS = 4;
 const replayByTrace = new WeakMap<Step[], string>();
 
 /** What a spec's runs of Quint share: the check's memory, the model, and every file of Quint its harness reads. */
-export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object; breaksSafety?: (trace: Step[]) => boolean; onCounterexample?: (states: Record<string, unknown>[]) => void }
+export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; directory?: string; reproduceIn?: string; compileKey?: object; breaksSafety?: (trace: Step[]) => boolean; onCounterexample?: (states: Record<string, unknown>[]) => void }
 /** What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions. */
 export function harnessFiles(spec: Spec, specs: Spec[], model: Model, witness?: { harness: string }): Record<string, Input> {
   const sim = model.opaques.length ? simulated(spec.qnt, model.opaques) : undefined;
@@ -211,7 +211,7 @@ function compiled(harness: Harness): Promise<CompiledParts | undefined> {
   const { memory, model, files, main = `${model.name}.run.qnt` } = harness;
   const key = harness.compileKey ?? harness;
   let parts = compilations.get(key);
-  if (!parts) compilations.set(key, parts = act(memory, "simulator", ["compile", main, "--main", `${model.name}_run`], `${SIMULATIONS}/${main.replace(/\.run\.qnt$/, "")}.compiled`, files)
+  if (!parts) compilations.set(key, parts = act(memory, "simulator", ["compile", main, "--main", `${model.name}_run`], `${harness.directory ?? SIMULATIONS}/${main.replace(/\.run\.qnt$/, "")}.compiled`, files)
     .then((r): CompiledParts | undefined => {
       if (!r.ok) throw new Error("Quint compilation failed " + (r.stopped ?? r.out));
       const cache = new Map<string, Input>();
@@ -238,7 +238,7 @@ function compiled(harness: Harness): Promise<CompiledParts | undefined> {
  */
 export async function simulate(harness: Harness, invariant: string, traces: number, samples: number, step = "step", split = false, steps = STEPS, seed = 1, sampleLimit = samples): Promise<{ broken: boolean; traces: Step[][]; widest?: Step[]; supplemental?: Step[][]; again: string }> {
   const { memory, model, files, main = `${model.name}.run.qnt`, reproduceIn = "gen" } = harness;
-  const dir = `${SIMULATIONS}/${model.name}.${invariant}.${step}`;
+  const dir = `${harness.directory ?? SIMULATIONS}/${model.name}.${invariant}.${step}`;
   const witness = main === witnessFile(model.name);
   const refusal = main === refusalFile(model.name);
   const parts = await compiled(harness);

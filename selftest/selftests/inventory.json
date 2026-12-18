@@ -235,8 +235,8 @@
       "sha256": "b4147fdffd89444f84b339d2c5bc50cc3e542eb34badb960cbedb267e7c786ea"
     },
     "packages/vibestack/src/targets/test/dafny-direct.test.ts": {
-      "count": 19,
-      "sha256": "4f6996a3270cf5c05ac9cb386f5b32cf1aa2cbe3408c6bcc7bb1bc7fe9781cf1"
+      "count": 20,
+      "sha256": "e759f2b7fd0fc8a05e2e260786aa66905f63cd69c909b04f48f07735b33e0d34"
     },
     "packages/vibestack/src/targets/test/declarations.test.ts": {
       "count": 7,
