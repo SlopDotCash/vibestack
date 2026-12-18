@@ -91,28 +91,37 @@ export const line = { type: "string", minLength: 1, maxLength: 1200 };
 const fieldSchema = (d: Domain) => d.kind === "enum" ? { type: "string", enum: d.variants } :
   d.kind === "int" ? { type: "integer", minimum: d.low, maximum: d.high } : { type: "boolean" };
 
+function threshold(text: string) {
+  const word = /^\s*(-?\d+|[a-z]+)\b/i.exec(text)?.[1].toLowerCase();
+  if (!word || /^-?\d+$/.test(word)) return word;
+  const n = "zero one two three four five six seven eight nine ten eleven twelve".split(" ").indexOf(word);
+  return n < 0 ? undefined : String(n);
+}
+
 export function boundaryChoices(ctx: Context) {
   const guard = ctx.basis.clauses.find((c) => c.role === "guard")!;
   const alternatives = [["is at most", "is less than"], ["is at least", "is greater than"]];
   const choices: string[] = [];
   for (const pair of alternatives) for (const [from, to] of [pair, [...pair].reverse()]) {
-    if (!ctx.text.toLowerCase().includes(to.slice(3))) continue;
+    const [, suffix] = ctx.text.toLowerCase().split(to.slice(3));
+    if (suffix === undefined) continue;
+    const requested = threshold(suffix);
     for (const match of guard.sentence.matchAll(new RegExp(from, "g"))) {
-      choices.push(guard.sentence.slice(0, match.index) + to + guard.sentence.slice(match.index + from.length));
+      const rest = guard.sentence.slice(match.index + from.length);
+      if (requested !== undefined && threshold(rest) !== requested) continue;
+      choices.push(guard.sentence.slice(0, match.index) + to + rest);
     }
   }
   return choices;
 }
 
-export function proposalSchema(ctx: Context, boundaries = false) {
+export function proposalSchema(ctx: Context) {
   const { basis } = ctx;
-  const choices = boundaries ? boundaryChoices(ctx) : [];
   const editable = basis.clauses.filter(({ role }) => role === "guard" || role === "update" || (role === "output" && ctx.rule.version === 1));
   const count = basis.requirements.length;
   return object({
     rule: { type: "string", enum: [basis.rule] },
-    edits: choices.length ? list(object({ clause: { type: "string", enum: [basis.rule + "#guard"] },
-      sentence: { type: "string", enum: choices } }), 1) : list(object({ clause: { type: "string", enum: editable.map((c) => c.id) }, sentence: line }), editable.length),
+    edits: list(object({ clause: { type: "string", enum: editable.map((c) => c.id) }, sentence: line }), editable.length),
     mappings: list(object({
       index: { type: "integer", minimum: 0, maximum: count - 1 },
       clauses: list({ type: "string", enum: basis.clauses.map((c) => c.id) }, basis.clauses.length),
@@ -243,7 +252,11 @@ function checkWording(rule: FormalAction, s: Source, clauses: FormalClause[], op
     [/\bat least\b|≥|>=/i, "is at least"], [/\bgreater than\b|>(?![=])/i, "is greater than"],
   ] as const;
   for (const [pattern, phrase] of limits) {
-    if (pattern.test(s.text) && !words.includes(phrase)) open.add("Confirm the boundary “" + phrase + "” in sentence " + (s.index + 1));
+    for (const match of s.text.matchAll(new RegExp(pattern, "gi"))) {
+      const n = threshold(s.text.slice(match.index + match[0].length));
+      const expected = n === undefined ? phrase : phrase + " " + n;
+      if (!new RegExp(expected + "\\b").test(words)) open.add("Confirm the boundary “" + expected + "” in sentence " + (s.index + 1));
+    }
   }
   return necessary;
 }
@@ -291,12 +304,25 @@ export async function inspectProposal(ctx: Context, raw: string, origin: Origin)
       observations.push({ given: example.given, previous: previous[i], proposed: proposed[i], changed: !isDeepStrictEqual(previous[i], proposed[i]) });
     }
   }
-  if (!open.size && proposed !== printAction(ctx.rule) && !observations.some((c) => c.changed))
-    open.add("Supply an example that distinguishes the current and proposed decisions.");
+  const current = printAction(ctx.rule);
+  if (!open.size && proposed !== current) {
+    const before = current.split("\n");
+    const after = proposed.split("\n");
+    for (const [i, { id, role }] of rule.clauses.entries()) {
+      if (before[i] === after[i]) continue;
+      const field = id.slice(id.lastIndexOf("/") + 1);
+      const witnessed = observations.some(({ previous: a, proposed: b }) => {
+        if (role === "guard") return a.allowed !== b.allowed;
+        if (!a.allowed || !b.allowed) return false;
+        return role === "output" ? !isDeepStrictEqual(a.emitted, b.emitted) : !isDeepStrictEqual(a.after[field], b.after[field]);
+      });
+      if (!witnessed) open.add("Supply an example that distinguishes the current and proposed readings of " + id + ".");
+    }
+  }
   const receipt = sha(ctx.request, JSON.stringify(p), JSON.stringify(origin), proposed, quint);
   const review = {
     version: 1 as const, decision: open.size ? "unresolved" as const : "review" as const, accepted: false as const,
-    file: ctx.file, rule: rule.id, base: ctx.base, request: ctx.request, receipt, origin, original: ctx.text, current: printAction(ctx.rule),
+    file: ctx.file, rule: rule.id, base: ctx.base, request: ctx.request, receipt, origin, original: ctx.text, current,
     proposed, roundTrip: { matches, quint, projected: proposed }, grammar: rule.version, mappings, assumptions: p.assumptions, open: [...open], observations,
     changes: p.edits.map((e) => {
       const previous = ctx.rule.clauses.find((c) => c.id === e.clause)!;

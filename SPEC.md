@@ -346,7 +346,9 @@ reading, questions, stated assumptions, the source digest, model identity
 and examples evaluated by Quint. An example concerns that rule in
 isolation. Its state may be unreachable. A question, a necessity without
 a sufficient condition, or a change without a distinguishing example
-stays unresolved. Malformed data, invented symbols, stale replies and
+stays unresolved. Each changed guard needs a case where permission changes.
+Each changed update or output needs a case allowed by both readings where
+that field or output changes. Malformed data, invented symbols, stale replies and
 incorrect case predictions fail. Check every normative phrase yourself.
 Even a complete phrase mapping cannot establish what a person intended.
 Inspecting a proposal leaves the source and its acceptance unchanged.

@@ -10,7 +10,7 @@ import { assertNoSecrets } from "./redact.ts";
 import { quintModule, runQuint } from "./simulator.ts";
 
 type Fields = Record<string, unknown>;
-type Observed = { allowed: boolean; after: unknown; emitted?: unknown };
+type Observed = { allowed: boolean; after: Fields; emitted?: unknown };
 const record = (value: unknown): value is Fields => !!value && typeof value === "object" && !Array.isArray(value);
 
 function scalarReading(value: unknown): unknown {
@@ -43,7 +43,9 @@ export async function observeCases(inputs: Record<string, Input>, header: string
   if (result.status !== "ok" || !Array.isArray(answers) || answers.length !== calls.length) return fail("incomplete proposal observations");
   return answers.map((answer: unknown) => {
     if (!record(answer) || typeof answer.allowed !== "boolean" || !Object.hasOwn(answer, "after")) return fail("invalid proposal observation");
-    return { allowed: answer.allowed, after: decode(answer.after), ...("emitted" in answer ? { emitted: scalarReading(answer.emitted) } : {}) };
+    const after = decode(answer.after);
+    if (!record(after)) return fail("invalid proposal state");
+    return { allowed: answer.allowed, after, ...("emitted" in answer ? { emitted: scalarReading(answer.emitted) } : {}) };
   });
 }
 

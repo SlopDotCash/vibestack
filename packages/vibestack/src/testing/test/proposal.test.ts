@@ -31,6 +31,8 @@ describe("controlled rule proposals", () => {
   it("checks both readings with Quint and keeps the review unaccepted with linked ranges and the changed case", async () => {
     const ctx = context();
     expect(boundaryChoices(ctx)).toEqual([sentence]);
+    const request = proposalRequest(context("Allow exactly when the amount is at least 2 cents."));
+    expect(request.schema.properties.edits).toMatchObject({ items: { properties: { sentence: { type: "string", maxLength: 1200 } } } });
     const r = await read(proposal(), ctx);
     expect(r).toMatchObject({ decision: "review", accepted: false, proof: "pending", original: strict, origin: { method: "offline" } });
     expect(r.mappings).toMatchObject([{ start: 0, end: strict.length, text: strict, components: ["Button"], clauses: [{ id: clause, role: "guard" }] }]);
@@ -57,6 +59,11 @@ describe("controlled rule proposals", () => {
     expect(separate.open[0]).toContain("necessary only");
     const lower = await read(proposal(), context("Allow payment exactly when the amount is at least 1 cent."));
     expect(lower.open[0]).toContain("is at least");
+    const two = context("Allow payment exactly when the amount is at least two cents.");
+    expect(boundaryChoices(two)).toEqual([]);
+    const wrong = proposal();
+    wrong.edits[0].sentence = sentence.replace("greater than 0", "at least 20");
+    expect((await read(wrong, two)).open[0]).toContain("is at least 2”");
   });
   it("submits only the explicitly selected context and rejects stale requests", () => {
     const ctx = context(strict, checkout().replace("# Order", "# Private heading"));
@@ -82,6 +89,13 @@ describe("controlled rule proposals", () => {
   });
   it("blocks unreferenced edits, duplicate evidence, an invalid or dishonest case and an uncovered change", async () => {
     const p = proposal();
+    const hidden = proposal();
+    const status = id + "#update/status";
+    hidden.mappings[0].clauses.push(status);
+    hidden.edits.push({ clause: status, sentence: "Set status to if old.paid plus amount is old.due then OnHold else Pending." });
+    expect((await read(hidden)).open).toEqual([expect.stringContaining(status)]);
+    hidden.edits[1].sentence = "Set status to OnHold.";
+    expect((await read(hidden)).decision).toBe("review");
     p.mappings[0].clauses = [id + "#output"];
     await expect(read(p)).rejects.toThrow("source phrase");
     p.mappings[0].clauses = [clause, clause];
