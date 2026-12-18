@@ -265,13 +265,16 @@ async function fullstack(page: Page) {
   const client = binding(page, "client", "Edit the list in the browser");
   // spec/client.md, "Story: Hear back from the server"
   const server = binding(page, "client", "Hear back from the server");
+  // eslint-disable-next-line no-warning-comments -- The story citation must use the exact filename.
+  // spec/todo.md, "Story: Keep a shared list of things to do"
   const edit = binding(page, "todo", "Keep a shared list of things to do")("edit");
+  const tabs = edit.and(page.getByRole("group", { name: "Shared list edits", exact: true }));
   // spec/server.md, "Story: Change the list over HTTP"
   const accepted = binding(page, "server", "Change the list over HTTP")("acceptedAs");
   const button = (control: Locator, name: string, scope: Page | Locator = page) => control.and(scope.getByRole("button", { name, exact: true }));
   const offline = button(client("goOffline"), "Work offline");
   const online = button(client("goOnline"), "Go online");
-  const list = (tab: string) => client("visible").and(page.getByRole("list", { name: "To-dos in the " + tab + " tab", exact: true }));
+  const list = (tab: string) => client("visible").and(tabs.getByRole("list", { name: "To-dos in the " + tab + " tab", exact: true }));
   const first = list("first");
   const other = list("other");
   const row = first.getByRole("listitem").and(server("receiveAck"));
