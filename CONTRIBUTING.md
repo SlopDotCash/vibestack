@@ -277,6 +277,15 @@ and their digests before use. A moving `latest` URL may still select an older
 release. The last compatible tag and existing release tags cannot be reused.
 (The unscoped `vibestack` name on npm belongs to an unrelated package, so releases are distributed via GitHub Releases.)
 
+If a release fails before publication, inspect the failed step. Retry the
+failed job for a transient failure. If the workflow itself needs a fix,
+merge that fix into `main` and run `gh workflow run release.yml --ref main`.
+The workflow resolves the existing tag for the current CLI version on
+`main`, requires its commit to be in that branch's history and checks all
+three manifests at that commit. It checks out the tagged commit for the
+build and tests. It verifies the tag again before publication. A draft or
+published release blocks the retry. Never move the tag.
+
 The breaking cut is staged as `0.6.0`. Changing the manifests does
 not publish those files. Keep all three `v0.5.0` archives and the consumer's
 original manifest and lockfile together for rollback. Run the compatibility

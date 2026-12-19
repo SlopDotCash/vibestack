@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { crc32, gzipSync, zstdCompressSync } from "node:zlib";
-import { artifactOf, baseSource, checkReleaseTag, importArchive, importDirectory, linuxSteps, required, splitJobs, trusted, verified } from "./verification.ts";
+import { artifactOf, baseSource, checkReleaseTag, importArchive, importDirectory, linuxSteps, releaseSource, required, splitJobs, trusted, verified } from "./verification.ts";
 
 const filename = "simulate-0123456789abcdef01234567.json.gz";
 const value = JSON.stringify({ stage: "simulate", subject: "checkout", parts: { compiler: "fixture" } }) + "\n" + JSON.stringify({ result: { ok: true }, used: [] });
@@ -53,6 +53,11 @@ export async function verifyReceipts() {
     assert.throws(() => checkReleaseTag(tag, invalid), /release history/);
   }
   const source = { repository: 39, branch: "main", sha: "d".repeat(40) };
+  const retry = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/main", GITHUB_SHA: "a".repeat(40), RELEASE_COMMIT: source.sha };
+  assert.deepEqual(releaseSource(39, retry), source);
+  assert.deepEqual(releaseSource(39, { ...retry, GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "tag" }), { ...source, sha: retry.GITHUB_SHA });
+  for (const wrong of [{ GITHUB_REF: "refs/heads/other" }, { GITHUB_EVENT_NAME: "pull_request" }, { GITHUB_EVENT_NAME: "push" },
+    { RELEASE_COMMIT: "" }, { RELEASE_COMMIT: "v9.1.0" }]) assert.equal(releaseSource(39, { ...retry, ...wrong }), undefined);
   const repo = { id: source.repository };
   const base = { ref: source.branch, sha: source.sha, repo };
   assert.deepEqual(baseSource(39, { pull_request: { base } }), source);

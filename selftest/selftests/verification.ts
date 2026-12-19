@@ -220,14 +220,19 @@ export function baseSource(repository: number, event: unknown): Source | undefin
   return { repository, branch: base.ref, sha: base.sha };
 }
 
+export function releaseSource(repository: number, env: NodeJS.ProcessEnv): Source | undefined {
+  const sha = env.GITHUB_EVENT_NAME === "push" && env.GITHUB_REF_TYPE === "tag" ? env.GITHUB_SHA
+    : env.GITHUB_EVENT_NAME === "workflow_dispatch" && env.GITHUB_REF === "refs/heads/main" ? env.RELEASE_COMMIT : undefined;
+  return id(repository) && sha && /^[a-f0-9]{40}$/.test(sha) ? { repository, branch: "main", sha } : undefined;
+}
+
 async function receive(kind: "release" | "base") {
-  const { GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_REPOSITORY_ID, GITHUB_SHA, GITHUB_EVENT_PATH, SHARD, GH_TOKEN, GITHUB_OUTPUT } = process.env;
+  const { GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_REPOSITORY_ID, GITHUB_EVENT_PATH, SHARD, GH_TOKEN, GITHUB_OUTPUT } = process.env;
   if (!GH_TOKEN || !GITHUB_OUTPUT || !GITHUB_REPOSITORY || !/^[\w.-]+\/[\w.-]+$/.test(GITHUB_REPOSITORY)
     || GITHUB_API_URL !== "https://api.github.com" || !id(Number(GITHUB_REPOSITORY_ID))) return;
   const repository = Number(GITHUB_REPOSITORY_ID);
   const source = kind === "release"
-    ? GITHUB_EVENT_NAME === "push" && process.env.GITHUB_REF_TYPE === "tag" && GITHUB_SHA && /^[a-f0-9]{40}$/.test(GITHUB_SHA)
-      ? { repository, branch: "main", sha: GITHUB_SHA } : undefined
+    ? releaseSource(repository, process.env)
     : GITHUB_EVENT_NAME === "pull_request" && GITHUB_EVENT_PATH ? baseSource(repository, JSON.parse(fs.readFileSync(GITHUB_EVENT_PATH, "utf8"))) : undefined;
   if (!source) return;
   const api = GITHUB_API_URL + "/repos/" + GITHUB_REPOSITORY + "/actions/";

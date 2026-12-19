@@ -52,6 +52,53 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
 
   test("verification receipts only count successful required jobs and intact, correctly attributed evidence", verifyReceipts);
 
+  test("a release retry builds the existing tag on main and refuses missing, unrelated or mismatched releases", async (t) => {
+    const workflow = parseDocument(read(".github/workflows/release.yml")).toJS();
+    const target = workflow.jobs.verification.steps.find((step: { id?: string }) => step.id === "target");
+    assert.ok(target?.run && !target.if && !target["continue-on-error"]);
+    assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
+    assert.deepEqual(workflow.on.push.tags, ["v*"]);
+    assert.equal(workflow.jobs.verification.if, "github.event_name == 'push' || github.ref == 'refs/heads/main'");
+    if (process.platform === "win32") return;
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-release-")));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const git = async (...args: string[]) => {
+      const result = await exec("git", ["-c", "user.name=CI", "-c", "user.email=ci@example.test", ...args], root);
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    await git("init", "-q", "-b", "main");
+    for (const pkg of ["vibestack", "studio", "create-vibestack"]) {
+      const dir = path.join(root, "packages", pkg);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version: pkg === "studio" ? "1.0.0" : "2.0.0" }));
+    }
+    await git("add", "packages");
+    await git("commit", "-qm", "mismatched versions");
+    const mismatch = await git("rev-parse", "HEAD");
+    fs.writeFileSync(path.join(root, "packages/studio/package.json"), '{"version":"2.0.0"}');
+    await git("commit", "-qam", "release");
+    const release = await git("rev-parse", "HEAD");
+    await git("commit", "--allow-empty", "-qm", "workflow change");
+    const main = await git("rev-parse", "HEAD");
+    const run = async (sha: string, ref = "refs/heads/main", event = "workflow_dispatch") => {
+      const output = path.join(root, "output");
+      fs.writeFileSync(output, "");
+      const result = await exec("bash", ["-c", target.run], root, {
+        ...process.env, GITHUB_OUTPUT: output, GITHUB_EVENT_NAME: event, GITHUB_SHA: sha, GITHUB_REF: ref, GITHUB_REF_NAME: ref.split("/").at(-1)!,
+      });
+      return result.status === 0 ? read("output", root) : "refused";
+    };
+    assert.equal(await run(main), "refused");
+    await git("tag", "-a", "v2.0.0", "-m", "release", release);
+    const expected = "tag=v2.0.0\ncommit=" + release + "\n";
+    assert.equal(await run(main), expected);
+    assert.equal(await run(release, "refs/tags/v2.0.0", "push"), expected);
+    assert.equal(await run(mismatch, "refs/tags/v2.0.0", "push"), "refused");
+    assert.equal(await run(mismatch), "refused");
+    assert.equal(await run(main, "refs/heads/other"), "refused");
+  });
+
   test("the test inventory includes every tracked package suite and is checked after building", async () => {
     const inventory: Record<string, Record<string, { count: number }>> = JSON.parse(read("selftest/selftests/inventory.json"));
     const files = (await trackedEntries()).map((entry) => entry.file).filter((file) => /^packages\/.*\.test\.(?:tsx?|vibe)$/.test(file)).sort();
@@ -608,6 +655,14 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const releaseJobs = parseDocument(release).toJS().jobs;
     const releaseSteps: (LinuxStep & { if?: string })[] = releaseJobs.release.steps;
     const gateSteps: (LinuxStep & { if?: string })[] = releaseJobs.verification.steps;
+    assert.equal(releaseJobs.verification.outputs.tag, "${{ steps.target.outputs.tag }}");
+    assert.equal(releaseJobs.verification.outputs.commit, "${{ steps.target.outputs.commit }}");
+    assert.equal(gateSteps.find((step) => step.id === "verification")?.env?.RELEASE_COMMIT, "${{ steps.target.outputs.commit }}");
+    for (const job of ["native-windows", "release"]) {
+      assert.equal(releaseJobs[job].steps[0].with.ref, "${{ needs.verification.outputs.commit }}");
+    }
+    assert.equal(releaseJobs.release.env.RELEASE_TAG, "${{ needs.verification.outputs.tag }}");
+    assert.match(releaseSteps.find((step) => step.run?.includes("vibestack#test:2"))?.run ?? "", / --concurrency=1$/);
     assert.deepEqual(splitJobs.toSorted(), [
       ...["verify", "vibestack-example-selftests", "vibestack-fixture-selftests"].flatMap((job) =>
         ciJobs[job].strategy!.matrix.include.map((entry) => entry.name)),
@@ -632,9 +687,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.ok(releaseSteps.some((step) => step.run === journeys.run && step.if === "needs.verification.outputs.verified != 'true'" && !step["continue-on-error"]));
     const gate = "node selftest/selftests/verification.ts ";
     const publish = releaseSteps.find((step) => step.run?.includes("gh release create"));
-    assert.ok(publish?.run?.includes('set -o pipefail\n' +
-      'gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | ' + gate + 'release-tag\n' +
-      'gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-tarballs"/*.tgz --verify-tag'));
+    assert.ok(publish?.run?.includes('git fetch --no-tags origin "refs/tags/$RELEASE_TAG"\n' +
+      'test "$(git rev-parse \'FETCH_HEAD^{commit}\')" = "$(git rev-parse HEAD)"\nset -o pipefail\n' +
+      'gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | GITHUB_REF_NAME="$RELEASE_TAG" ' + gate + 'release-tag\n' +
+      'gh release create "$RELEASE_TAG" "$RUNNER_TEMP/release-tarballs"/*.tgz --verify-tag'));
     assert.doesNotMatch(release, /--clobber|gh release (?:upload|delete|edit)/);
     assert.ok(gateSteps.some((step) => step.id === "verification" && step.run === gate + "release" && !step.if && !step["continue-on-error"]));
     assert.ok(releaseSteps.some((step) => step.run === gate + "fallback" && step.if === "needs.verification.outputs.verified != 'true'" && !step["continue-on-error"]));
