@@ -68,14 +68,14 @@ describe("bos init", () => {
     expect(bosInitArgs("shop")).toContain("--no-interactive");
     expect(bosInitArgs("shop")).toContain("--no-install");
     expect(bosInitArgs("shop")).not.toContain("--overrides");
-    expect(shellFile("pnpm-workspace.yaml")).toContain("every-plugin: 3.0.0-rc.21");
+    expect(shellFile("pnpm-workspace.yaml")).toContain("every-plugin: 3.0.0-rc.23");
     expect(bosInitArgs("shop")[bosInitArgs("shop").indexOf("--domain") + 1]).toBe("shop");
   });
 
   test("never runs an unpinned bos; an override wins, and a script override runs with this Node", () => {
     const pinned = resolveBosInvocation({});
-    expect(pinned?.prefixArgs).toEqual([`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@2.0.0-rc.11", "dlx", "bos"]);
-    expect(shellFile("pnpm-workspace.yaml")).toContain("better-near-auth: 2.0.0-rc.11");
+    expect(pinned?.prefixArgs).toEqual([`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@2.0.0-rc.12", "dlx", "bos"]);
+    expect(shellFile("pnpm-workspace.yaml")).toContain("better-near-auth: 2.0.0-rc.12");
     expect(resolveBosInvocation({ [BOS_ENV]: "/opt/bos" })).toMatchObject({ bin: "/opt/bos", prefixArgs: [], label: "/opt/bos" });
     expect(resolveBosInvocation({ [BOS_ENV]: "/stub.mjs" })).toMatchObject({ bin: process.execPath, prefixArgs: ["/stub.mjs"], shell: false });
     // bos init runs in a staging directory, so a relative override is taken from where create-vibestack was started.
@@ -92,13 +92,16 @@ describe("bos init", () => {
 describe("the overlay's edits to the shell", () => {
   test("bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's", () => {
     const current = shellFile("bos.app.ts");
-    const ui = '  // Local UI workspace override.\n  ui: {\n    path: "ui"\n  },\n';
+    const ui = '  // Local UI workspace override.\n  ui: { path: "ui" },\n';
     expect(current).toContain(`${ui}  // Attached plugins`);
-    const mounted = patchBosApp(current);
+    expect(current).toContain('  api: {\n    path: "api",\n');
+    expect(patchBosApp(current)).toBe(current);
+    const previous = current.replace('    path: "api",\n', "").replace(ui, '  // Local UI workspace override.\n  ui: {\n    path: "ui"\n  },\n');
+    const mounted = patchBosApp(previous);
     expect(mounted).toContain('  api: {\n    path: "api",\n');
-    expect(mounted.replace('    path: "api",\n', "")).toBe(current);
+    expect(mounted.replace('    path: "api",\n', "")).toBe(previous);
     expect(patchBosApp(mounted)).toBe(mounted);
-    const shell = current.replace(ui, "");
+    const shell = current.replace(ui, "").replace('    path: "api",\n', "");
     expect(shell).not.toMatch(/path: "api"/);
     expect(shell).not.toMatch(/^ {2}ui:/m);
     const patched = patchBosApp(shell);

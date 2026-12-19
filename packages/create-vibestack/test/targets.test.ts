@@ -237,9 +237,9 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const bosApp = read("bos.app.ts");
     expect(bosApp).toContain('domain: "my-counter"');
     expect(bosApp).toContain('  api: {\n    path: "api",\n');
-    const ui = '  // Local UI workspace override.\n  ui: {\n    path: "ui"\n  },\n';
+    const ui = '  // Local UI workspace override.\n  ui: { path: "ui" },\n';
     expect(bosApp).toContain(`${ui}  // Attached plugins`);
-    expect(bosApp.replace('    path: "api",\n', "")).toBe(fixture.files["bos.app.ts"]);
+    expect(bosApp).toBe(fixture.files["bos.app.ts"]);
 
     // The shell's files the overlay edits keep what they had and gain the counter.
     const contract = read("api/src/contract.ts");
