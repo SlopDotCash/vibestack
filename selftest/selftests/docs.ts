@@ -3,7 +3,7 @@ import { hash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, test } from "node:test";
+import { describe, test, type TestContext } from "node:test";
 import { isSeq, parseDocument } from "yaml";
 import { fallback, fallbackCommands, linuxSteps, required, splitJobs } from "./verification.ts";
 import { verifyReceipts } from "./receipts.ts";
@@ -21,6 +21,18 @@ const docsSource = "selftest/selftests/docs.ts";
 const examplesSource = "selftest/selftests/examples.ts";
 const toolMetadata = "selftest/selftests/tools.ts";
 const EXAMPLES = "examples";
+
+async function testRepository(t: TestContext) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-ci-")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = async (...args: string[]) => {
+    const result = await exec("git", ["-c", "user.name=CI", "-c", "user.email=ci@example.test", ...args], root);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  await git("init", "-q", "-b", "main");
+  return { root, git };
+}
 
 async function runPool<T>(limit: number, jobs: readonly (() => Promise<T>)[]): Promise<T[]> {
   const results = new Array<T>(jobs.length);
@@ -60,14 +72,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(workflow.on.push.tags, ["v*"]);
     assert.equal(workflow.jobs.verification.if, "github.event_name == 'push' || github.ref == 'refs/heads/main'");
     if (process.platform === "win32") return;
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-release-")));
-    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-    const git = async (...args: string[]) => {
-      const result = await exec("git", ["-c", "user.name=CI", "-c", "user.email=ci@example.test", ...args], root);
-      assert.equal(result.status, 0, result.stderr);
-      return result.stdout.trim();
-    };
-    await git("init", "-q", "-b", "main");
+    const { root, git } = await testRepository(t);
     for (const pkg of ["vibestack", "studio", "create-vibestack"]) {
       const dir = path.join(root, "packages", pkg);
       fs.mkdirSync(dir, { recursive: true });
@@ -370,14 +375,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const depth = steps[0].with["fetch-depth"];
     assert.equal(depth, 2);
     if (process.platform === "win32") return;
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-pr-files-")));
-    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-    const git = async (...args: string[]) => {
-      const result = await exec("git", ["-c", "user.name=CI", "-c", "user.email=ci@example.test", ...args], root);
-      assert.equal(result.status, 0, result.stderr);
-      return result.stdout.trim();
-    };
-    await git("init", "-q");
+    const { root, git } = await testRepository(t);
     fs.writeFileSync(path.join(root, "file"), "contents");
     const blob = await git("hash-object", "-w", "file");
     const add = (file: string) => git("update-index", "--add", "--cacheinfo", "100644", blob, file);
