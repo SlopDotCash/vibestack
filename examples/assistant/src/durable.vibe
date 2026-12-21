@@ -44,7 +44,7 @@ export effect function opened(file: string) {
       const temporary = path.join(dir, `.${base}.${try randomHex16()}.tmp`)
       let created = false
       let renamed = false
-      const done = try catchTag(scoped(effect {
+      const done = scoped(effect {
         try Effect.addFinalizer(() => created && !renamed ? Effect.ignore(fs.remove(temporary)) : Effect.void)
         try scoped(effect {
           const temp = try fs.open(temporary, { flag: "wx", mode: 0o600 })
@@ -56,11 +56,10 @@ export effect function opened(file: string) {
         renamed = true
         scoped(effect { try (try fs.open(dir)).sync }) catch () => undefined
         return true
-      }), "PlatformError", (error) =>
-        error.reason._tag === "AlreadyExists" && attempt < 7
-          ? Effect.succeed(false)
-          : Effect.fail(error)
-      )
+      }) catch effect (error) => {
+        if (error._tag === "PlatformError" && error.reason._tag === "AlreadyExists" && attempt < 7) return false
+        throw error
+      }
       if (done) {
         cached = { raw, state }
         return

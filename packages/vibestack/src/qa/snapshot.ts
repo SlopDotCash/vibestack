@@ -15,7 +15,7 @@ import type { QaStory } from "./stories.ts";
 
 export const SNAPSHOT_PATH = ".cache/qa/dependencies.json";
 const TYPED_PATH = ".cache/qa/declarations.json";
-const schema = 2;
+const schema = 3;
 
 export function encodeQaIndex(index: object) {
   const { integrity: _integrity, ...data } = index as { integrity?: string };

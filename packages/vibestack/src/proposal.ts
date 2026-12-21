@@ -91,11 +91,39 @@ export const line = { type: "string", minLength: 1, maxLength: 1200 };
 const fieldSchema = (d: Domain) => d.kind === "enum" ? { type: "string", enum: d.variants } :
   d.kind === "int" ? { type: "integer", minimum: d.low, maximum: d.high } : { type: "boolean" };
 
-function threshold(text: string) {
-  const word = /^\s*(-?\d+|[a-z]+)\b/i.exec(text)?.[1].toLowerCase();
-  if (!word || /^-?\d+$/.test(word)) return word;
-  const n = "zero one two three four five six seven eight nine ten eleven twelve".split(" ").indexOf(word);
-  return n < 0 ? undefined : String(n);
+const numbers = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
+const quantity = /\p{N}|\b(?:thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|trillion|half|quarter|dozen)\b/u;
+const numeric = (s: string) => quantity.test(s) || s.split(/\W+/).some((w) => numbers.includes(w));
+
+function threshold(rule: FormalAction, text: string) {
+  const value = text.trimStart().toLowerCase();
+  const word = /^(-?\d+|[a-z]+)\b/.exec(value)?.[1];
+  if (!word) return null;
+  const n = numbers.indexOf(word);
+  if (n < 0 && !/^-?\d+$/.test(word)) {
+    const operand = value.split(/[,;!?]|\b(?:and|or|when|if|but)\b/, 1)[0];
+    return numeric(operand) ? null : undefined;
+  }
+  const amount = n < 0 ? word : String(n);
+  const rest = value.slice(word.length).trimStart();
+  const unit = /^(¢|[a-z]\w*)/.exec(rest)?.[0];
+  const ends = /^(?:$|[.)!,;?(]|(?:and|or|when|if|then|but|unless|for|in|with|before|after|while|per)\b)/;
+  const typed = unit && !ends.test(unit);
+  const tail = typed ? rest.slice(unit.length).trimStart() : rest;
+  if (!ends.test(tail) || /^[.,]\s*\p{N}/u.test(tail) || numeric(tail.match(/^(?:and|or) (?:a )?[\w-]+\b/)?.[0] ?? "")) return null;
+  if (!typed) return amount;
+  if (numeric(unit) || /^(?:point|plus|minus|times|to)$/.test(unit)) return null;
+  if (rule.version === 2) return amount;
+  const named = unit === "¢" ? "cents" : unit;
+  for (const { domain } of slots(rule)) {
+    if (domain.kind === "int" && (domain.unit === named || domain.unit === named + "s")) return amount + " " + domain.unit;
+  }
+  return null;
+}
+
+function matchesThreshold(limit: string | undefined, formal: string) {
+  const operand = formal.replace(/^[\s(]+/, "");
+  return limit === undefined ? /^[a-z]/.test(operand) : new RegExp("^" + limit + "\\b").test(operand);
 }
 
 export function boundaryChoices(ctx: Context) {
@@ -105,10 +133,11 @@ export function boundaryChoices(ctx: Context) {
   for (const pair of alternatives) for (const [from, to] of [pair, [...pair].reverse()]) {
     const [, suffix] = ctx.text.toLowerCase().split(to.slice(3));
     if (suffix === undefined) continue;
-    const requested = threshold(suffix);
+    const requested = threshold(ctx.rule, suffix);
+    if (requested === null) continue;
     for (const match of guard.sentence.matchAll(new RegExp(from, "g"))) {
       const rest = guard.sentence.slice(match.index + from.length);
-      if (requested !== undefined && threshold(rest) !== requested) continue;
+      if (!matchesThreshold(requested, rest)) continue;
       choices.push(guard.sentence.slice(0, match.index) + to + rest);
     }
   }
@@ -238,7 +267,7 @@ function checkWording(rule: FormalAction, s: Source, clauses: FormalClause[], op
   const necessary = /\b(?:only|necessary|unless|requires?)\b/i.test(s.text);
   const complete = /\b(?:exactly when|if and only if|necessary and sufficient|whenever)\b/i.test(s.text);
   if (necessary && !complete) open.add("Sentence " + (s.index + 1) + " is necessary only. Specify when the action is sufficient.");
-  if (!clauses.length || s.text.endsWith("?")) open.add("Resolve sentence " + (s.index + 1));
+  if (!clauses.length || /[?？؟‽⁇⁈⁉]/.test(s.text)) open.add("Resolve sentence " + (s.index + 1));
   const guard = clauses.filter((c) => c.role === "guard").map((c) => c.sentence).join(" ");
   if (/\b(?:not|never|no|cannot|without|except)\b|n['’]t\b/i.test(s.text) && !/\b(?:not|false|no)\b/i.test(guard || words))
     fail("negation is missing from the mapped clauses");
@@ -253,9 +282,15 @@ function checkWording(rule: FormalAction, s: Source, clauses: FormalClause[], op
   ] as const;
   for (const [pattern, phrase] of limits) {
     for (const match of s.text.matchAll(new RegExp(pattern, "gi"))) {
-      const n = threshold(s.text.slice(match.index + match[0].length));
-      const expected = n === undefined ? phrase : phrase + " " + n;
-      if (!new RegExp(expected + "\\b").test(words)) open.add("Confirm the boundary “" + expected + "” in sentence " + (s.index + 1));
+      const n = threshold(rule, s.text.slice(match.index + match[0].length));
+      if (n === null) {
+        open.add("Clarify the quantity and unit in sentence " + (s.index + 1));
+        continue;
+      }
+      const expected = n === undefined ? phrase : phrase + " " + n.split(" ")[0];
+      const terms = words.matchAll(new RegExp("\\b" + phrase + "\\b", "g"));
+      if (![...terms].some((term) => matchesThreshold(n, words.slice(term.index + phrase.length))))
+        open.add("Confirm the boundary “" + expected + "” in sentence " + (s.index + 1));
     }
   }
   return necessary;
