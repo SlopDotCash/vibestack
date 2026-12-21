@@ -690,7 +690,7 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
     execFileSync(process.execPath, [path.join(root, "packages/vibestack/src/spec.ts"), "gen", plain]);
     const walked = await vitest(plain, {}, undefined, "normal", ["--reporter=verbose", "store.test.ts"]);
     expect(walked.status, walked.said).toBe(1);
-    expect(walked.said).toContain('spec/index.md, "Story: Count / Add a quantity" (add)');
+    expect(walked.said).toContain('add [spec/index.md, "Story: Count / Add a quantity"]');
     expect(walked.said).toContain("No sampled event was enabled");
   }, 120_000);
 

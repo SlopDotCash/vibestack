@@ -741,6 +741,7 @@ describe("effects at the completion of dispatch and receive", () => {
   interface Add { type: "add"; n: number }
   const event: Add = { type: "add", n: 1 };
   const oracle: Oracle<number, Add> = {
+    adapter_rules: { source: "spec/index.md", transitions: { add: "Story: Pay / Add once" }, guards: {} },
     initial: 0,
     enabled: (n, e) => n === 0 && e.n === 1,
     step: (n, e) => n === 0 && e.n === 1
@@ -802,6 +803,8 @@ describe("effects at the completion of dispatch and receive", () => {
     expect(result.effects).toBe("checked");
     expect(result.effectChecks).toBeGreaterThan(result.probes);
     expect(result.coverage.refused).toContain("add");
+    expect(result.rules).toEqual([{ event: "add", source: "spec/index.md", rule: "Story: Pay / Add once", accepted: true, refused: true }]);
+    await expect(check(oracle, found, till("dispatch"), opts)).rejects.toThrow('[spec/index.md, "Story: Pay / Add once"]');
     delete driver.observeOutput;
     expect((await check(oracle, found, driver)).effects).toBe("not observed");
     await expect(check(oracle, found, driver, opts)).rejects.toThrow(/requires observed effects/);

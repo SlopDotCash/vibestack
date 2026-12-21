@@ -133,6 +133,10 @@ export function transitionRules<S, E>(oracle: Oracle<S, E>, coverage: Transition
   }));
 }
 
+export function transitionOrigin(rules: Oracle<unknown, unknown>["adapter_rules"], event: string) {
+  return rules && Object.hasOwn(rules.transitions, event) ? " [" + rules.source + ", " + JSON.stringify(rules.transitions[event]) + "]" : "";
+}
+
 function transitionNames<S, E>(oracle: Oracle<S, E>, explicit: readonly string[] | undefined, events: string[]) {
   return [...new Set([...(explicit ?? Object.keys(oracle.adapter_rules?.transitions ?? {})), ...events])].sort(compareText);
 }
@@ -1143,7 +1147,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
       if (typeof applied === "string") return `${at}: ${applied}`;
       const did = await driver.dispatch(key, applied.event, by);
       const problem = await observeStep(key, applied, did, model, "dispatch", expectedCanonical);
-      if (problem) return `${at}: ${problem}`;
+      if (problem) return `${at}${transitionOrigin(oracle.adapter_rules, eventTypeOf(sent))}: ${problem}`;
     }
     return model;
   };

@@ -1,5 +1,6 @@
 import {
   planModel,
+  transitionOrigin,
   transitionRules,
   type ComparisonShape,
   type ModelPath,
@@ -102,12 +103,7 @@ export async function runModel<O extends Oracle<any, any>, Ctx>(
     transitions: options.transitions ?? transitionNames,
   });
 
-  const rules = transitionRules(oracle, plan.coverage.transitions);
-  const origins = new Map(rules.map((row) => [row.event, row]));
-  const origin = (event: string) => {
-    const row = origins.get(event);
-    return row ? " [" + row.source + ", " + JSON.stringify(row.rule) + "]" : "";
-  };
+  const origin = (event: string) => transitionOrigin(oracle.adapter_rules, event);
   if (options.assertCoverage && plan.coverage.transitions.uncovered.length > 0) {
     throw new Error(
       `Model test uncovered transitions (${plan.coverage.transitions.accepted.length}/${plan.coverage.transitions.total}): ${plan.coverage.transitions.uncovered.map((event) => event + origin(event)).join(", ")}`,
@@ -213,6 +209,6 @@ export async function runModel<O extends Oracle<any, any>, Ctx>(
     paths: plan.paths.length,
     steps: totalSteps,
     coverage: plan.coverage,
-    rules,
+    rules: transitionRules(oracle, plan.coverage.transitions),
   };
 }

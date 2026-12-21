@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Oracle } from "../conformance.ts";
+import { transitionOrigin, type Oracle } from "../conformance.ts";
 import { profile, type TestProfile } from "./profile.ts";
 
 const mode: TestProfile = (import.meta as ImportMeta & { env?: { MODE?: string } }).env?.MODE === "nightly" ? "nightly" : "normal";
@@ -389,8 +389,7 @@ export function describeStoreProperties(
           if (!isEnabled) continue;
           applied++;
           const type = String((evt as { type: string }).type);
-          const rule = store.adapter_rules?.transitions[type];
-          const at = rule ? store.adapter_rules!.source + ", " + JSON.stringify(rule) + " (" + type + ")" : type;
+          const at = type + transitionOrigin(store.adapter_rules, type);
           const stepped = store.parseSender ? store.step(state, evt, by) : store.step(state, evt);
           const next = unwrapNextState(store, stepped);
           if (store.inv) expect(store.inv(next), at).toBe(true);
