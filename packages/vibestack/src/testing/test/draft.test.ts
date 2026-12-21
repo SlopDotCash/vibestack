@@ -155,9 +155,9 @@ describe("drafting controlled English from a prose-only rule", () => {
       proposal.sentences[3] = guard + incorrect + ".";
       const unresolved = await read(proposal, ctx);
       expect(unresolved).toMatchObject({ decision: "unresolved", written: false, roundTrip: { matches: true } });
-      expect(unresolved.confirmation).toBeUndefined();
+      expect(unresolved).not.toHaveProperty("confirmation");
       proposal.sentences[3] = guard + correct + ".";
-      expect((await read(proposal, ctx)).confirmation).toMatch(/^[a-f0-9]{64}$/);
+      expect(await read(proposal, ctx)).toMatchObject({ confirmation: expect.stringMatching(/^[a-f0-9]{64}$/) });
     }
   });
 
