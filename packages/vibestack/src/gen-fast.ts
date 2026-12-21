@@ -656,6 +656,7 @@ function checkEnvKey(frozen: boolean): string {
     process.version,
     process.platform,
     process.arch,
+    JSON.stringify(Object.keys(process.env).filter((key) => key !== "NODE_COMPILE_CACHE").sort()),
     ...CHECK_ENV_KEYS.map((k) => `${k}=${process.env[k] ?? ""}`),
   );
 }

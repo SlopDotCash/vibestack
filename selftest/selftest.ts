@@ -5309,7 +5309,7 @@ function eachCheckC() {
     assert.equal(sameProfile.status, 0, sameProfile.stdout + sameProfile.stderr);
     assert.match(sameProfile.stdout, /\n  manifest\s+/, "a repeated frozen check reuses the frozen manifest");
 
-    const validateLookup = async (hit: boolean) => {
+    const validateLookup = async (hit: boolean, extra = "") => {
       const lookup = await exec(process.execPath, ["--input-type=module", "--eval", `
         import assert from "node:assert/strict";
         import fs from "node:fs";
@@ -5317,6 +5317,7 @@ function eachCheckC() {
         import { absoluteEntries } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(specCli), "path-entries.ts")).href)};
         import { tryFastCheck } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(specCli), "gen-fast.ts")).href)};
         process.env.PATH = absoluteEntries(process.env.PATH);
+        ${extra}
         let inventories = 0;
         const read = fs.readFileSync;
         fs.readFileSync = (file, ...args) => {
@@ -5329,6 +5330,7 @@ function eachCheckC() {
       assert.equal(lookup.status, 0, lookup.stderr);
     };
     await validateLookup(true);
+    await validateLookup(false, 'process.env.NEW_DRIVER_ENDPOINT = "";');
 
     fs.writeFileSync(path.join(root, "spec/index.md"), counterSpec.replace("n <= 2", "n <= 1"));
     await pause();
@@ -7703,7 +7705,7 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
 
   test("a change to any rule of a kind reopens the review of every instance of it", async () => {
     // A project's own kind of a name wins over the one the tools ship, as a project's own spec does.
-    const root = await copyOfProject("spec/kinds/endpoint.md", () => read("packages/vibestack/src/std/kinds/endpoint.md").replace('if (e.does == "") Set() else Set(e.does)', "Set()"));
+    const root = await copyOfProject("spec/kinds/endpoint.md", () => read("packages/vibestack/src/std/kinds/endpoint.md").replace('if (e.does is "") Set() else Set(e.does)', "Set()"));
     const reopened = pendingItems(root);
     assert.ok(reopened.includes("An endpoint / A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none: new"), reopened.join("\n"));
     for (const instance of ["An order can be read by anyone who has its address", "Holding an order and releasing it each have a route of their own, sent as staff"])

@@ -19,6 +19,7 @@ import {
   testInputs,
   testReceipt,
   testShardReceipt,
+  typedDriverInputs,
   writeTypecheckReceipt,
 } from "../../util.ts";
 
@@ -173,6 +174,41 @@ describe("U1: sharded test receipts, typecheck receipts, and remote spec-cache s
       }
     }
     expect(inputs()).toEqual(before);
+    const worker = path.join(dir, "test/drivers/main.ts");
+    fs.mkdirSync(path.dirname(worker), { recursive: true });
+    fs.writeFileSync(path.join(dir, "vite.config.ts"), "export const snapshot = { ...process.env };");
+    fs.writeFileSync(worker, 'import "../../handler.ts";');
+    fs.writeFileSync(path.join(dir, "handler.ts"), "export const endpoint = process.env.OPTIONAL_DRIVER_URL;");
+    const saved = () => typedDriverInputs(dir, "normal");
+    try {
+      vi.stubEnv("OPTIONAL_DRIVER_URL", undefined);
+      vi.stubEnv("NODE_OPTIONS", undefined);
+      const empty = saved();
+      expect(empty).toBeTruthy();
+      expect(testInputs(dir, "normal", "driver")).toBeUndefined();
+      expect(testInputs(dir)).toBeUndefined();
+      for (const url of ["", "https://example.test"]) {
+        vi.stubEnv("OPTIONAL_DRIVER_URL", url);
+        expect(saved()).toBeUndefined();
+      }
+      vi.stubEnv("OPTIONAL_DRIVER_URL", undefined);
+      vi.stubEnv("NODE_OPTIONS", "--trace-warnings");
+      expect(saved()).toBeUndefined();
+      vi.stubEnv("NODE_OPTIONS", undefined);
+      expect(saved()).toBe(empty);
+      for (const change of [
+        'import "../../vite.config.ts";', "process.env.NODE_COMPILE_CACHE", "process.env[key]",
+        'process.loadEnvFile("../outside.env");', 'import { loadEnvFile as load } from "node:process"; load();', 'import "dotenv/config";',
+      ]) {
+        fs.writeFileSync(worker, change);
+        expect(saved()).toBeUndefined();
+      }
+      fs.writeFileSync(worker, 'export const changed = 1;');
+      expect(saved()).toBeTruthy();
+      expect(saved()).not.toBe(empty);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("checks package receipts against the declared Turbo test environment for each owner", () => {

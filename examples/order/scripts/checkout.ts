@@ -1,5 +1,5 @@
 import { cpSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildTokenProject, writeTextIfChanged } from "vibestack/design/project";
 import { checkedForms, type FormPlan } from "vibestack/stories/controls";
@@ -69,5 +69,5 @@ files(ui);
 for (const file of [...sources, "tsconfig.json", "generated/theme.css", "generated/tokens.css"]) {
   if (!file.endsWith(".meta.tsx")) writeTextIfChanged(join(ui, file), readFileSync(join(stage, file), "utf8"));
 }
-writeTextIfChanged(join(ui, "index.ts"), 'export * from "../../gen/index.ts";\n');
+writeTextIfChanged(join(ui, "index.ts"), `export * from "${relative(ui, join(root, "gen", "index.ts")).split(sep).join("/")}";\n`);
 writeTextIfChanged(join(ui, "presenter.ts"), source);

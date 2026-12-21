@@ -15,7 +15,7 @@ import { exec, runDriver } from "./run.ts";
 import type { Step } from "./simulate.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 import { traceDigest } from "./trace-values.ts";
-import { cachedFileData, COUNTEREXAMPLES, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, testInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
+import { cachedFileData, COUNTEREXAMPLES, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, testInputs, typedDriverInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
 
 export type Simulated = Found<any> & { traces: Sent<any>[][] };
 export interface Machine { domain: Oracle<any, any>; model: Model; found: Simulated }
@@ -830,7 +830,7 @@ export async function conformance(
     }
   }
   const drivers = filesUnder(root, DRIVERS).filter((f) => /^test\/drivers\/\w+\.ts$/.test(f) && selected(path.basename(f, ".ts")));
-  const inputs = drivers.length ? testInputs(root, mode, "driver") : undefined;
+  const inputs = drivers.length ? typedDriverInputs(root, mode) : undefined;
   const runsTools = drivers.length ? packageRunsFormalTools(root, "traces") : false;
   let vibeRegisterResolved = false;
   let cachedVibeRegister: string | undefined;
@@ -870,7 +870,7 @@ export async function conformance(
         if (wave.inFlight === 0) {
           try {
             invalidateCheckInputs(root);
-            wave.afterInputs = inputs === undefined ? undefined : testInputs(root, mode, "driver", { fresh: true });
+            wave.afterInputs = inputs === undefined ? undefined : typedDriverInputs(root, mode);
           } catch {
             wave.afterInputs = undefined;
           } finally {
