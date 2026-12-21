@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { GENERATED_AGENT_DIRECTORIES, IN_REPO_WORKTREES, SKILL_ROOT } from "../skill-links.ts";
 import { fileDigestIfExists, digest, parsedSourceFile, tsApi } from "../util.ts";
 
 const excluded = new Set(["node_modules", "dist", "target", "build", "coverage", "storybook-static", "__pycache__"]);
 const nonSource = /\.(?:avif|bmp|gif|ico|jpe?g|mp[34]|pdf|png|ttf|wasm|web[mp]|woff2?|zip|gz|tgz|pem|key|p12|pfx)$/i;
 const privateName = /^(?:node_modules|\.git|\.studio|\.vibe|\.turbo|\.lemmascript|\.DS_Store|\.env(?:\..*)?)$/i;
 const visibleDot = new Set([".github", ".storybook", ".nvmrc"]);
+const agentInputs = new Set([path.posix.dirname(SKILL_ROOT), ".agents/.vibestack-manifest.json", ...GENERATED_AGENT_DIRECTORIES]);
+const worktrees = new Set<string>(Object.values(IN_REPO_WORKTREES));
 const textInput = /\.(?:[cm]?[jt]sx?|vibex?|css|html?|mdx?|jsonc?|toml|ya?ml|lock|qnt|dfy|sol|rs|py|swift|kt|java|gradle|txt|svg|vue|svelte)$/i;
 
 const ignoreControl = (name: string) => name === ".gitignore" || name === ".ignore";
@@ -24,6 +27,7 @@ function ignoresFolder(rules: string[], name: string) {
   for (const line of rules) {
     const dir = /^(\/?)([\w.-]+)\/ *$/.exec(line);
     if (dir && (dir[1] ? parts[0] === dir[2] : parts.includes(dir[2]))) ignored = true;
+    if (line === `/${name}/` && worktrees.has(name)) ignored = true;
     if (line.startsWith("!")) {
       const literal = /^!\/?([\w.-]+)\/? *$/.exec(line);
       if (!literal || parts.includes(literal[1])) ignored = false;
@@ -78,9 +82,10 @@ export function projectInputs(root: string): Inputs {
       .filter((entry) => {
         if (entry.name === ".spec-cache") return false;
         if (!dir && entry.name === ".cache" && entry.isDirectory() && fs.readdirSync(path.join(root, entry.name)).every((name) => name === "qa")) return false;
-        const hidden = entry.name.startsWith(".") && !visibleDot.has(entry.name) && !ignoreControl(entry.name);
-        if (!hidden && !(entry.isDirectory() && (excluded.has(entry.name) || ignoreControl(entry.name)))) return true;
-        omitted[path.posix.join(dir, entry.name)] = privateName.test(entry.name);
+        const name = path.posix.join(dir, entry.name);
+        const hidden = entry.name.startsWith(".") && !visibleDot.has(entry.name) && !ignoreControl(entry.name) && !agentInputs.has(name);
+        if (!hidden && !worktrees.has(name) && !(entry.isDirectory() && (excluded.has(entry.name) || ignoreControl(entry.name)))) return true;
+        omitted[name] = privateName.test(entry.name);
         return false;
       });
     directories[dir || "."] = entries.map((entry) => entry.name);
@@ -92,9 +97,10 @@ export function projectInputs(root: string): Inputs {
         else links[name] = "external-or-missing";
       } else if (entry.isDirectory()) visit(name);
       else if (entry.isSymbolicLink()) {
-        const target = fs.statSync(abs, { throwIfNoEntry: false });
-        const relative = target && path.relative(root, fs.realpathSync(abs)).replaceAll("\\", "/");
-        links[name] = !relative || relative.startsWith("../") || path.isAbsolute(relative) ? "external-or-missing" : relative;
+        let relative: string;
+        try { relative = path.relative(root, fs.realpathSync.native(abs)).replaceAll("\\", "/"); }
+        catch { relative = ""; }
+        links[name] = !relative || relative === ".." || relative.startsWith("../") || path.isAbsolute(relative) ? "external-or-missing" : relative;
       } else if (entry.isFile()) {
         if (textInput.test(name)) files[name] = fileDigestIfExists(abs);
         else if (!nonSource.test(name)) candidates.push(name);
@@ -177,7 +183,8 @@ function styleSources(file: string, source: string, { directories, files, links,
   const overlaps = (name: string) => prefixes.some((prefix) => prefix === "." || prefix === name || prefix.startsWith(name + "/") || name.startsWith(prefix + "/"));
   const aliases: string[] = [];
   for (const [name, target] of Object.entries(links)) {
-    if (!overlaps(fold(name))) continue;
+    const skill = target === SKILL_ROOT || target.startsWith(SKILL_ROOT + "/");
+    if (!overlaps(fold(name)) && !(implicit && skill)) continue;
     if (Object.hasOwn(directories, target)) {
       if (Object.keys(links).some((other) => other.startsWith(target + "/"))) unknown.push(name);
       else aliases.push(name);
@@ -201,7 +208,7 @@ function styleSources(file: string, source: string, { directories, files, links,
     || (name !== fold(name) || pattern !== fold(pattern)) && positive(fold(name), fold(pattern)));
   const member = (name: string) => !name.endsWith(".css") && !ignoreControl(path.posix.basename(name)) && (
     (implicit && !(ignoreScratch && transient(name)) || included(name)) && !excludes.some((pattern) => matches(name, pattern))
-    || aliases.some((link) => name.startsWith(links[link] + "/") && included(link + name.slice(links[link].length))));
+    || aliases.some((link) => name.startsWith(links[link] + "/") && (implicit || included(link + name.slice(links[link].length)))));
   const roots = includes.map((name) => name.replace(/(?:^|\/)\*\*(?:\/\*)?$/, "") || ".");
   const controls = (name: string, members: string[], read?: () => string) => {
     if (path.posix.basename(name) === ".ignore") return implicit || includes.length > 0;

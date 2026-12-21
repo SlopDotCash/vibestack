@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { declarations } from "../../gen/declarations.ts";
+import { GENERATED_AGENT_DIRECTORIES, GENERATED_AGENT_IGNORES, linkProjectAgents } from "../../skill-links.ts";
 import { digest } from "../../util.ts";
 import { readSpecs } from "../../parse.ts";
 import { computeStoryFingerprint, planQa, recordQaReceipt, recordQaReceipts, scanQa } from "../cache.ts";
@@ -153,6 +154,38 @@ it("keeps QA current across ignored proof scratch changes and observes explicit 
   pass();
   put(audit, '"w-[137px]"');
   expect(current().status).toBe("stale");
+});
+
+it("reuses an implicit Tailwind scan after linking a starter and checks the actual tool inputs", () => {
+  const { root, put, remove, pass, current } = styleFixture();
+  put("src/base.css", '@import "tailwindcss";');
+  put(".gitignore", GENERATED_AGENT_IGNORES.join("\n"));
+  put("AGENTS.md", "Check the app.");
+  const skill = ".agents/skills/prove/SKILL.md";
+  const manifest = ".agents/.vibestack-manifest.json";
+  const hook = ".codex/hooks.json";
+  for (const file of [skill, manifest, hook, ".agents/claude-settings.json"]) put(file, "{}");
+  fs.mkdirSync(path.join(root, ".muse/skills"), { recursive: true });
+  linkProjectAgents(root);
+  expect(fs.existsSync(path.join(root, ".muse/skills/prove/SKILL.md"))).toBe(true);
+  for (const agent of GENERATED_AGENT_DIRECTORIES) expect(fs.existsSync(path.join(root, agent, "skills"))).toBe(true);
+  pass();
+  for (const file of [skill, manifest, hook]) {
+    put(file, '"w-[117px]"');
+    expect(current().status).toBe("stale");
+    pass();
+  }
+  put(".claude/worktrees/copy/card.html", "test");
+  expect(current().status).toBe("cached");
+  put("src/base.css", '@import "tailwindcss" source(none);\n@source "../.claude/worktrees";');
+  expect(current().reason).toBe("unresolved style input in src/base.css");
+  put("src/base.css", '@import "tailwindcss";');
+  remove(".codex/skills");
+  for (const target of ["../../outside", "skills"]) {
+    fs.symlinkSync(target, path.join(root, ".codex/skills"), "dir");
+    expect(current().reason).toBe("unresolved style input in src/base.css");
+    remove(".codex/skills");
+  }
 });
 
 it("tracks Tailwind inputs beneath local directory links and refuses unresolved sources", () => {

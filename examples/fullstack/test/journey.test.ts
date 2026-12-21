@@ -67,14 +67,15 @@ it("queues edits offline, announces a refused rename, and converges with another
     expect(await saved()).toEqual({ version: 0, todos: [], log: [] });
     expect(await b.getByRole("listitem").count()).toBe(0);
 
-    const reconnect = async () => {
+    const dispatch = async (page: typeof a, act: () => Promise<void>) => {
       const [response] = await Promise.all([
-        a.waitForResponse((r) => r.url() === url + "/api/events" && r.request().method() === "POST"),
-        setOnline(true),
+        page.waitForResponse((r) => r.url() === url + "/api/events" && r.request().method() === "POST"),
+        act(),
       ]);
       expect(response.status()).toBe(200);
       return { body: await response.json() as unknown, request: response.request().postDataJSON() as unknown };
     };
+    const reconnect = () => dispatch(a, () => setOnline(true));
     const created = await reconnect();
     expect(created.body).toMatchObject({ ok: true, seq: 1, version: 1, todos: [{ title: "Buy apples", done: false }] });
     await expect.poll(() => row.getAttribute("aria-busy")).toBe("false");
@@ -120,7 +121,9 @@ it("queues edits offline, announces a refused rename, and converges with another
 
     // spec/client.md, "A client can catch up after editing, and can be told of a refusal"
     await setOnline(false);
-    await remove.click();
+    const deletion = await dispatch(b, () => remove.click());
+    expect(deletion.request).toMatchObject({ type: "request", seq: 2, op: { tag: "Remove", id: op.id } });
+    expect(deletion.body).toMatchObject({ ok: true, seq: 2, version: 4 });
     await expect.poll(snapshot).toMatchObject({ version: 4, todos: [{ title: "Buy pears", done: true, deleted: true }] });
     const removed = await saved();
     expect(removed.log).toHaveLength(4);
