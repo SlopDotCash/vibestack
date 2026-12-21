@@ -1,10 +1,47 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileDigestIfExists, digest } from "../util.ts";
+import { fileDigestIfExists, digest, parsedSourceFile, tsApi } from "../util.ts";
 
 const excluded = new Set(["node_modules", "dist", "target", "build", "coverage", "storybook-static", "__pycache__"]);
 const nonSource = /(?:^|\/)(?:gen|generated|cache)\/|\.(?:avif|bmp|gif|ico|jpe?g|mp[34]|pdf|png|ttf|wasm|web[mp]|woff2?|zip|gz|tgz|pem|key|p12|pfx)$/i;
 const textInput = /\.(?:[cm]?[jt]sx?|vibex?|css|html?|mdx?|jsonc?|toml|ya?ml|lock|qnt|dfy|sol|rs|py|swift|kt|java|gradle|txt|svg|vue|svelte)$/i;
+
+function ignoresTraces(text: string) {
+  let ignored = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\/?gen\/ *$/.test(line)) ignored = true;
+    if (line.startsWith("!")) {
+      const literal = /^!\/?([\w.-]+)\/? *$/.exec(line);
+      if (!literal || literal[1] === "gen") ignored = false;
+    }
+  }
+  return ignored;
+}
+
+const viteConfig = /(?:^|\/)vite(?:st)?\.config\.[cm]?[jt]s$/;
+
+function defaultScanRoot(root: string, file: string, links: Record<string, string>) {
+  if (!viteConfig.test(file)) return true;
+  const ts = tsApi();
+  const source = parsedSourceFile(file, fs.readFileSync(path.join(root, file), "utf8"));
+  const value = source.statements.find(ts.isExportAssignment)?.expression;
+  if (!value) return false;
+  const config = ts.isCallExpression(value) && ts.isIdentifier(value.expression) && ["defineConfig", "project"].includes(value.expression.text)
+    ? value.arguments[0] : value;
+  if (!config) return false;
+  if (!ts.isObjectLiteralExpression(config)) {
+    return path.posix.basename(file).startsWith("vitest.") && ts.isArrowFunction(config)
+      && /\bproject\(\{\s*root:\s*import\.meta\.dirname\s*[,}]/.test(source.text) && !/\broot\b/.test(config.getText(source));
+  }
+  return config.properties.every((prop) => {
+    if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text !== "root" || /\bconst root = import\.meta\.dirname;/.test(source.text);
+    if (!ts.isPropertyAssignment(prop) || !(ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name))) return false;
+    if (prop.name.text !== "root" || prop.initializer.getText(source) === "import.meta.dirname") return true;
+    if (!ts.isStringLiteral(prop.initializer) || !/^(?:\.\/)?src(?:\/[\w-]+)*$/.test(prop.initializer.text)) return false;
+    const base = path.posix.join(path.posix.dirname(file), prop.initializer.text);
+    return !Object.keys(links).some((link) => base === link || base.startsWith(link + "/"));
+  });
+}
 
 export function projectInputs(root: string) {
   const candidates: string[] = [];
@@ -42,17 +79,34 @@ export function projectInputs(root: string) {
     for (const name of candidates) if (member(name)) files[name] ??= fileDigestIfExists(path.join(root, name));
     if (ignores.length) {
       const members = Object.keys(files).filter(member);
-      for (const name of ignores) if (controls(name, members)) files[name] ??= fileDigestIfExists(path.join(root, name));
+      for (const name of ignores) {
+        if (controls(name, members, () => fs.readFileSync(path.join(root, name), "utf8"))) files[name] ??= fileDigestIfExists(path.join(root, name));
+      }
     }
   }
-  return { directories, files, links };
+  const ignored = files["gen/package.json"] === digest('{"type":"module"}\n') && Object.hasOwn(files, ".gitignore")
+    && !Object.entries(directories).some(([dir, names]) => (dir === "gen" || dir.startsWith("gen/")) &&
+      names.some((name) => name === ".gitignore" || viteConfig.test(name) || name === "index.html" || dir !== "gen" && name === "package.json"))
+    && !Object.keys(links).some((name) => viteConfig.test(name) || name.startsWith("gen/"))
+    && Object.keys(files).every((name) => defaultScanRoot(root, name, links))
+    && ignoresTraces(fs.readFileSync(path.join(root, ".gitignore"), "utf8"));
+  return { directories, files, links, ignoreTraces: ignored };
 }
 
 export type Inputs = ReturnType<typeof projectInputs>;
 
 const stripComments = (text: string) => text.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//g, (part) => part.startsWith("/") ? "" : part);
 
-function styleSources(file: string, source: string) {
+function ignorePattern(line: string, files: Set<string>, folders: Set<string>) {
+  if (!line || line.startsWith("#")) return false;
+  if (!/^!?\/?[\w.*-]+(?:\/[\w.*-]+)*\/?$/.test(line)) return true;
+  const raw = line.replace(/^!/, "").replace(/\/$/, "");
+  const pattern = raw.replace(/^\//, "");
+  const matches = (name: string) => path.matchesGlob(raw.includes("/") ? name : path.posix.basename(name), pattern);
+  return [...folders].some(matches) || !line.endsWith("/") && [...files].some(matches);
+}
+
+function styleSources(file: string, source: string, ignoreTraces = false) {
   const directives: string[] = [];
   const unknown: string[] = [];
   const implicit = [...source.matchAll(/@(tailwind|import)\s+([^;]+)/g)].some(([, kind, raw]) => {
@@ -60,7 +114,7 @@ function styleSources(file: string, source: string) {
       : /^(?:url\(\s*)?["']?tailwindcss(?:\/(?:index|utilities)(?:\.css)?)?(?=["')\s]|$)/.test(raw);
     return utilities && !/\bsource\s*\(/.test(raw);
   });
-  const includes: string[] = implicit ? ["."] : [];
+  const includes: string[] = [];
   const excludes: string[] = [];
   for (const [, raw] of source.matchAll(/@source\s+([^;]+)/g)) directives.push(raw);
   for (const [, name] of source.matchAll(/\bsource\(\s*(["'][^"']+["'])\s*\)/g)) directives.push(name);
@@ -74,19 +128,35 @@ function styleSources(file: string, source: string) {
   }
   const matches = (name: string, pattern: string) => pattern === "." || name.startsWith(pattern + "/") || path.matchesGlob(name, pattern);
   const member = (name: string) => !name.endsWith(".css") && path.posix.basename(name) !== ".gitignore" &&
-    includes.some((pattern) => matches(name, pattern)) && !excludes.some((pattern) => matches(name, pattern));
+    (implicit && !(ignoreTraces && /^gen\/traces\/.+\.(?:json|qnt)$/.test(name)) || includes.some((pattern) => matches(name, pattern))) &&
+    !excludes.some((pattern) => matches(name, pattern));
   const roots = includes.map((name) => name.replace(/(?:^|\/)\*\*(?:\/\*)?$/, "") || ".");
-  const controls = (name: string, members: string[]) => {
+  const controls = (name: string, members: string[], read?: () => string) => {
     if (path.posix.basename(name) !== ".gitignore") return false;
     const dir = path.posix.dirname(name);
-    return roots.some((root) => matches(dir, root)) && members.some((file) => matches(file, dir));
+    if (implicit && dir === ".") return true;
+    if (!members.some((file) => matches(file, dir))) return false;
+    if (implicit) return true;
+    const files = new Set<string>();
+    const folders = new Set<string>();
+    for (const root of roots) {
+      const prefix = root.replace(/(?:^|\/)[^/]*[*?{[(].*$/, "") || ".";
+      for (const member of members) {
+        if (member === root || !matches(member, dir) || !matches(member, root)) continue;
+        if (prefix === root) files.add(path.posix.relative(dir, member));
+        for (let parent = path.posix.dirname(member); parent !== dir && parent !== prefix && parent !== "."; parent = path.posix.dirname(parent)) {
+          folders.add(path.posix.relative(dir, parent));
+        }
+      }
+    }
+    return (files.size > 0 || folders.size > 0) && (!read || read().split(/\r?\n/).some((line) => ignorePattern(line, files, folders)));
   };
   return { directives, member, controls, unknown };
 }
 
 export function styleInputs(file: string, text: string, inputs: Inputs, resolve: (name: string) => readonly string[]) {
   const source = stripComments(text);
-  const { directives, member, controls, unknown } = styleSources(file, source);
+  const { directives, member, controls, unknown } = styleSources(file, source, inputs.ignoreTraces);
   const members = Object.keys(inputs.files).filter(member);
   for (const name of Object.keys(inputs.files)) if (controls(name, members)) members.push(name);
   for (const [name, target] of Object.entries(inputs.links)) {
