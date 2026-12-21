@@ -14,7 +14,7 @@ import { commandExists, commandSpec, THROUGH_SHELL } from "../process.ts";
  * from the release the parent app last published, which no flag pins (ADR 0034); stageEverythingDevShell warns when the
  * two differ.
  */
-export const EVERYTHING_DEV_CLI_PIN = "2.0.0-rc.51";
+export const EVERYTHING_DEV_CLI_PIN = "2.0.0-rc.52";
 /** A path to a `bos` executable (or a .js/.mjs script, run with this Node) to run instead of the pinned release: a local build, or a test's stub. */
 export const BOS_ENV = "CREATE_VIBESTACK_BOS";
 /** How long `bos init` may take, in milliseconds; a cold `pnpm dlx` fetch plus the template download takes about a minute. */

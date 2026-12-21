@@ -68,7 +68,7 @@ describe("bos init", () => {
     expect(bosInitArgs("shop")).toContain("--no-interactive");
     expect(bosInitArgs("shop")).toContain("--no-install");
     expect(bosInitArgs("shop")).not.toContain("--overrides");
-    expect(shellFile("pnpm-workspace.yaml")).toContain("every-plugin: 3.0.0-rc.23");
+    expect(shellFile("pnpm-workspace.yaml")).toContain("every-plugin: 3.0.0-rc.24");
     expect(bosInitArgs("shop")[bosInitArgs("shop").indexOf("--domain") + 1]).toBe("shop");
   });
 

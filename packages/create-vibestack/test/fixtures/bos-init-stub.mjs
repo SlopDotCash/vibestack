@@ -1,5 +1,5 @@
 // A stand-in for everything.dev's `bos`, for tests (CREATE_VIBESTACK_BOS): checks it was called as create-vibestack
-// calls `bos init`, then writes the recorded rc.51 shell (everything-dev-shell.json; refresh it with
+// calls `bos init`, then writes the recorded rc.52 shell (everything-dev-shell.json; refresh it with
 // `pnpm --filter create-vibestack run fixtures:everything-dev`). BOS_STUB_MODE makes it misbehave:
 //   fail       print a network error and exit 1
 //   empty      exit 0 having written nothing, as bos init does when it would have prompted
@@ -57,7 +57,7 @@ else {
   for (const [rel, content] of Object.entries(files)) {
     files[rel] = rel === "bos.app.ts" || rel === "package.json" ? content.replaceAll('"my-counter"', JSON.stringify(domain)) : content;
   }
-  if (mode === "release") files["bos.app.ts"] = files["bos.app.ts"].replace('release: "2.0.0-rc.51"', 'release: "3.0.0"');
+  if (mode === "release") files["bos.app.ts"] = files["bos.app.ts"].replace('release: "2.0.0-rc.52"', 'release: "3.0.0"');
   if (mode === "drift") files["api/src/index.ts"] = files["api/src/index.ts"].replace("return DatabaseLive(config);", "return makeDatabase(config);");
   if (mode === "ships") files["vibestack.json"] = "{}\n";
   for (const [rel, content] of Object.entries(files)) {
