@@ -382,10 +382,10 @@ importers:
         specifier: 4.1.6
         version: 4.1.6(effect@4.1.6)(vitest@5.1.0)
       '@repo/design-system':
-        specifier: workspace:*
+        specifier: workspace:0.1.0
         version: link:../../template/packages/design-system
       '@repo/ui':
-        specifier: workspace:*
+        specifier: workspace:0.1.0
         version: link:../../template/packages/ui
       '@tailwindcss/vite':
         specifier: 'catalog:'

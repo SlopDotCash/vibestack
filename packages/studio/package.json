@@ -43,8 +43,8 @@
   "devDependencies": {
     "@effect/platform-node": "4.1.6",
     "@effect/vitest": "4.1.6",
-    "@repo/design-system": "workspace:*",
-    "@repo/ui": "workspace:*",
+    "@repo/design-system": "workspace:0.1.0",
+    "@repo/ui": "workspace:0.1.0",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

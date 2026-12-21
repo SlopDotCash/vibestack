@@ -8257,6 +8257,10 @@ function eachCheck() {
     assert.deepEqual(JSON.parse(agent.stdout), []);
 
     const studioManifest = JSON.parse(read("package.json", studioUnpacked));
+    assert.deepEqual(Object.keys(studioManifest.devDependencies), Object.keys(JSON.parse(read("packages/studio/package.json", copy)).devDependencies),
+      "Studio packs development dependencies in their declared order");
+    for (const name of ["design-system", "ui"])
+      assert.equal(studioManifest.devDependencies["@repo/" + name], JSON.parse(read("template/packages/" + name + "/package.json", copy)).version);
     assert.equal(studioManifest.dependencies, undefined, "vibestack-studio has zero runtime dependencies");
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/server.mjs")));
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/page/index.html")));
