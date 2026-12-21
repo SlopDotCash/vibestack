@@ -15,7 +15,7 @@ import type { QaStory } from "./stories.ts";
 
 export const SNAPSHOT_PATH = ".cache/qa/dependencies.json";
 const TYPED_PATH = ".cache/qa/declarations.json";
-const schema = 4;
+const schema = 5;
 
 export function encodeQaIndex(index: object) {
   const { integrity: _integrity, ...data } = index as { integrity?: string };
@@ -56,14 +56,15 @@ function validSnapshot(data: unknown): data is Snapshot {
   const { identity, ...body } = data;
   return identity === digest(JSON.stringify(body)) && string(data.context) && string(data.branch)
     && string(data.revision) && dictionary(data.tools, string) && dictionary(data.reverse, strings)
-    && isRecord(data.inputs) && typeof data.inputs.ignoreTraces === "boolean" && dictionary(data.inputs.files, string) && dictionary(data.inputs.links, string)
+    && isRecord(data.inputs) && typeof data.inputs.ignoreScratch === "boolean" && dictionary(data.inputs.files, string) && dictionary(data.inputs.links, string)
+    && dictionary(data.inputs.omitted, (value) => typeof value === "boolean")
     && dictionary(data.inputs.directories, strings) && dictionary(data.stories, (entry) =>
       isRecord(entry) && string(entry.digest) && strings(entry.journeys) && string(entry.owner) && string(entry.spec) && string(entry.fingerprint))
     && dictionary(data.reads, string) && strings(data.configuration) && strings(data.misses)
     && Array.isArray(data.testEnvironment) && data.testEnvironment.every((pair) => Array.isArray(pair) && string(pair[0]) && (pair[1] === null || string(pair[1])))
     && Array.isArray(data.lookups) && data.lookups.every((op) => strings(op)
       && (op.length === 2 && (op[0] === "file" || op[0] === "directory") || op.length === 3 && (op[0] === "manifest" || op[0] === "realpath")))
-    && dictionary(data.imports, strings) && dictionary(data.styles, (item) => isRecord(item) && strings(item.members))
+    && dictionary(data.imports, strings) && dictionary(data.styles, (item) => isRecord(item) && strings(item.members) && strings(item.aliases))
     && dictionary(data.stories, (entry) => isRecord(entry) && string(entry.discovery) && strings(entry.closure)
       && strings(entry.emulators) && strings(entry.tracked))
     && validRequirements(data.requirements);
@@ -161,7 +162,7 @@ function graph(memo: QaFingerprintMemo, requirements: Requirements, stories: Sto
     }
   }
   for (const [file, deps] of memo.directImports) for (const dep of deps) connect(dep, file);
-  for (const [file, style] of memo.styles ?? []) for (const member of style.members) connect(member, file);
+  for (const [file, style] of memo.styles ?? []) for (const member of [...style.members, ...style.aliases]) connect(member, file);
   for (const { story, result } of stories) {
     reverse[story.spec] ??= [];
     for (const file of result.trackedFiles) if (file !== story.spec || result.closureFiles.includes(file)) connect(file, "story:" + story.id);
@@ -217,7 +218,7 @@ type Snapshot = ReturnType<typeof build>;
 
 function changes(previous: Inputs, current: Inputs) {
   const paths = new Set<string>();
-  for (const key of ["files", "links", "directories"] as const) {
+  for (const key of ["files", "links", "directories", "omitted"] as const) {
     for (const file of new Set([...Object.keys(previous[key]), ...Object.keys(current[key])])) {
       if (JSON.stringify(previous[key][file]) !== JSON.stringify(current[key][file])) paths.add(file);
     }
@@ -252,11 +253,12 @@ function stableResolution(root: string, previous: Snapshot) {
 export function reuseStories(session: Session, memo: QaFingerprintMemo, stories: QaStory[]) {
   const { root, source, previous } = session;
   if (!previous || previous.checkout !== source.checkout || previous.branch !== source.branch || previous.revision !== source.revision
-    || previous.inputs.ignoreTraces !== source.inputs.ignoreTraces
-    || previous.environment !== source.environment || JSON.stringify(previous.tools) !== JSON.stringify(source.tools)
-    || Object.values(previous.stories).some((entry) => entry.unresolved || entry.tracked.some((f) =>
-      !/\.(?:[cm]?[jt]sx?|vibex?|css|html?|mdx?|jsonc?|ya?ml|txt|svg)$/i.test(f)
-      && !(path.posix.basename(f) === ".gitignore" && Object.hasOwn(previous.inputs.files, f))))) return;
+    || previous.inputs.ignoreScratch !== source.inputs.ignoreScratch
+    || previous.environment !== source.environment || JSON.stringify(previous.tools) !== JSON.stringify(source.tools)) return;
+  const styled = new Set(Object.values(previous.styles).flatMap((style) => style.members));
+  if (Object.values(previous.stories).some((entry) => entry.unresolved || entry.tracked.some((f) =>
+    !/\.(?:[cm]?[jt]sx?|vibex?|css|html?|mdx?|jsonc?|ya?ml|txt|svg)$/i.test(f)
+    && !(styled.has(f) && Object.hasOwn(previous.inputs.files, f) && Object.hasOwn(previous.reverse, f))))) return;
   const changed = changes(previous.inputs, source.inputs);
   if (changed.some((file) => !Object.hasOwn(previous.reverse, file) || previous.configuration.includes(file)
     || !Object.hasOwn(previous.inputs.files, file) || !Object.hasOwn(source.inputs.files, file))

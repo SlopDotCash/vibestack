@@ -1729,7 +1729,12 @@ export function computeStoryFingerprint(
   if (emulatorData.chunk) hash.update(emulatorData.chunk);
 
   const members = new Set<string>();
-  for (const file of closure.files) for (const member of memo.styles?.get(file)?.members ?? []) members.add(member);
+  for (const file of closure.files) {
+    const style = memo.styles?.get(file);
+    if (!style) continue;
+    for (const member of style.members) members.add(member);
+    for (const link of style.aliases) hash.update("\0ALIAS\0" + link + "\0" + memo.inputs!.links[link]);
+  }
   for (const member of [...members].sort()) hash.update("\0STYLE\0" + member + "\0" + memo.inputs!.files[member]);
   const fingerprint = hash.digest("hex");
   const closureFiles = members.size ? [...new Set([...closure.files, ...members])].sort() : [...closure.files];

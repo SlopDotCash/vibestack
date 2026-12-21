@@ -26,8 +26,9 @@ export const Submit = () => <button data-story='${story}' data-quint="submit">{l
 `;
 
 function fixture() {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "qa-dependencies-")));
-  projects.push(root);
+  const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "qa-dependencies-")));
+  projects.push(parent);
+  const root = path.join(parent, "project");
   const put = (file: string, data: string) => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), data);
@@ -86,13 +87,140 @@ it("checks nested themes, generated Tailwind members, new and removed files agai
   expect(plan().shadow?.fallback).toBe("unresolved dependency");
 });
 
-it("invalidates a passing QA result for implicit and explicit Tailwind sources", () => {
+function styleFixture() {
   const { root, plan, put, remove } = fixture();
   const current = () => plan().stories.find((entry) => entry.story.id === story)!;
   const pass = () => {
     recordQaReceipt(root, { storyId: story, branch: "main", status: "pass", fingerprint: current().fingerprint, testFiles: ["test/submit.test.ts"] });
     expect(current().status).toBe("cached");
   };
+  return { root, put, remove, pass, current };
+}
+
+it("keeps QA current across ignored proof scratch changes and observes explicit sources and ignore overrides", () => {
+  const { root, put, remove, pass, current } = styleFixture();
+  put("src/generated/theme.css", '@import "tailwindcss";');
+  put("src/base.css", '@import "./generated/theme.css";\n@source "./";');
+  put("gen/package.json", '{"type":"module"}\n');
+  const trace = "gen/traces/result.json";
+  put(".gitignore", "gen/\n!.env.example");
+  put(trace, '"w-[129px]"');
+  const proof = "gen/proof/pay";
+  put(proof + "/pay.dfy", '"w-[130px]"');
+  pass();
+  const scratch = ["audit/pay.dfy", "verify/pay.dfy", "gen/pay.ts", "check/lemmascript.json", "imported/tsconfig.json", "isolated/pay.isolated.dfy", "alone/pay.alone.dfy"];
+  for (const file of scratch) put(proof + "/" + file, '"w-[131px]"');
+  expect(current().status).toBe("cached");
+  pass();
+  const cold = current().fingerprint;
+  for (const file of scratch) remove(proof + "/" + file);
+  for (const dir of ["audit", "verify"]) fs.rmdirSync(path.join(root, proof, dir));
+  expect(current()).toMatchObject({ status: "cached", fingerprint: cold });
+  const audit = proof + "/audit/pay.dfy";
+  for (const file of [proof + "/pay.dfy", proof + "/audit/card.html", proof + "/audit/other.dfy"]) {
+    pass();
+    put(file, '"w-[132px]"');
+    expect(current().status).toBe("stale");
+  }
+  put("../.ignore", "!project/gen/");
+  pass();
+  put(audit, '"w-[138px]"');
+  expect(current().status).toBe("stale");
+  pass();
+  put("../.ignore", "gen/");
+  expect(current().status).toBe("stale");
+  remove("../.ignore");
+  put(".ignore", "!gen/");
+  pass();
+  put(audit, '"w-[134px]"');
+  expect(current().status).toBe("stale");
+  pass();
+  put(trace, '"w-[132px]"');
+  expect(current().status).toBe("stale");
+  pass();
+  put(".ignore", "gen/");
+  expect(current().status).toBe("stale");
+  remove(".ignore");
+  put("src/base.css", '@import "tailwindcss";\n@source "../gen/proof/**/*.dfy";');
+  pass();
+  put(proof + "/check/pay.ts", '"w-[135px]"');
+  expect(current().status).toBe("stale");
+  pass();
+  put(audit, '"w-[136px]"');
+  expect(current().status).toBe("stale");
+  put("src/theme/palette.css", '@import "tailwindcss";');
+  put("src/base.css", '@import "./theme/palette.css";\n@source "../gen/example.ts";');
+  pass();
+  put(audit, '"w-[137px]"');
+  expect(current().status).toBe("stale");
+});
+
+it("tracks Tailwind inputs beneath local directory links and refuses unresolved sources", () => {
+  const { root, put, remove, pass, current } = styleFixture();
+  const source = (pattern: string) => put("src/base.css", '@import "tailwindcss" source(none);\n@source "../' + pattern + '";');
+  const alias = (target: string) => fs.symlinkSync(target, path.join(root, "alias"), "dir");
+  put("gen/package.json", '{"type":"module"}\n');
+  put(".gitignore", "gen/\n");
+  const proof = "gen/proof/pay/verify/pay.dfy";
+  put(proof, '"w-[130px]"');
+  alias("gen");
+  source("alias/**/*.dfy");
+  pass();
+  put(proof, '"w-[131px]"');
+  expect(current().status).toBe("stale");
+  remove("alias");
+  const card = "cards/sub/card.html";
+  put(card, '"w-[132px]"');
+  alias("cards");
+  const patterns = ["alias/sub/card.html", "alias/sub/*.html", "alias/**/*", "{alias,src}/**/*.html", "alias/{sub,icons}", "cards/{sub,icons}"];
+  if (process.platform === "darwin" || process.platform === "win32") patterns.push("ALIAS/SUB/card.html", "CARDS/SUB/card.html");
+  for (const pattern of patterns) {
+    source(pattern);
+    pass();
+    put(card, JSON.stringify(pattern));
+    expect(current().status).toBe("stale");
+  }
+  source("alias/sub/*.html");
+  pass();
+  put("cards/sub/other.txt", "unrelated");
+  expect(current().status).toBe("cached");
+  put("cards/.gitignore", "sub/");
+  expect(current().status).toBe("stale");
+  pass();
+  put("other/sub/card.html", '"w-[134px]"');
+  remove("alias");
+  alias("other");
+  expect(current().status).toBe("stale");
+  pass();
+  remove("alias");
+  alias("../outside");
+  expect(current().status).toBe("stale");
+  source("icons/*.html");
+  pass();
+  put("../outside/sub/card.html", '"w-[136px]"');
+  expect(current().status).toBe("cached");
+  remove("alias");
+  alias("cards");
+  source("alias/**/*.html");
+  pass();
+  put("cards/dist/card.html", '"w-[137px]"');
+  expect(current()).toMatchObject({ status: "stale", reason: "unresolved style input in src/base.css" });
+  source("icons/*.html");
+  pass();
+  put("src/base.css", '@import "tailwindcss";');
+  expect(current().status).toBe("stale");
+  remove("alias");
+  expect(current().reason).toBe("unresolved style input in src/base.css");
+  put(".gitignore", "gen/\ndist/\n");
+  pass();
+  put("cards/dist/card.html", '"w-[138px]"');
+  expect(current().status).toBe("cached");
+  put(".ignore", "!cards/dist/");
+  expect(current().reason).toBe("unresolved style input in src/base.css");
+});
+
+it("invalidates a passing QA result for implicit and explicit Tailwind sources", () => {
+  const { root, put, remove, pass, current } = styleFixture();
   const card = "cards/size.html";
   put("src/base.css", '@import "tailwindcss";\n@source "./";\n@source not "../ignored";');
   pass();
@@ -168,6 +296,16 @@ it("invalidates a passing QA result for implicit and explicit Tailwind sources",
     expect(current().status).toBe("stale");
   }
   pass();
+  put("cards/generated/card.astro", '"w-[137px]"');
+  expect(current().status).toBe("stale");
+  pass();
+  put("cards/generated/output", '"w-[138px]"');
+  expect(current().status).toBe("stale");
+  pass();
+  put("cards/.cache/size", '"w-[139px]"');
+  expect(current().reason).toBe("unresolved style input in src/base.css");
+  put("src/base.css", '@import "tailwindcss" source(none);\n@source "../cards";\n@source not "../cards/.cache";\n@source not "../cards/generated";');
+  pass();
   for (const file of ["other/size.njk", "cards/.env", "cards/.cache/size", "cards/generated/output"]) put(file, "private");
   expect(current().status).toBe("cached");
   put(".gitignore", "cards/");
@@ -198,6 +336,14 @@ it("invalidates a passing QA result for implicit and explicit Tailwind sources",
   expect(current().status).toBe("cached");
   fs.symlinkSync("../../outside", path.join(root, "cards/link"));
   expect(current().status).toBe("stale");
+  remove("cards/link");
+  expect(current().status).toBe("cached");
+  for (const pattern of ["../cards/.env", "../cards/.env*", "../cards/.*"]) {
+    put("src/base.css", '@import "tailwindcss" source(none);\n@source "' + pattern + '";');
+    expect(current().reason).toBe("unresolved style input in src/base.css");
+    const snapshot = JSON.parse(fs.readFileSync(path.join(root, SNAPSHOT_PATH), "utf8"));
+    expect(Object.hasOwn(snapshot.data.inputs.files, "cards/.env")).toBe(false);
+  }
 });
 
 it("indexes body changes independently of imported prose, bindings, aliases and symlinks", async () => {
@@ -340,8 +486,15 @@ it("reuses only unchanged story closures and markup, even when two stories share
   const combined = spec + "\n## Story: Separate\n\n### Different\n\n```quint\npure val separate = 1\n```\n";
   put("spec/index.md", combined);
   put("generated/.gitignore", "button.html");
+  put("generated/pay.dfy", '"w-[110px]"');
+  put("generated/card.astro", '"w-[112px]"');
+  put("generated/_headers", '"w-[113px]"');
   expect(plan().shadow?.work).toMatchObject({ evaluated: 3, reused: 0, markupParsed: 1 });
   expect(plan().shadow?.work).toMatchObject({ evaluated: 0, reused: 3, markupParsed: 0, markupReused: 1 });
+  for (const file of ["pay.dfy", "card.astro", "_headers"]) {
+    put("generated/" + file, '"w-[116px]"');
+    expect(plan().shadow).toMatchObject({ selected: [story], work: { evaluated: 1, reused: 2 } });
+  }
   put("generated/.gitignore", "*.html");
   expect(plan().shadow).toMatchObject({ selected: [story], work: { evaluated: 1, reused: 2 } });
   put("spec/index.md", combined.replace("separate = 1", "separate = 2"));
