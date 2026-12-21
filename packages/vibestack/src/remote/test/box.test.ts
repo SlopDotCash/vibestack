@@ -2,23 +2,13 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { scopeMemory } from "../box.ts";
 import { requirementsFor } from "../project.ts";
 import { decodeFromBox, encode, isJobKey, lineReader, type FromBox, type Link, type Numbered, type RunRequest, type ToBox } from "../wire.ts";
+import { BOX, dirs, registerCleanup, runsLeft, until } from "./helpers.ts";
 
-const BOX = path.join(import.meta.dirname, "..", "box.ts");
-const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until<T>(read: () => T | undefined, what: string, ms = 120_000): Promise<T> {
-  for (const deadline = Date.now() + ms; Date.now() < deadline; await sleep(25)) {
-    const value = read();
-    if (value !== undefined) return value;
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
+registerCleanup();
 
 /** Runs `script` on a box whose home is a fresh directory, as the client would, until its exit frame. */
 async function runOnBox(script: string, memoryBytes: number) {
@@ -55,6 +45,7 @@ async function runOnBox(script: string, memoryBytes: number) {
   clearInterval(ping);
   send({ t: "bye" }, 2);
   await closed;
+  await until(() => runsLeft(home).length === 0 ? true : undefined, "the box owner to exit");
   const text = (t: "out" | "err") => frames().map((frame) => (frame.t === t ? Buffer.from(frame.data, "base64").toString() : "")).join("");
   const result = frames().find((frame) => frame.t === "result");
   const files = result?.t === "result" ? execFileSync("git", ["ls-tree", "-r", "--name-only", result.result], { cwd: bare, encoding: "utf8" }).split("\n") : [];
