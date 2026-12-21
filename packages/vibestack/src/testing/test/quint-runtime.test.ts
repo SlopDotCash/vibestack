@@ -117,6 +117,89 @@ describe("pinned Quint runtime", () => {
     });
   });
 
+  it("preserves scoped record updates, field order, value equality and the first failed replacement", async () => {
+    const model = await compile(`type Row = { z: int, a: int, m: int }
+      pure def updateRow(r: Row, amount: int): Row = {
+        val x = r.z + amount
+        val y = x + r.a
+        { ...r, z: x, a: y, m: r.z }
+      }
+      var row: Row
+      action init = row' = { z: 0, a: 0, m: 0 }
+      action step = { nondet k = Set(1, 2).oneOf() row' = updateRow(row, k) }
+      val good = Set(row, { a: row.a, z: row.z, m: row.m }).size() == 1 and row.z < 8`);
+    const run = await compareEvaluator(model, { ...options, steps: 9 });
+    expect(run.status).toBe("violation");
+    expect(Object.keys(run.payloads[0].states[1].row as object)).toEqual(["a", "m", "z"]);
+    for (const mbt of [true, false]) await compareEvaluator(model, { ...options, mbt, samples: 16, traces: 5 });
+    await compareFailure(await compile(`type Row = { z: int, a: int }
+      pure def bump(r: Row): Row = { ...r, z: r.z - 1, a: 1 / r.z }
+      var row: Row
+      action init = row' = { z: 1, a: 0 }
+      action step = row' = bump(row)
+      val good = true`), "runtime", "QNT503");
+  });
+
+  it("captures each fold iteration in a scoped zero-argument definition, including reused records", async () => {
+    const model = await compile(`type Row = { z: int, a: int }
+      pure def update(r: Row, n: int): Row = {
+        pure val outer = r.a + n
+        List(r, r, r).foldl(r, (acc, e) => {
+          pure def cap(): int = outer + acc.z + e.a
+          { ...e, a: cap, z: cap + 1 }
+        })
+      }
+      var row: Row
+      action init = row' = { z: 2, a: 1 }
+      action step = { nondet k = Set(1, 2).oneOf() row' = update(row, k) }
+      val good = Set(row, { a: row.a, z: row.z }).size() == 1`);
+    for (const seed of [0n, 42n]) {
+      expect((await compareEvaluator(model, { ...options, seed })).status).toBe("ok");
+      for (const mbt of [true, false]) await compareEvaluator(model, { ...options, seed, samples: 17, traces: 5, mbt });
+    }
+  });
+
+  it("reports the first failing record or value before an absent replacement key in compiled input", async () => {
+    for (const [source, value, expected] of [
+      ["r", "n", "QNT501"],
+      ["r", "1 / (n - n)", "QNT503"],
+      ["List(r)[3]", "1 / (n - n)", "QNT510"],
+    ]) {
+      const model = await compile(`type Row = { z: int, a: int }
+        pure def update(r: Row, n: int): Row = { ...${source}, a: ${value} }
+        var row: Row
+        action init = row' = { z: 2, a: 1 }
+        action step = row' = update(row, 2)
+        val good = true`);
+      let replaced = false;
+      for (const def of model.table.values()) {
+        if (def.kind !== "def" || def.name !== "update" || def.expr.kind !== "lambda") continue;
+        const body = def.expr.expr;
+        if (body.kind !== "app" || body.opcode !== "with" || body.args[1].kind !== "str") continue;
+        Object.assign(body.args[1], { value: "absent" });
+        replaced = true;
+      }
+      expect(replaced).toBe(true);
+      await compareFailure(model, "runtime", expected);
+    }
+  });
+
+  it("uses both pure call parameters and preserves a later invalid denominator", async () => {
+    const prefix = `type Row = { total: int }
+      pure def readAt(r: Row, d: int): int = r.total / d
+      pure def valid(r: Row, d: int, e: int): bool =
+        readAt(r, d) == r.total / d and readAt(r, e) == r.total / e and readAt(r, d) == r.total / d
+      var row: Row
+      action init = row' = { total: 8 }
+      action step = row' = { total: row.total + 2 }
+      val good = valid(row, 1, `;
+    const model = await compile(prefix + "2)");
+    for (const mbt of [true, false]) {
+      expect((await compareEvaluator(model, { ...options, samples: 17, traces: 5, mbt })).status).toBe("ok");
+    }
+    await compareFailure(await compile(prefix + "if (row.total > 10) 0 else 2)"), "runtime", "QNT503");
+  });
+
   it("replays both archived streams using concrete choices and retains multi-trace action metadata", async () => {
     const model = await oneOf();
     const sets = [

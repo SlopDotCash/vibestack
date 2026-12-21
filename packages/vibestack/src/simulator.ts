@@ -152,9 +152,33 @@ async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
   const builder: Builder = evaluator["builder"];
   if (builder.table !== program.table) throw new Error("Quint evaluator layout changed");
   if ([...program.table.values()].some((d) => d.importedFrom?.kind === "instance")) return;
+  const { rv } = await import("@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js");
+  const RecordValue = rv.mkRecord([]).constructor as new (fields: ReturnType<RuntimeValue["toOrderedMap"]>) => RuntimeValue;
   const fields = new Map<string, WeakMap<RuntimeValue, ReturnType<EvalFunction>>>();
-  const cacheProjection = (expr: QuintEx) => {
-    if (expr.kind !== "app" || expr.args.length !== 2 || builder.memo.has(expr.id) || builder.table.has(expr.id)) return;
+  type Recent = { state?: RuntimeValue; second: Map<RuntimeValue, ReturnType<EvalFunction>> };
+  const recent = new Map<bigint, Recent>();
+  const cacheProjection = (expr: QuintEx, pure: boolean) => {
+    if (expr.kind !== "app" || expr.args.length !== 2 || builder.memo.has(expr.id)) return;
+    const op = builder.table.get(expr.id);
+    if (op) {
+      if (!pure || op.kind !== "def" || op.qualifier !== "puredef" || op.depth || op.expr.kind !== "lambda" || op.expr.params.length !== 2 || !safe(op.expr)) return;
+      const [x, y] = expr.args.map((arg) => arg.kind === "name" && builder.table.get(arg.id));
+      if (!x || !y || x.kind !== "param" || y.kind !== "param") return;
+      const evaluate = buildExpr(builder, expr);
+      const left = builder.paramRegistry.get(x.id), right = builder.paramRegistry.get(y.id);
+      if (!left || !right) return;
+      const row: Recent = recent.get(op.id) ?? { second: new Map() };
+      recent.set(op.id, row);
+      builder.memo.set(expr.id, (ctx) => {
+        const a = left.value, b = right.value;
+        if (a.isRight() && b.isRight() && a.value === row.state) {
+          const known = row.second.get(b.value);
+          if (known) return known;
+        }
+        return evaluate(ctx);
+      });
+      return;
+    }
     const [input, rhs] = expr.args;
     const field = expr.opcode === "field" && rhs.kind === "str" ? rhs.value : undefined;
     if (field === undefined) {
@@ -185,22 +209,45 @@ async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
       return result;
     });
   };
+  const safe = pureOperators(program);
   const visited = new Set<bigint>();
   const nullaryVariant = (ex: QuintEx) => {
     if (ex.kind !== "app" || ex.opcode !== "variant" || builder.table.has(ex.id) || ex.args.length !== 2) return false;
     const [label, unit] = ex.args;
     return label.kind === "str" && unit.kind === "app" && unit.opcode === "Tup" && !unit.args.length && !builder.table.has(unit.id);
   };
-  const constant = (expr: QuintEx): boolean => {
+  const constant = (expr: QuintEx, updates = false): boolean => {
     if (expr.kind === "str" || expr.kind === "int" || expr.kind === "bool") return true;
     if (expr.kind === "name") {
       const def = builder.table.get(expr.id);
       return !!def && def.kind === "def" && !def.depth && (def.qualifier === "pureval" || def.qualifier === "val" && nullaryVariant(def.expr)) && def.importedFrom?.kind !== "instance" && def.expr.kind !== "lambda";
     }
-    if (expr.kind === "lambda") { constant(expr.expr); return false; }
-    if (expr.kind === "let") { constant(expr.opdef.expr); constant(expr.expr); return false; }
-    const closed = expr.args.map(constant).every(Boolean);
-    cacheProjection(expr);
+    if (expr.kind === "lambda") { constant(expr.expr, updates); return false; }
+    if (expr.kind === "let") {
+      if (updates && !builder.scopedCachedValues.has(expr.opdef.id)) builder.scopedCachedValues.set(expr.opdef.id, { value: undefined });
+      constant(expr.opdef.expr, updates);
+      constant(expr.expr, updates);
+      return false;
+    }
+    const closed = expr.args.map((arg) => constant(arg, updates)).every(Boolean);
+    if (expr.opcode === "with" && expr.args.length === 3 && expr.args[1].kind === "str" &&
+        !builder.table.has(expr.id) && !builder.memo.has(expr.id) && updates) {
+      const key = expr.args[1].value;
+      const fallback = buildExpr(builder, expr);
+      const input = buildExpr(builder, expr.args[0]);
+      const value = buildExpr(builder, expr.args[2]);
+      builder.memo.set(expr.id, (ctx) => {
+        const source = input(ctx);
+        if (source.isLeft()) return source;
+        if (!(source.value instanceof RecordValue)) return fallback(ctx);
+        const record = source.value.toOrderedMap();
+        if (!record.has(key)) return fallback(ctx);
+        const update = value(ctx);
+        if (update.isLeft()) return update;
+        return source.map(() => new RecordValue(record.set(key, update.value)));
+      });
+    }
+    cacheProjection(expr, updates);
     if (!closed || builder.table.has(expr.id) || !["List", "Set", "Tup", "to", "Rec", "variant", "iuminus"].includes(expr.opcode)) return false;
     if (!builder.memo.has(expr.id)) {
       const evaluate = buildExpr(builder, expr);
@@ -212,9 +259,9 @@ async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
   for (const def of program.table.values()) {
     if (def.kind !== "def" || visited.has(def.id)) continue;
     visited.add(def.id);
-    constant(def.expr);
+    constant(def.expr, def.qualifier === "puredef" && !def.depth && safe(def.expr));
   }
-  const safe = pureOperators(program);
+
   const { lazyBuiltinLambda } = await import("@informalsystems/quint/dist/src/runtime/impl/builtins.js");
   const { evalNondet } = await import("@informalsystems/quint/dist/src/runtime/impl/nondet.js");
   const all = lazyBuiltinLambda("actionAll");
@@ -320,14 +367,14 @@ async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
     const lambda: RuntimeValue = result.value;
     const call = lambda.toArrow();
     if (def.expr.params.length === 2) {
-      const second = new Map<RuntimeValue, ReturnType<typeof call>>();
-      let state: RuntimeValue | undefined;
+      const row: Recent = recent.get(def.id) ?? { second: new Map() };
+      const { second } = row;
       const memo: typeof call = (ctx, args) => {
-        if (args[0] !== state) { second.clear(); state = args[0]; }
+        if (args[0] !== row.state) { second.clear(); row.state = args[0]; }
         const hit = second.get(args[1]);
         if (hit) return hit;
         const value = call(ctx, args);
-        if (value.isRight() && state === args[0] && second.size < 32) second.set(args[1], value);
+        if (value.isRight() && row.state === args[0] && second.size < 32) second.set(args[1], value);
         return value;
       };
       Object.assign(lambda, { toArrow: () => memo });
