@@ -1,0 +1,229 @@
+WEBVTT
+
+00:00:01.200 --> 00:00:02.880
+Your coding agent just built you an app.
+
+00:00:02.900 --> 00:00:04.200
+In an afternoon.
+
+00:00:05.100 --> 00:00:07.100
+It looks right. It demos fine.
+
+00:00:07.120 --> 00:00:08.962
+And nobody has read all of the code.
+
+00:00:09.970 --> 00:00:13.530
+So you test it. But a test only
+catches the bugs someone thought
+
+00:00:13.550 --> 00:00:14.550
+to look for.
+
+00:00:15.300 --> 00:00:16.660
+The rest are still in there.
+
+00:00:16.680 --> 00:00:17.680
+Waiting.
+
+00:00:20.050 --> 00:00:22.810
+Vibestack is a different way
+to build with an agent.
+
+00:00:23.800 --> 00:00:25.140
+What your app does is written down,
+
+00:00:25.160 --> 00:00:27.760
+in plain English. And then it's proved.
+
+00:00:27.780 --> 00:00:28.780
+Not hoped for.
+
+00:00:29.600 --> 00:00:30.940
+You say what you want.
+
+00:00:30.960 --> 00:00:32.420
+Your agent does the work.
+
+00:00:32.440 --> 00:00:34.226
+And a machine checks every bit of it.
+
+00:00:36.430 --> 00:00:37.810
+You start with a story.
+
+00:00:37.830 --> 00:00:39.863
+What someone wants to do, in a sentence.
+
+00:00:40.770 --> 00:00:43.310
+Your agent breaks each story into rules.
+
+00:00:43.330 --> 00:00:45.150
+One checkable sentence each.
+
+00:00:45.170 --> 00:00:47.762
+Like: a payment never
+exceeds the balance.
+
+00:00:48.670 --> 00:00:52.130
+Under every rule, it writes
+a few lines of formal model.
+
+00:00:52.150 --> 00:00:54.334
+Precise enough for a machine
+to reason about.
+
+00:00:55.230 --> 00:00:58.310
+Together, they describe your
+app as a state machine.
+
+00:00:58.330 --> 00:01:01.217
+Every state it can be in, and
+every move between them.
+
+00:01:03.630 --> 00:01:06.670
+From that model, Vibestack generates
+the core of your app.
+
+00:01:06.690 --> 00:01:08.630
+Nobody edits it. Not you.
+
+00:01:08.650 --> 00:01:09.650
+Not your agent.
+
+00:01:10.370 --> 00:01:12.690
+Everything else, the
+screens, the storage,
+
+00:01:12.710 --> 00:01:14.209
+the network, is built around it.
+
+00:01:15.100 --> 00:01:18.200
+And every single action has
+to pass through the machine.
+
+00:01:18.220 --> 00:01:20.640
+So the app can only do
+what the rules allow.
+
+00:01:22.930 --> 00:01:24.430
+Then comes one command.
+
+00:01:24.450 --> 00:01:25.450
+Check.
+
+00:01:26.230 --> 00:01:28.050
+First, it simulates.
+
+00:01:28.070 --> 00:01:31.350
+Thousands of random runs, hunting
+for any way to break a rule.
+
+00:01:32.530 --> 00:01:35.750
+When it finds one, you get the
+exact steps that cause it.
+
+00:01:35.770 --> 00:01:37.760
+Your agent fixes it, and runs again.
+
+00:01:39.170 --> 00:01:42.210
+Then, it proves. Not just
+the cases someone tried.
+
+00:01:42.230 --> 00:01:43.838
+Every state, and every input.
+
+00:01:45.330 --> 00:01:48.490
+Then types. Tests that walk
+through real journeys.
+
+00:01:48.510 --> 00:01:51.150
+Even a bot that explores every page.
+
+00:01:51.170 --> 00:01:53.797
+Your agent keeps looping,
+until all of it is green.
+
+00:01:56.200 --> 00:01:58.094
+That's why the software
+comes out better.
+
+00:01:59.000 --> 00:02:02.326
+Bugs get caught in the design,
+before a single screen exists.
+
+00:02:03.330 --> 00:02:04.930
+The code can't drift from the spec,
+
+00:02:04.950 --> 00:02:06.756
+because the code is made from it.
+
+00:02:07.770 --> 00:02:09.670
+And when the app changes next month,
+
+00:02:09.690 --> 00:02:11.101
+every rule is proved again.
+
+00:02:12.100 --> 00:02:13.840
+So you can move as fast as your agent,
+
+00:02:13.860 --> 00:02:16.182
+and still know exactly what you shipped.
+
+00:02:18.470 --> 00:02:21.470
+And you? You don't review ten
+thousand lines of code.
+
+00:02:21.490 --> 00:02:23.020
+You read the rules that changed.
+
+00:02:24.130 --> 00:02:26.150
+Studio shows all of it, live.
+
+00:02:26.170 --> 00:02:28.810
+Your stories, your screens,
+and the state machine,
+
+00:02:28.830 --> 00:02:30.305
+which you can step through yourself.
+
+00:02:31.300 --> 00:02:34.105
+Change a story, and the app
+changes while you watch.
+
+00:02:36.400 --> 00:02:38.520
+Getting started takes one line.
+
+00:02:38.540 --> 00:02:41.237
+Paste it into your agent, and
+say what you want to build.
+
+00:02:42.530 --> 00:02:44.690
+It sets up the project,
+and opens Studio,
+
+00:02:44.710 --> 00:02:46.447
+right beside your running app.
+
+00:02:47.630 --> 00:02:50.130
+From there, you just describe
+the next feature.
+
+00:02:50.150 --> 00:02:52.310
+Your agent writes the rules, builds it,
+
+00:02:52.330 --> 00:02:53.330
+and checks it.
+
+00:02:54.130 --> 00:02:55.070
+You read what changed.
+
+00:02:55.090 --> 00:02:56.090
+And ship.
+
+00:02:57.230 --> 00:02:58.864
+What you want, is what you get.
+
+00:03:00.100 --> 00:03:01.410
+Vibestack. Ship apps.
+
+00:03:01.430 --> 00:03:02.430
+Not slop.

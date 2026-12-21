@@ -1,0 +1,131 @@
+---
+title: "main.tsx"
+description: "Plain-English specification for examples/fullstack/src/web/main.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# main.tsx
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/main.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx","kind":"React UI","revision":"6e07337bd547","exportedCount":1,"internalCount":10,"uiCount":1,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    runtime["runtime"]
+    name["name"]
+    run["run"]
+    listening["listening"]
+    App["App"]
+    runtime --> name
+    run --> runtime
+    listening --> run
+    App --> runtime
+    App --> run
+```
+
+## UI Components
+
+### App
+
+*UI Component* · [main.tsx:38–55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L38-L55)
+
+<ComponentPreview spec={{"name":"App","props":[],"variants":[],"tree":{"role":"group","tag":"fragment","children":[{"role":"component","tag":"TodoPage","href":"/examples/fullstack/src/web/components/TodoPage#todopage"}]}}} />
+
+Renders a UI section, composed of [`TodoPage`](/examples/fullstack/src/web/components/TodoPage#todopage).
+
+:::details[Component logic (4 steps)]
+
+- Calls `useMachine(runtime)`.
+- Helper **`onEdit (memoized on [])`** — Calls `run((tab) => tab.enqueue(op))`.
+- Helper **`onOnline (memoized on [send])`:**
+  - When the online exists:
+    - Calls `run((tab) => tab.goOnline())`.
+  - Otherwise:
+    - Calls `send({ type: "goOffline" })`.
+- Renders a UI section, composed of [`TodoPage`](/examples/fullstack/src/web/components/TodoPage#todopage).
+
+:::
+
+:::details[Internal types & shapes (2)]
+
+#### HotState
+
+*Data Shape* · [main.tsx:12–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L12-L14)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | `Root` | optional |
+
+#### ErrorBoundary
+
+*Class* · [main.tsx:16–31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L16-L31)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **state** | `{ failed: boolean; }` | required |
+
+:::
+
+:::details[Internal helpers & plumbing (8)]
+
+#### ErrorBoundary.getDerivedStateFromError
+
+*Internal Helper* · [main.tsx:18–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L18-L20)
+
+Returns `{ failed: boolean; }`.
+
+Returns `{ failed: true }`.
+
+#### ErrorBoundary.render
+
+*Internal Helper* · [main.tsx:21–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L21-L30)
+
+If `this.state.failed`, renders a layout, then returns the this's props children.
+
+#### name
+
+*Internal Helper* · [main.tsx:33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L33)
+
+Returns text.
+
+Joins `crypto.getRandomValues(new Uint32Array(4))` with "-".
+
+#### runtime
+
+*Internal Helper* · [main.tsx:34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L34)
+
+Calls `ManagedRuntime.make(browser(location.origin, name))`.
+
+#### run
+
+*Internal Helper* · [main.tsx:35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L35)
+
+Takes `use`.
+
+Delegates to `runtime.runFork(Effect.flatMap(Effect.service(Tab), use))`.
+
+#### listening
+
+*Internal Helper* · [main.tsx:36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L36)
+
+Calls `run((tab) => tab.listen())`.
+
+#### Module Initialization
+
+*Module Entrypoint* · [main.tsx:60–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L60-L66)
+
+Calls `root.render( <StrictMode> <ErrorBoundary> <App /> </ErrorBoundary> </StrictMode>, )`.
+
+#### Module Initialization
+
+*Module Entrypoint* · [main.tsx:68–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/main.tsx#L68-L75)
+
+- When `import.meta.hot`:
+  - Calls `import.meta.hot.accept()`.
+  - Calls `import.meta.hot.dispose((data: HotState) => { data.root = root; listening.interruptUnsa…`.
+
+:::

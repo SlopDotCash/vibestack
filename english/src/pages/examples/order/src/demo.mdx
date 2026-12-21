@@ -1,0 +1,57 @@
+---
+title: "demo.vibe"
+description: "Provides a runnable demo scenario exercising the order app so readers can see VibeStack behavior end to end."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# demo.vibe
+
+Provides a runnable demo scenario exercising the order app so readers can see VibeStack behavior end to end.
+
+<ModuleBanner {...{"sourcePath":"examples/order/src/demo.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/demo.vibe","kind":"VibeLang","revision":"b810d4cd3e97","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### events
+
+*Configuration Table* · [demo.vibe:8–16](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/demo.vibe#L8-L16)
+
+| type | qty | amount |
+| :--- | :--- | :--- |
+| "submit" | — | — |
+| "addItem" | 2 | — |
+| "submit" | — | — |
+| "pay" | — | 4 |
+| "pay" | — | 7 |
+| "pay" | — | 6 |
+| "cancel" | — | — |
+
+### repeatText
+
+*Internal Helper* · [demo.vibe:18](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/demo.vibe#L18)
+
+Takes `s` (text) and `n` (number); returns text.
+
+- Tries to delegates to `s.repeat(n)`; if that fails, returns "".
+
+### paidBar
+
+*Internal Helper* · [demo.vibe:20–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/demo.vibe#L20-L23)
+
+Takes `o` (`Order`); returns text.
+
+Sets the filled to `Math.round((10 * o.paid) / o.due)` when `o.due`, otherwise 0, then returns ``${repeatText("█", filled)}${repeatText("░", 10 - filled)} ${o.paid}/${o.due}``.
+
+### main
+
+*Effect Function* · [demo.vibe:1–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/demo.vibe#L1-L42)
+
+Runs `Effect.provide(OrderBookMemory)($gen(function* () { for (const { type, ...carried } of …`.
+
+### Module Initialization
+
+*Module Entrypoint* · [demo.vibe:42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/demo.vibe#L42)
+
+Calls `NodeRuntime.runMain(main())`.

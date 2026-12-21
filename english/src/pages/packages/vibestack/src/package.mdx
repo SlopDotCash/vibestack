@@ -1,0 +1,501 @@
+---
+title: "package.ts"
+description: "Plain-English specification for packages/vibestack/src/package.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# package.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/package.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts","kind":"TypeScript","revision":"38961b121a5e","exportedCount":8,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["runPackageCommand"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["runPackageCommand"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    findSolidityDeployScripts["findSolidityDeployScripts"]
+    isFile["isFile"]
+    planNativeShellSteps["planNativeShellSteps"]
+    planPackage["planPackage"]
+    findBosAppManifests["findBosAppManifests"]
+    collectOwnerCandidates["collectOwnerCandidates"]
+    runPackage["runPackage"]
+    verifyManifestStep["verifyManifestStep"]
+    runPackageCommand["runPackageCommand"]
+    findSolidityDeployScripts --> isFile
+    planPackage --> findBosAppManifests
+    planPackage --> collectOwnerCandidates
+    planPackage --> planNativeShellSteps
+    planPackage --> isFile
+    runPackage --> planPackage
+    runPackage --> verifyManifestStep
+    runPackageCommand --> runPackage
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class PackageStep {
+        +target
+        +owner
+        +label
+        +kind
+        +command
+        +args
+    }
+    class PackageStepResult {
+        +step
+        +ok
+        +skipped
+        +exitCode
+        +durationMs
+        +artifacts
+    }
+    class PackageReport {
+        +ok
+        +root
+        +dryRun
+        +steps
+    }
+    class PlanPackageOptions {
+        +owner
+        +target
+        +hasBin
+    }
+    class RunPackageOptions {
+        +dryRun
+        +runCommand
+    }
+    class OwnerCandidate {
+        +owner
+        +cwd
+        +lang
+    }
+    PackageStepResult --> PackageStep : step
+    PackageReport --> PackageStepResult : steps
+    RunPackageOptions --> PackageStep : runCommand
+```
+
+### PackageStep
+
+*Data Shape* · [package.ts:9–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L9-L20)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **target** | text | required, read-only |
+| **owner** | text | required, read-only |
+| **label** | text | required, read-only |
+| **kind** | "command" or "verify-manifest" | required, read-only |
+| **command** | text | optional, read-only |
+| **args** | list of text | optional, read-only |
+| **env** | `Readonly<Record<string, string>>` | optional, read-only |
+| **cwd** | text | required, read-only |
+| **expectedArtifacts** | list of text | optional, read-only |
+| **manifestPath** | text | optional, read-only |
+
+### PackageStepResult
+
+*Data Shape* · [package.ts:22–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L22-L30)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **step** | [`PackageStep`](#packagestep) | required, read-only |
+| **ok** | yes/no flag | required, read-only |
+| **skipped** | yes/no flag | optional, read-only |
+| **exitCode** | number | required, read-only |
+| **durationMs** | number | required, read-only |
+| **artifacts** | list of text | required, read-only |
+| **output** | text | optional, read-only |
+
+### PackageReport
+
+*Data Shape* · [package.ts:32–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L32-L37)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **ok** | yes/no flag | required, read-only |
+| **root** | text | required, read-only |
+| **dryRun** | yes/no flag | required, read-only |
+| **steps** | list of [`PackageStepResult`](#packagestepresult) | required, read-only |
+
+### PlanPackageOptions
+
+*Data Shape* · [package.ts:39–43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L39-L43)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **owner** | text | optional, read-only |
+| **target** | text | optional, read-only |
+| **hasBin** | function returning yes/no flag | optional, read-only |
+
+### RunPackageOptions
+
+*Data Shape* · [package.ts:45–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L45-L48)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dryRun** | yes/no flag | optional, read-only |
+| **runCommand** | function returning `Promise<{ ok: boolean; exitCode: number; output:…` | optional, read-only |
+
+### planPackage
+
+*Exported Function* · [package.ts:226–459](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L226-L459)
+
+Takes `root` (text) and optional `opts` ([`PlanPackageOptions`](#planpackageoptions)); returns list of [`PackageStep`](#packagestep).
+
+Handles failures and iterates over entries across 13 steps.
+
+<TestSpecs compact title="Tests covering planPackage" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":914}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### runPackage
+
+*Exported Function* · [package.ts:505–586](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L505-L586)
+
+Takes `root` (text) and optional `opts` ([`RunPackageOptions`](#runpackageoptions)); asynchronously returns [`PackageReport`](#packagereport).
+
+```mermaid
+flowchart TD
+    s1(["runPackage"])
+    s2["Resolves path from root"]
+    s1 --> s2
+    s3["Boolean(opts.dryRun)"]
+    s2 --> s3
+    s4["planPackage(resolvedRoot, opts)"]
+    s3 --> s4
+    s5{"the dry run exists?"}
+    s4 --> s5
+    s6["Return { ok: true, root: resolvedRoot, dryR…"]
+    s5 -- "Yes" --> s6
+    s7["Set results"]
+    s5 --> s7
+    s8["For each step in plan"]
+    s7 --> s8
+    s9(["Return { ok: results.every((r) = r.ok), ro…"])
+    s8 --> s9
+```
+
+Validates conditions and iterates over entries across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
+::::steps
+
+#### Step 1
+
+Resolves path from `root`.
+
+#### Step 2
+
+Calls `Boolean(opts.dryRun)`.
+
+#### Step 3
+
+Calls `planPackage(resolvedRoot, opts)`.
+
+#### Check condition
+
+Returns an object containing `ok`, `root`, [`dryRun`](/packages/vibestack/src/guard#dryrun), `steps`, and `step` if the dry run exists.
+
+#### Step 5
+
+Sets the results to an empty list.
+
+#### Process each item
+
+Walks through each step in the plan:
+  - Calls `performance.now()`.
+  - When it is a verify-manifest:
+    - Awaits `verifyManifestStep(step)`.
+    - Calls `Math.round(performance.now() - started)`.
+    - Appends an object containing `step` and `exitCode` to the results.
+    - If the verified's ok is missing, exits the loop.
+    - Skips to the next iteration.
+  - Sets the ok to nothing (`undefined`).
+  - Sets the exit code to nothing (`undefined`).
+  - Sets the output to nothing (`undefined`).
+  - When `opts.runCommand`:
+    - Awaits `opts.runCommand(step)`.
+    - Updates the ok to the response's ok.
+    - Updates the exit code to the response's exit code.
+    - Updates the output to the response's output.
+  - Otherwise:
+    - Sets the environment to `{ ...process.env, ...step.env }` when `step.env`, otherwise the process' environment.
+    - Awaits `exec(step.command!, [...(step.args ?? [])], step.cwd, env)`.
+    - Updates the ok to whether the response's status is 0 and the response's stopped is missing.
+    - Updates the exit code to the response's status (falling back to 1).
+    - Updates the output to \`\`$\{res.stdout\}\n$\{res.stderr\}`.trim()`.
+    - If `res.stopped`, updates the output to \`\`$\{res.stopped\}\n$\{output\}`.trim()`.
+  - Sets the artifacts to whether the ok exists and `step.expectedArtifacts?.length ? [...new Set(step.expectedArtifacts.flatMap((…`.
+  - Sets the missing expected to whether the ok exists and `Boolean(step.expectedArtifacts?.length)` and the artifacts is empty.
+  - Sets the step ok to whether the ok exists and the missing expected is missing.
+  - Calls `Math.round(performance.now() - started)`.
+  - Appends an object containing `step` and `exitCode` to the results.
+  - If the step ok is missing, exits the loop.
+
+#### Return result
+
+Returns an object containing `ok`, `root`, [`dryRun`](/packages/vibestack/src/guard#dryrun), and `steps`.
+
+::::
+
+:::::
+
+### runPackageCommand
+
+*Exported Function* · [package.ts:588–654](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L588-L654)
+
+Takes `argv` (list of text) and optional `cwd`; asynchronously returns number.
+
+Validates conditions and iterates over entries across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
+- When `argv.includes("-h")` or `argv.includes("--help")`:
+  - Calls `console.log(PACKAGE_USAGE)`.
+  - Returns 0.
+- Sets the JSON to false.
+- Sets the dry run to false.
+- Sets the owner to nothing (`undefined`).
+- Sets the target to nothing (`undefined`).
+- Sets the directory to nothing (`undefined`).
+- For let i = 0; i &lt; argv.length; i++:
+  - Sets the argument to the entry for `i` in argv.
+  - When the argument is not "--":
+    - When the argument is "--json":
+      - Updates the JSON to true.
+      - Skips to the next iteration.
+    - When the argument is "--dry-run":
+      - Updates the dry run to true.
+      - Skips to the next iteration.
+    - When the argument is "--owner" or the argument starts with "--owner=":
+      - Updates the owner to whether `arg === "--owner" ? argv[++i] : arg.slice("--owner=".length)`.
+      - When the owner is missing or the owner starts with "-":
+        - Calls `console.error("package: --owner requires a value")`.
+        - Returns 2.
+      - Skips to the next iteration.
+    - When the argument is "--target" or the argument starts with "--target=":
+      - Updates the target to whether `arg === "--target" ? argv[++i] : arg.slice("--target=".leng…`.
+      - When the target is missing or the target starts with "-":
+        - Calls `console.error("package: --target requires a value")`.
+        - Returns 2.
+      - Skips to the next iteration.
+    - When the argument starts with "-":
+      - Calls `console.error(`package: unknown option $\{arg\}`)`.
+      - Returns 2.
+    - When the directory is present:
+      - Calls `console.error(`package: unexpected argument $\{arg\}`)`.
+      - Returns 2.
+    - Updates the directory to the argument.
+- Resolves path from `cwd` / `dir ?? "."`.
+- When the target root is not a directory:
+  - Sets the message to ``package: not an existing directory: ${targetRoot}``.
+  - When the JSON exists:
+    - Calls `console.log(JSON.stringify({ ok: false, root: targetRoot, dryRun, steps: [], error: msg…`.
+  - Otherwise:
+    - Calls `console.error(msg)`.
+  - Returns 2.
+- Awaits `runPackage(targetRoot, { owner, target, dryRun })`.
+- When the JSON exists:
+  - Calls `console.log(JSON.stringify(report, null, 2))`.
+- Otherwise:
+  - When the report's steps is empty:
+    - Calls `console.log("no packaging steps detected for this project")`.
+  - Otherwise:
+    - Walks through each item in the report's steps:
+      - Sets the icon to "-" when `item.skipped`, otherwise item.ok ? "✓" : "✗.
+      - Sets the time to "dry-run" when `item.skipped`, otherwise ``${String(item.durationMs)}ms``.
+      - Sets the artifacts to `` [${item.artifacts.join(", ")}]`` when `item.artifacts.length`, otherwise "".
+      - Calls `console.log(`$\{icon\} $\{item.step.target.padEnd(14)\} $\{item.step.label\} ($\{time\})$\{artif…\`.
+      - If its ok is missing and `item.output`, calls `console.error(item.output)`.
+- Returns `report.ok ? 0 : 1`.
+
+:::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising package.ts" tests={[{"kind":"it","suite":"std/kinds/nativeBridge.md","title":"parses via readSpecs, typechecks, registers all wf rules, and catches violations in Quint","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":34},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"identifies loopback hosts accurately","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":180},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses non-loopback host or serverUrl without allowExposure, and warns when acknowledged","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":189},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"uses cap sync on first run or plugin dep change, cap copy when unchanged, never mutates capacitor.config.json, and cleans ephemeral config","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":223},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"cleans up ephemeral dev config even when a Capacitor command fails","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":285},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses Capacitor --ios on non-macOS","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":307},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (1)]
+
+#### OwnerCandidate
+
+*Data Shape* · [package.ts:146–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L146-L150)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **owner** | text | required, read-only |
+| **cwd** | text | required, read-only |
+| **lang** | text | optional, read-only |
+
+:::
+
+:::details[Internal helpers & plumbing (13)]
+
+#### isFile
+
+*Internal Helper* · [package.ts:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L52)
+
+Takes `filePath` (text); returns yes/no flag.
+
+Delegates to `Boolean(fs.statSync(filePath, { throwIfNoEntry: false })?.isFile())`.
+
+#### isDir
+
+*Internal Helper* · [package.ts:53](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L53)
+
+Takes `dirPath` (text); returns yes/no flag.
+
+Delegates to `Boolean(fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirectory())`.
+
+#### findBosAppManifests
+
+*Internal Helper* · [package.ts:55–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L55-L70)
+
+Takes `dir` (text); returns list of text.
+
+```mermaid
+flowchart TD
+    s1(["findBosAppManifests"])
+    s2["Set found"]
+    s1 --> s2
+    s3["For each rel in [bos.app.ts, path.join(apps, …"]
+    s2 --> s3
+    s4["Builds path from dir / plugins"]
+    s3 --> s4
+    s5{"the plugins directory is a directory?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7(["Return found"])
+    s5 --> s7
+```
+
+- Sets the found to an empty list.
+- Walks through each direction in `["bos.app.ts", path.join("apps", "app", "bos.app.ts")]`:
+  - Builds a temporary path alongside the destination.
+  - If the candidate is a file, appends the candidate to the found.
+- Builds a temporary path alongside the destination.
+- When the plugins directory is a directory:
+  - Walks through each entry in `fs.readdirSync(pluginsDir, { withFileTypes: true }).sort((a…`:
+    - When `entry.isDirectory()`:
+      - Builds a temporary path alongside the destination.
+      - If the candidate is a file, appends the candidate to the found.
+- Returns the found.
+
+#### findSolidityDeployScripts
+
+*Internal Helper* · [package.ts:72–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L72-L79)
+
+Takes `cwd` (text); returns list of text.
+
+Builds a temporary path alongside the destination, returns an empty list if the script directory is not a directory, and transforms each item of `fs.readdirSync(scriptDir) .filter((name) => name.endsWith(".s.sol") && isFile(path.join(scriptDir, name))) .sort()`.
+
+#### resolveSimpleArtifactPattern
+
+*Internal Helper* · [package.ts:121–137](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L121-L137)
+
+Takes `cwd` (text) and `pattern` (text); returns list of text.
+
+- Calls `path.isAbsolute(pattern)`.
+- Calls `pattern.replaceAll("\\", "/")`.
+- When `!norm.includes("*")`:
+  - Sets the full to the pattern when the is abs exists, otherwise `path.join(cwd, norm)`.
+  - Returns `fs.existsSync(full) ? [norm] : []`.
+- Calls `path.posix.dirname(norm)`.
+- Calls `path.posix.basename(norm)`.
+- Sets the abs directory to the directory part when the is abs exists, otherwise whether the directory part is `"." ? cwd : path.join(cwd, dirPart)`.
+- Returns an empty list if the abs directory is not a directory.
+- Sets the regex to `new RegExp(`^$\{filePart.replace(/[.+?^$\{\}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")…\`.
+- Transforms each item of `fs.readdirSync(absDir) .filter((name) => regex.test(name)) .sort()`.
+
+#### collectOwnerCandidates
+
+*Internal Helper* · [package.ts:152–168](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L152-L168)
+
+Takes `resolvedRoot` (text) and optional `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)); returns list of [`OwnerCandidate`](#ownercandidate).
+
+```mermaid
+flowchart TD
+    s1(["collectOwnerCandidates"])
+    s2["Set candidates"]
+    s1 --> s2
+    s3["Set seen working directory"]
+    s2 --> s3
+    s4["Set add(owner, cwd, lang)"]
+    s3 --> s4
+    s5{"the config exists?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["add(., resolvedRoot, config?.rootOwner.lang)"]
+    s5 --> s7
+    s8(["Return candidates"])
+    s7 --> s8
+```
+
+- Sets the candidates to an empty list.
+- Sets the seen working directory to `new Set<string>()`.
+- Helper **`add(owner, cwd, lang)`:**
+  - Resolves path from `cwd`.
+  - Returns if the seen working directory already contains the abs or the abs is not a directory.
+  - Adds the abs to the seen working directory.
+  - Appends `{ owner, cwd: abs, lang }` to the candidates.
+- When the config exists:
+  - Walks through each entry (`area` and `cfg`) in `Object.entries(config.spec.ownerConfigs).sort(([a], [b]) =>…`:
+    - Calls `add(area, cfg.dir ? path.join(resolvedRoot, cfg.dir) : resolvedRoot, cfg.lang)`.
+- Calls `add(".", resolvedRoot, config?.rootOwner.lang)`.
+- Returns the candidates.
+
+#### verifyManifestStep
+
+*Internal Helper* · [package.ts:461–503](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/package.ts#L461-L503)
+
+Takes `step` ([`PackageStep`](#packagestep)); asynchronously returns `{ ok: boolean; output: string; artifacts: string[]; }`.
+
+```mermaid
+flowchart TD
+    s1(["verifyManifestStep"])
+    s2["Set file"]
+    s1 --> s2
+    s3{"the file is missing or the file is not a fi…?"}
+    s2 --> s3
+    s4["Return { ok: false, output: manifest not fo…"]
+    s3 -- "Yes" --> s4
+    s5["Set direction"]
+    s3 --> s5
+    s6{"path.basename(file) is Dockerfile?"}
+    s5 --> s6
+    s7["Reads file file"]
+    s6 -- "Yes" --> s7
+    s8{"the file ends with .sh?"}
+    s6 --> s8
+    s9["Reads file file"]
+    s8 -- "Yes" --> s9
+    s10["Protected scope + error handlers"]
+    s8 --> s10
+```
+
+- Sets the file to its manifest path.
+- Returns an object containing `ok`, `output`, and `artifacts` if the file is missing or the file is not a file.
+- Sets the direction to whether `path.relative(step.cwd, file).split(path.sep).join("/")` or `path.basename(file)`.
+- When `path.basename(file)` is "Dockerfile":
+  - Reads file `file`.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` when `!/^\s*FROM\s+\S+/m.test(text)`, otherwise returns an object containing `ok`, `output`, `rel`, and `artifacts`.
+- When the file ends with ".sh":
+  - Reads file `file`.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` when `!text.trim()`, otherwise returns an object containing `ok`, `output`, `rel`, and `artifacts`.
+- Tries the following:
+  - Awaits `import(`$\{pathToFileURL(file).href\}?t=$\{String(Date.now())\}`)`.
+  - Sets the app to the mod's bos app (falling back to the mod's default).
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` if the app is missing or the app is not an object.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` if the app's ID is not a string or `!app.id.trim()`.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` if the app's contract is missing or the app's contract is not an object.
+  - Sets the has mounts to whether the app's mounts is an array and the app's mounts is non-empty or `(typeof app.mountRoute` is `…`.
+  - Returns an object containing `ok`, `output`, and `rel` when the has mounts is missing, otherwise returns an object containing `ok`, `output`, and `artifacts`.
+  If `error (error)` occurs:
+    - Returns an object containing `ok`, `output`, and `rel`.
+
+:::

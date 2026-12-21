@@ -1,0 +1,145 @@
+---
+title: "emulator.ts"
+description: "Provides a fake chat service for dashboard tests, letting them post webhooks, inject faults, and inspect outgoing messages without calling a real provider."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# emulator.ts
+
+Provides a fake chat service for dashboard tests, letting them post webhooks, inject faults, and inspect outgoing messages without calling a real provider.
+
+<ModuleBanner {...{"sourcePath":"examples/dashboard/test/emulator.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts","kind":"TypeScript","revision":"e89806d547ba","exportedCount":8,"internalCount":0,"uiCount":0,"testCount":3,"usedBy":[]}} />
+
+## Architecture
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class PostedChatMessage {
+        +id
+        +handle
+        +text
+        +namespace
+    }
+    class ChatEmulatorState {
+        +messages
+        +nextId
+    }
+    class ChatHttpResponse {
+        +status
+        +retryAfter
+        +body
+    }
+    ChatEmulatorState --> PostedChatMessage : messages
+```
+
+## Data Shapes & Contracts
+
+### PostedChatMessage
+
+*Data Shape* · [emulator.ts:12–17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L12-L17)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required, read-only |
+| **handle** | text | required, read-only |
+| **text** | text | required, read-only |
+| **namespace** | text | required, read-only |
+
+### ChatEmulatorState
+
+*Data Shape* · [emulator.ts:19–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L19-L22)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **messages** | list of [`PostedChatMessage`](#postedchatmessage) | required |
+| **nextId** | number | required |
+
+### ChatHttpResponse
+
+*Data Shape* · [emulator.ts:24–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L24-L28)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **status** | number | required, read-only |
+| **retryAfter** | number | optional, read-only |
+| **body** | any value | required, read-only |
+
+## Public API
+
+### startChatEmulator
+
+*Exported Function* · [emulator.ts:30–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L30-L67)
+
+Asynchronously returns `RunningEmulator<ChatEmulatorState>`.
+
+Delegates to `createEmulatorServer<ChatEmulatorState>({ createInitial: () => ({ messages: [], nextId:…`.
+
+<TestSpecs compact title="Tests covering startChatEmulator" tests={[{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### postChatWebhook
+
+*Exported Function* · [emulator.ts:69–90](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L69-L90)
+
+Takes `origin` (text), `handle` (text), `text` (text), and optional `namespace` (text); asynchronously returns [`ChatHttpResponse`](#chathttpresponse).
+
+:::details[Step-by-step logic (4 steps)]
+
+- Awaits `fetch(`$\{origin\}/v1/chat/messages`, { method: "POST", headers: { "content-type": "appli…`.
+- Calls `res.headers.get("retry-after")`.
+- Sets the retry after to `Number(retryAfterHeader)` when the retry after header exists, otherwise nothing (`undefined`).
+- Returns `{ status: res.status, ...(retryAfter !== undefined && Number.isFinite(retryAfter) ? { ret…`.
+
+:::
+
+<TestSpecs compact title="Tests covering postChatWebhook" tests={[{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### armChatFault
+
+*Exported Function* · [emulator.ts:92–94](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L92-L94)
+
+Takes `origin` (text) and `fault` ([`FaultRuleInput`](/packages/vibestack/src/emulate/server)).
+
+Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
+
+### listChatControlRequests
+
+*Exported Function* · [emulator.ts:96–109](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L96-L109)
+
+Takes `origin` (text) and optional `query` (text); asynchronously returns list of [`RecordedRequest`](/packages/vibestack/src/emulate/server#recordedrequest).
+
+:::details[Step-by-step logic (5 steps)]
+
+- Sets the search to `new URLSearchParams(query)`.
+- Sets the namespace to `search.get("namespace")` (falling back to nothing (`undefined`)).
+- Sets the path filter to `search.get("path")` (falling back to nothing (`undefined`)).
+- Sets the method filter to `search.get("method")` (falling back to nothing (`undefined`)).
+- Delegates to `createEmulatorControlClient(origin).requests({ ...(pathFilter ? { path: pathFilter } : …`.
+
+:::
+
+### listPostedChatMessages
+
+*Exported Function* · [emulator.ts:111–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/dashboard/test/emulator.ts#L111-L124)
+
+Takes `origin` (text) and optional `namespace` (text); asynchronously returns list of [`PostedChatMessage`](#postedchatmessage).
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
+- Awaits `fetch(`$\{origin\}/v1/chat/messages`, { headers: namespace ? { "x-vibestack-namespace": n…`.
+- Awaits `res.json()`.
+- Sets the messages to `asRecord(payload)?.messages`.
+- Throws an error (`failed to read posted chat messages (${res.status})`) if the response's status is not 200 or the messages is not an array.
+- Returns the messages.
+
+:::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising emulator.ts" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />

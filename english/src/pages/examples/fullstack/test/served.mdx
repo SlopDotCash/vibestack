@@ -1,0 +1,204 @@
+---
+title: "served.vibe"
+description: "Wraps the running fullstack server with controls to stall events, drop connections, and send requests, enabling fault-injection tests for sync behavior in studi"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# served.vibe
+
+Wraps the running fullstack server with controls to stall events, drop connections, and send requests, enabling fault-injection tests for sync behavior in studio and selftest.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/test/served.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe","kind":"VibeLang","revision":"4b310d095fcd","exportedCount":10,"internalCount":0,"uiCount":0,"testCount":4,"usedBy":[{"relFile":"packages/studio/src/device.ts","route":"/packages/studio/src/device","symbols":["Served"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Served"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    stallNextEvent["stallNextEvent"]
+    ServerControl[("ServerControl")]
+    dropConnections["dropConnections"]
+    send["send"]
+    post["post"]
+    outcome["outcome"]
+    savedIn["savedIn"]
+    stallNextEvent --> ServerControl
+    dropConnections --> ServerControl
+    send --> post
+    post --> send
+    outcome --> send
+    outcome --> savedIn
+```
+
+## Data Shapes & Contracts
+
+### ServerControl
+
+*Service* · [served.vibe:39–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L39-L42)
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`stallNextEvent`** | — | nothing | infallible |
+| **`dropConnections`** | — | nothing | infallible |
+
+## Public API
+
+### node.makeControl
+
+*Exported Function* · [served.vibe:15–35](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L15-L35)
+
+Takes `eventsPath` (text); returns `ControlHandle`.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the instance to nothing (`undefined`).
+
+#### Step 2
+
+Sets the stall event to false.
+
+#### Step 3
+
+**`create()`:**
+  - Updates the stall event to false.
+  - Updates the instance to `createServer()`.
+  - Calls `instance.emit.bind(instance)`.
+  - Updates `instance.emit = ((event: string, ...args: unknown[]) => { if (event === "re…`.
+  - Returns the instance.
+- **`stallNextEvent()`** — Updates the stall event to true.
+- **`dropConnections()`** — Calls `instance?.closeAllConnections()`.
+
+::::
+
+:::::
+
+### stallNextEvent
+
+*Effect Function* · [served.vibe:44–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L44-L46)
+
+Calls `ServerControl.stallNextEvent()` on the [`ServerControl`](#servercontrol) service.
+
+<TestSpecs compact title="Tests covering stallNextEvent" tests={[{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### dropConnections
+
+*Effect Function* · [served.vibe:48–50](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L48-L50)
+
+Calls `ServerControl.dropConnections()` on the [`ServerControl`](#servercontrol) service.
+
+### served
+
+*Effect Function* · [served.vibe:52–65](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L52-L65)
+
+Takes `file` (text).
+
+Delegates to `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () { const handle = makeControl(e…`.
+
+### Served
+
+*Effect Layer* · [served.vibe:67–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L67-L70)
+
+- Provides `NodeServices.layer` to:
+  - Calls `Layer.unwrap(()=> { return $gen(function* () { const dir = (try (try FileSystem.FileSys…`.
+
+<TestSpecs compact title="Tests covering Served" tests={[{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248},{"kind":"it","suite":null,"title":"queues edits offline, announces a refused rename, and converges with another browser","file":"examples/fullstack/test/journey.test.ts","line":19}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### send
+
+*Effect Function* · [served.vibe:72–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L72-L74)
+
+Takes `body` (text) and optional `type` (text).
+
+Runs `HttpClient.execute(HttpClientRequest.bodyText(HttpClientRequest.post(eventsRoute.instan…`.
+
+### post
+
+*Effect Function* · [served.vibe:76–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L76-L79)
+
+Takes `body`; returns `{ status: any; body: Answer; }`.
+
+Runs `send( (try Effect.try(() => JSON.stringify(body))))))`, then returns an object containing `status` and `body`.
+
+### savedIn
+
+*Effect Function* · [served.vibe:81–86](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L81-L86)
+
+Takes `file` (text); returns `Server`.
+
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Obtains the `FileSystem.FileSystem` service.
+- Returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`.
+- Runs `fs.readFileString(file)`.
+- Runs `Effect.try(() => JSON.parse(text))`.
+
+:::
+
+### outcome
+
+*Effect Function* · [served.vibe:88–100](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/served.vibe#L88-L100)
+
+Takes `file` (text) and `raw`.
+
+```mermaid
+flowchart TD
+    s1(["outcome"])
+    s2["Effect.try(() = JSON.stringify(raw))"]
+    s1 --> s2
+    s3["Set before"]
+    s2 --> s3
+    s4["send(body)"]
+    s3 --> s4
+    s5{"the response's status is 400?"}
+    s4 --> s5
+    s6["Return refused"]
+    s5 -- "Yes" --> s6
+    s7{"the response's status is not 200?"}
+    s5 --> s7
+    s8["die(new Error(POST ${eventsRoute.instance.p…"]
+    s7 -- "Yes" --> s8
+    s9["Runs response.json"]
+    s7 --> s9
+    s10["orDie(decodeEvent( (try Effect.try(() = JSON.…"]
+    s9 --> s10
+    s11["savedIn(file)"]
+    s10 --> s11
+    s12["acceptedAs(saved, client, seq, op)"]
+    s11 --> s12
+    s13{"the ok is not the logged?"}
+    s12 --> s13
+    s14["die(new Error(POST ${eventsRoute.instance.p…"]
+    s13 -- "Yes" --> s14
+    s15(["Return saved.log.length before ? accepted …"])
+    s13 --> s15
+```
+
+Validates conditions across 11 steps.
+
+:::details[Step-by-step logic (11 steps)]
+
+- Runs `Effect.try(() => JSON.stringify(raw))`.
+- Sets the before to `( try savedIn(file)).log.length`.
+- Runs `send(body)`.
+- Returns "refused" if the response's status is 400.
+- If the response's status is not 200, runs `die(new Error(`POST $\{eventsRoute.instance.path\} answered $\{response.status\}`))`.
+- Runs `response.json`.
+- Runs `orDie(decodeEvent( (try Effect.try(() => JSON.parse(body)))))))`.
+- Runs `savedIn(file)`.
+- Calls `acceptedAs(saved, client, seq, op)`.
+- If the ok is not the logged, runs `die(new Error(`POST $\{eventsRoute.instance.path\} answered ok: $\{ok\}, but the log says $…\`.
+- Returns whether the saved's log length exceeds `before ? "accepted" as const : "refused" as const`.
+
+:::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising served.vibe" tests={[{"kind":"it.live","suite":null,"title":"change the list over HTTP, and keep it across a restart","file":"examples/fullstack/test/app.test.vibe","line":23},{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248},{"kind":"it","suite":null,"title":"queues edits offline, announces a refused rename, and converges with another browser","file":"examples/fullstack/test/journey.test.ts","line":19}]} repoUrl={"https://github.com/lalalune/vibestack"} />

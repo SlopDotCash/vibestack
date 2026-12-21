@@ -1,0 +1,669 @@
+---
+title: "remote-cache.ts"
+description: "Plain-English specification for packages/vibestack/src/remote-cache.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# remote-cache.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote-cache.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts","kind":"TypeScript","revision":"e9258f52630d","exportedCount":5,"internalCount":23,"uiCount":0,"testCount":24,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    resolvePrefix["resolvePrefix"]
+    RequestError["RequestError"]
+    keyOf["keyOf"]
+    authorize["authorize"]
+    equal["equal"]
+    metadataOf["metadataOf"]
+    upload["upload"]
+    Artifact["Artifact"]
+    createFixedLengthStream["createFixedLengthStream"]
+    edgeCacheOf["edgeCacheOf"]
+    edgeCacheKey["edgeCacheKey"]
+    json["json"]
+    readJson["readJson"]
+    handle["handle"]
+    keysOf["keysOf"]
+    first["first"]
+    fetch["fetch"]
+    resolvePrefix --> RequestError
+    keyOf --> RequestError
+    authorize --> RequestError
+    authorize --> equal
+    metadataOf --> RequestError
+    upload --> RequestError
+    upload --> Artifact
+    upload --> createFixedLengthStream
+    upload --> edgeCacheOf
+    upload --> edgeCacheKey
+    upload --> json
+    readJson --> RequestError
+    handle --> authorize
+    handle --> json
+    handle --> resolvePrefix
+    handle --> edgeCacheOf
+    handle --> readJson
+    handle --> RequestError
+    handle --> keysOf
+    handle --> first
+    handle --> upload
+    handle --> edgeCacheKey
+    handle --> Artifact
+    fetch --> handle
+    fetch --> RequestError
+    fetch --> json
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class Artifact {
+        +size
+        +httpEtag
+        +customMetadata
+    }
+    class ArtifactWithBody {
+        +body
+    }
+    class CacheBucket {
+        +get
+        +head
+        +put
+    }
+    class CacheEnvironment {
+        +CACHE_BUCKET
+        +CACHE_READ_TOKEN
+        +CACHE_WRITE_TOKEN
+        +CACHE_BOX_TOKEN
+        +CACHE_PREFIX
+    }
+    class ExecutionContextLike {
+        +waitUntil
+    }
+    class EdgeCache {
+        +match
+        +put
+        +delete
+    }
+    class RequestError {
+        +status
+    }
+    CacheBucket --> ArtifactWithBody : get
+    CacheBucket --> Artifact : head
+    CacheBucket --> Artifact : put
+    CacheEnvironment --> CacheBucket : CACHE_BUCKET
+```
+
+## Data Shapes & Contracts
+
+### CacheBucket
+
+*Data Shape* · [remote-cache.ts:15–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L15-L22)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **get** | async [`ArtifactWithBody`](#artifactwithbody) or none | required |
+| **head** | async [`Artifact`](#artifact) or none | required |
+| **put** | async [`Artifact`](#artifact) or none | required |
+
+### CacheEnvironment
+
+*Data Shape* · [remote-cache.ts:24–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L24-L32)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **CACHE_BUCKET** | [`CacheBucket`](#cachebucket) | required |
+| **CACHE_READ_TOKEN** | text | required |
+| **CACHE_WRITE_TOKEN** | text | required |
+| **CACHE_BOX_TOKEN** | text | optional |
+| **CACHE_PREFIX** | text | optional |
+
+### ExecutionContextLike
+
+*Data Shape* · [remote-cache.ts:36–38](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L36-L38)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **waitUntil** | nothing | required |
+
+## Public API
+
+### resolvePrefix
+
+*Exported Function* · [remote-cache.ts:67–75](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L67-L75)
+
+Takes optional `configured` (text); returns text.
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
+- Trims whitespace from `configured`.
+- Returns the default prefix (`DEFAULT_PREFIX`) if the trimmed is missing.
+- Calls `trimmed.replace(/^\/+/, "")`.
+- Throws [`RequestError`](#requesterror) if the normalized is missing or `/[?#\s\\]/.test(normalized)` or `normalized.split("/").includes("..")`.
+- Returns `normalized.endsWith("/") ? normalized : `$\{normalized\}/\`\`.
+
+:::
+
+<TestSpecs compact title="Tests covering resolvePrefix" tests={[{"kind":"it","suite":"U6: runtime toolchain split and narrowed formal tool detection","title":"does not treat ordinary child_process usage as formal tools and skips evaluator lookup","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":448},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"resolves CACHE_PREFIX with default fallback and slash normalization","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":471}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### fetch
+
+*Exported Function* · [remote-cache.ts:356–365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L356-L365)
+
+One repository's authenticated artifact service; R2 and credentials are Cloudflare bindings.
+
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the response to nothing (`undefined`).
+
+#### Handle failures
+
+Tries to updates the response to `await handle(request, env, ctx)`; if that fails, updates the response to `error instanceof RequestError ? json({ error: error.message…`.
+
+#### Check condition
+
+When the request's method is "HEAD":
+  - Awaits `response.body?.cancel()`.
+  - Returns `new Response(null, { status: response.status, statusText: response.statusText, headers: r…`.
+
+#### Return result
+
+Returns the response.
+
+::::
+
+:::::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising remote-cache.ts" tests={[{"kind":"it","suite":"packs","title":"round-trips entries through the archive format and refuses anything else","file":"packages/vibestack/src/remote/test/packs.test.ts","line":148},{"kind":"it","suite":"packs","title":"admits only well-formed spec results, in the format the reader's cache.ts keeps","file":"packages/vibestack/src/remote/test/packs.test.ts","line":157},{"kind":"it","suite":"packs","title":"places an entry only under a spec cache directory's slug, which seeding can turn back into a directory inside the worktree","file":"packages/vibestack/src/remote/test/packs.test.ts","line":200},{"kind":"it","suite":"packs","title":"shares results only between boxes that run the same Node, whatever Node the box agent runs","file":"packages/vibestack/src/remote/test/packs.test.ts","line":214},{"kind":"it","suite":"packs","title":"one box publishes what it computed and another box imports every entry, once","file":"packages/vibestack/src/remote/test/packs.test.ts","line":221},{"kind":"it","suite":"packs","title":"keeps the two entry formats apart: a box publishes each under its own slot, drops what no cache.ts would keep, and pulls only the formats its directories write","file":"packages/vibestack/src/remote/test/packs.test.ts","line":246},{"kind":"it","suite":"packs","title":"a box made from another's image owns none of its packs, and a box whose results another already published uploads only its own","file":"packages/vibestack/src/remote/test/packs.test.ts","line":281},{"kind":"it","suite":"packs","title":"rejects a pack whose bytes do not match its key and drops a bad entry while the others land, asking for no pack twice","file":"packages/vibestack/src/remote/test/packs.test.ts","line":303},{"kind":"it","suite":"packs","title":"two boxes that publish to one slot at once lose nothing once each publishes again","file":"packages/vibestack/src/remote/test/packs.test.ts","line":342},{"kind":"it","suite":"packs","title":"a box whose slot another box replaced writes it again, in the round that lost it and in a later round with nothing new","file":"packages/vibestack/src/remote/test/packs.test.ts","line":357},{"kind":"it","suite":"packs","title":"retries a request the cache fails, and keeps what it could not publish for the next round","file":"packages/vibestack/src/remote/test/packs.test.ts","line":384},{"kind":"it","suite":"packs","title":"stops at its deadline: no request starts after it, and one in flight is cut off","file":"packages/vibestack/src/remote/test/packs.test.ts","line":404},{"kind":"it","suite":"packs","title":"merges a box's small packs into one, so a slot lists a few packs however many rounds published","file":"packages/vibestack/src/remote/test/packs.test.ts","line":422},{"kind":"it","suite":"packs","title":"keeps a slot bounded: it lists the newest packs only, and a slot body past the limit is not read","file":"packages/vibestack/src/remote/test/packs.test.ts","line":454},{"kind":"it","suite":"packs","title":"republishes the results still in use when their pack ages out, so they stay shared past 30 days","file":"packages/vibestack/src/remote/test/packs.test.ts","line":476},{"kind":"it","suite":"packs","title":"a read-only box imports and never writes, and holds no list of results to publish","file":"packages/vibestack/src/remote/test/packs.test.ts","line":507},{"kind":"it","suite":"packs","title":"the cache worker serves the read and write tokens whatever the box secret holds, and a box whose token it refuses stops asking","file":"packages/vibestack/src/remote/test/packs.test.ts","line":521},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"tracks forwarded workspace fixtures, configuration and imports from another generated owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":40},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":138},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"invalidates test and driver results when Node resolution or the runtime environment changes","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":160},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"checks package receipts against the declared Turbo test environment for each owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":178},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"writes and validates typecheck receipts and invalidates on source edits","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":231},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"pushes and pulls .spec-cache packs via Turbo v8 artifact API","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":250},{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (5)]
+
+#### Artifact
+
+*Data Shape* · [remote-cache.ts:3–7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L3-L7)
+
+Turbo's v8 artifact protocol: https\://turborepo.dev/api/remote-cache-spec. R2 requires a known-length stream: https\://developers.cloudflare.com/r2/api/workers/workers-api-reference/.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **size** | number | required |
+| **httpEtag** | text | required |
+| **customMetadata** | map from text to text | optional |
+
+#### ArtifactWithBody
+
+*Data Shape* · [remote-cache.ts:9–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L9-L11)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **body** | `ReadableStream<Uint8Array>` | required |
+
+#### EdgeCache
+
+*Data Shape* · [remote-cache.ts:40–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L40-L44)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **match** | async optional `Response` | required |
+| **put** | async completion | required |
+| **delete** | async yes/no flag | required |
+
+#### RequestError
+
+*Class* · [remote-cache.ts:61–64](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L61-L64)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **status** | number | required, read-only |
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Role`** | type | "read", "write", or "box" | [remote-cache.ts:34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L34) |
+
+:::
+
+:::details[Internal helpers & plumbing (18)]
+
+#### hasBody
+
+*Internal Helper* · [remote-cache.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L13)
+
+Takes `artifact` ([`Artifact`](#artifact)); returns yes/no flag.
+
+Returns body" in artifact && artifact.body !== undefined.
+
+#### json
+
+*Internal Helper* · [remote-cache.ts:66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L66)
+
+Takes `value` and optional `status` (number); returns `Response`.
+
+Delegates to `Response.json(value, { status, headers: { "Cache-Control": "no-store" } })`.
+
+#### keyOf
+
+*Internal Helper* · [remote-cache.ts:76–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L76-L79)
+
+Takes `hash` (text), `prefix` (text), and optional `namespace` (text); returns text.
+
+Throws [`RequestError`](#requesterror) (`400, "Invalid artifact hash"`) if `!HASH.test(hash)`, then returns `prefix + namespace + hash.toLowerCase()`.
+
+#### keysOf
+
+*Internal Helper* · [remote-cache.ts:81](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L81)
+
+Where a role looks for an artifact, in order; a role writes only to the first.
+
+Takes `hash` (text), `role` (`Role`), and `prefix` (text); returns list of text.
+
+Returns whether the role is `"box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [keyOf(hash, prefix…`.
+
+#### first
+
+*Internal Helper* · [remote-cache.ts:82–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L82-L88)
+
+Takes `keys` (list of text) and `look` (function returning `Promise<T` or `null>`); asynchronously returns `T` or none.
+
+- Walks through each key in the keys:
+  - Awaits `look(key)`.
+  - Returns the found if the found exists.
+- Returns nothing (`null`).
+
+#### equal
+
+*Internal Helper* · [remote-cache.ts:89–95](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L89-L95)
+
+Takes `left` (`ArrayBuffer`) and `right` (`ArrayBuffer`); returns yes/no flag.
+
+- Sets `a` to `new Uint8Array(left)`.
+- Sets `b` to `new Uint8Array(right)`.
+- Returns false if the a's length is not the b's length.
+- Sets the difference to 0.
+- For let i = 0; i &lt; a.length; i++:
+  - Updates `difference |= a[i]! ^ b[i]!`.
+- Returns whether the difference is 0.
+
+#### digestToken
+
+*Internal Helper* · [remote-cache.ts:101–117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L101-L117)
+
+Takes `value` (text) and optional `cacheable` (yes/no flag); asynchronously returns `ArrayBuffer`.
+
+```mermaid
+flowchart TD
+    s1(["digestToken"])
+    s2{"the cacheable is missing?"}
+    s1 --> s2
+    s3["crypto.subtle.digest(SHA-256, TEXT_ENCODER.…"]
+    s2 -- "Yes" --> s3
+    s4["tokenDigestCache.get(value)"]
+    s2 --> s4
+    s5{"the promise is missing?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7(["Return promise"])
+    s5 --> s7
+```
+
+- If the cacheable is missing, delegates to `crypto.subtle.digest("SHA-256", TEXT_ENCODER.encode(value))`.
+- Looks up the value in the token digest cache.
+- When the promise is missing:
+  - When the token digest cache's size is at least 16:
+    - Sets the oldest to `tokenDigestCache.keys().next().value`.
+    - If the oldest is present, removes the oldest from the token digest cache.
+  - Calls `crypto.subtle.digest("SHA-256", TEXT_ENCODER.encode(value))`.
+  - Updates the promise to the created.
+  - Saves the value in the token digest cache.
+  - Reads `void created.catch(() => { if (tokenDigestCache.get(value) === created) tokenDigest…`.
+- Returns the promise.
+
+#### authorize
+
+*Internal Helper* · [remote-cache.ts:119–136](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L119-L136)
+
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `env` ([`CacheEnvironment`](#cacheenvironment)); asynchronously returns `Role`.
+
+```mermaid
+flowchart TD
+    s1(["authorize"])
+    s2{"!TOKEN.test(env.CACHE_READ_TOKEN ?? ) or !T…?"}
+    s1 --> s2
+    s3["Fail: RequestError"]
+    s2 -- "Yes" --> s3
+    s4["Set box"]
+    s2 --> s4
+    s5["Set token"]
+    s4 --> s5
+    s6{"the token is missing?"}
+    s5 --> s6
+    s7["Fail: RequestError (401, Unauthorized)"]
+    s6 -- "Yes" --> s7
+    s8["concurrent"]
+    s6 --> s8
+    s9["equal(provided, read)"]
+    s8 --> s9
+    s10["equal(provided, write)"]
+    s9 --> s10
+    s11{"the may write exists?"}
+    s10 --> s11
+    s12["Return write"]
+    s11 -- "Yes" --> s12
+    s13{"the may read exists?"}
+    s11 --> s13
+    s14["Return read"]
+    s13 -- "Yes" --> s14
+    s15{"the boxed exists and equal(provided, boxed)?"}
+    s13 --> s15
+    s16["Return box"]
+    s15 -- "Yes" --> s16
+    s17["Fail: RequestError (401, Unauthorized)"]
+    s15 --> s17
+```
+
+- Throws [`RequestError`](#requesterror) if `!TOKEN.test(env.CACHE_READ_TOKEN ?? "")` or `!TOKEN.test(env.CACHE_WRITE_TOKEN ?? "")` or the environment's cache read token is the environment's cache write token.
+- Sets the box to whether `TOKEN.test(env.CACHE_BOX_TOKEN ?? "")` and the environment's cache box token is not `env.CACHE_READ_TOK…`.
+- Sets the token to `request.headers.get("Authorization")?.match(/^Bearer ([!-~]{32,512})$/)?.[1]`.
+- Throws [`RequestError`](#requesterror) (`401, "Unauthorized"`) if the token is missing.
+- Runs `digestToken(token)` and `digestToken(env.CACHE_READ_TOKEN, true)` and `digestToken(env.CACHE_WRITE_TOKEN, true)` and `box === undefined ? null : digestToken(box, true)` concurrently.
+- Calls `equal(provided, read)`.
+- Calls `equal(provided, write)`.
+- Returns "write" if the may write exists.
+- Returns "read" if the may read exists.
+- Returns "box" if the boxed exists and `equal(provided, boxed)`.
+- Throws [`RequestError`](#requesterror) (`401, "Unauthorized"`).
+
+#### metadataOf
+
+*Internal Helper* · [remote-cache.ts:138–152](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L138-L152)
+
+Takes `headers` (`Headers`); returns map from text to text.
+
+```mermaid
+flowchart TD
+    s1(["metadataOf"])
+    s2["Set metadata"]
+    s1 --> s2
+    s3["For each name in METADATA"]
+    s2 --> s3
+    s4(["Return metadata"])
+    s3 --> s4
+```
+
+- Sets the metadata to an empty object.
+- Walks through each name in the metadata (`METADATA`):
+  - Looks up the name in the headers.
+  - When the value is set:
+    - Sets the valid to whether the name is `"x-artifact-duration" ? /^\d{1,16}$/.test(value)` and `Number.isSafeInteger(N…`.
+    - Throws [`RequestError`](#requesterror) (`400, `Invalid $\{name\}\`\`) if the valid is missing.
+    - Updates `metadata[name] = value`.
+- Returns the metadata.
+
+#### edgeCacheOf
+
+*Internal Helper* · [remote-cache.ts:155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L155)
+
+Returns optional [`EdgeCache`](#edgecache).
+
+Returns whether `typeof caches` is not `"undefined" ? caches?.default : undefined`.
+
+#### edgeCacheKey
+
+*Internal Helper* · [remote-cache.ts:156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L156)
+
+Takes `key` (text); returns text.
+
+Returns ``${EDGE_CACHE_ORIGIN}${key}``.
+
+#### etagMatches
+
+*Internal Helper* · [remote-cache.ts:158–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L158-L164)
+
+Takes `ifNoneMatch` (text or none) and `etag` (text or none); returns yes/no flag.
+
+- Returns false if the if none match is missing or the etag is missing.
+- Trims whitespace from `ifNoneMatch`.
+- Returns true if the trimmed is "*".
+- Trims whitespace from `etag.replace(/^W\//, "")`.
+- Checks whether any item in `trimmed.split(",")` satisfies `candidate.trim().replace(/^W\//, "")` is `nor…`.
+
+#### clientHeadersFrom
+
+*Internal Helper* · [remote-cache.ts:166–170](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L166-L170)
+
+Takes `source` (`Headers`); returns `Headers`.
+
+Sets the headers to `new Headers(source)`, saves "Cache-Control" in the headers, and returns the headers.
+
+#### artifactHeaders
+
+*Internal Helper* · [remote-cache.ts:172–180](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L172-L180)
+
+Takes `artifact` ([`Artifact`](#artifact)) and optional `cacheControl` (text); returns `Headers`.
+
+- Sets the headers to `new Headers({ "Content-Type": "application/octet-stream", "Content-Length": String(…`.
+- Walks through each name in the metadata (`METADATA`):
+  - Sets the value to `artifact.customMetadata?.[name]`.
+  - If the value is present, saves the name in the headers.
+- Returns the headers.
+
+#### createFixedLengthStream
+
+*Internal Helper* · [remote-cache.ts:182–195](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L182-L195)
+
+Takes `expected` (number); returns `{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; }`.
+
+Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, sets the seen to 0, and returns `new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, controller) { seen += chun…`.
+
+#### upload
+
+*Internal Helper* · [remote-cache.ts:197–227](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L197-L227)
+
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)), `env` ([`CacheEnvironment`](#cacheenvironment)), and `key` (text); asynchronously returns `Response`.
+
+```mermaid
+flowchart TD
+    s1(["upload"])
+    s2["request.headers.get(Content-Length)"]
+    s1 --> s2
+    s3{"the header is not set?"}
+    s2 --> s3
+    s4["Fail: RequestError (411, Content-Length is …"]
+    s3 -- "Yes" --> s4
+    s5{"!/^\d{1,16}$/.test(header) or !Number.isSaf…?"}
+    s3 --> s5
+    s6["Fail: RequestError (400, Invalid Content-Le…"]
+    s5 -- "Yes" --> s6
+    s7["Number(header)"]
+    s5 --> s7
+    s8{"the length exceeds the maximum artifact byt…?"}
+    s7 --> s8
+    s9["Fail: RequestError (413, Artifact is too la…"]
+    s8 -- "Yes" --> s9
+    s10["Set options"]
+    s8 --> s10
+    s11{"the request's body is missing?"}
+    s10 --> s11
+    s12["Handle branch"]
+    s11 -- "Yes" --> s12
+    s13["edgeCacheOf()"]
+    s11 --> s13
+    s14{"the edge exists?"}
+    s13 --> s14
+    s15["Handle branch"]
+    s14 -- "Yes" --> s15
+    s16["json({ urls: [request.url] })"]
+    s14 --> s16
+```
+
+- Calls `request.headers.get("Content-Length")`.
+- Throws [`RequestError`](#requesterror) (`411, "Content-Length is required"`) if the header is not set.
+- Throws [`RequestError`](#requesterror) (`400, "Invalid Content-Length"`) if `!/^\d{1,16}$/.test(header)` or `!Number.isSafeInteger(Number(header))`.
+- Parses the header as a number.
+- Throws [`RequestError`](#requesterror) (`413, "Artifact is too large"`) if the length exceeds the maximum artifact bytes (`MAX_ARTIFACT_BYTES`).
+- Sets the options to an object containing `httpMetadata`, `contentType`, and `customMetadata`.
+- When the request's body is missing:
+  - Throws [`RequestError`](#requesterror) (`400, "Artifact body is missing"`) if the length is not 0.
+  - Awaits `env.CACHE_BUCKET.put(key, new Uint8Array(), options)`.
+- Otherwise:
+  - Calls `createFixedLengthStream(length)`.
+  - Sets the abort to `new AbortController()`.
+  - Calls `env.CACHE_BUCKET.put(key, stream.readable, options)`.
+  - Calls `request.body.pipeTo(stream.writable, { signal: abort.signal })`.
+  - Tries the following:
+    - Runs `stored` and `copied` concurrently.
+    If `error (error)` occurs:
+      - Calls `abort.abort()`.
+      - Runs `stored` and `copied` concurrently and collects every outcome.
+      - Throws [`RequestError`](#requesterror) if `error instanceof TypeError`.
+      - Throws [`RequestError`](#requesterror).
+- Calls `edgeCacheOf()`.
+- When the edge exists:
+  - Tries to removes `edgeCacheKey(key)` from the edge; if that fails, handles it with \`\`.
+- Delegates to `json({ urls: [request.url] })`.
+
+#### readJson
+
+*Internal Helper* · [remote-cache.ts:229–252](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L229-L252)
+
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously returns any value.
+
+```mermaid
+flowchart TD
+    s1(["readJson"])
+    s2{"the request's body is missing?"}
+    s1 --> s2
+    s3["Fail: RequestError (400, JSON body is requi…"]
+    s2 -- "Yes" --> s3
+    s4["request.body.getReader()"]
+    s2 --> s4
+    s5["Set chunks"]
+    s4 --> s5
+    s6["Set size"]
+    s5 --> s6
+    s7["Guaranteed cleanup block"]
+    s6 --> s7
+    s8["Set bytes"]
+    s7 --> s8
+    s9["Set offset"]
+    s8 --> s9
+    s10["For each chunk in chunks"]
+    s9 --> s10
+    s11["Protected scope + error handlers"]
+    s10 --> s11
+```
+
+- Throws [`RequestError`](#requesterror) (`400, "JSON body is required"`) if its body is missing.
+- Calls `request.body.getReader()`.
+- Sets the chunks to an empty list.
+- Sets the size to 0.
+- Runs with guaranteed cleanup:
+  - For ; ; :
+    - Awaits `reader.read()`.
+    - If the done exists, exits the loop.
+    - Updates `size += value.byteLength`.
+    - When the size exceeds the maximum JSON bytes (`MAX_JSON_BYTES`):
+      - Awaits `reader.cancel()`.
+      - Throws [`RequestError`](#requesterror) (`413, "JSON body is too large"`).
+    - Appends the value to the chunks.
+  Always afterwards: calls `reader.releaseLock()`.
+- Sets the bytes to `new Uint8Array(size)`.
+- Sets the offset to 0.
+- Walks through each chunk in the chunks:
+  - Saves the chunk in the bytes.
+  - Updates `offset += chunk.byteLength`.
+- Tries to parses `TEXT_DECODER.decode(bytes)` as JSON; if that fails, throws [`RequestError`](#requesterror) (`400, "Invalid JSON"`).
+
+#### handle
+
+*Internal Helper* · [remote-cache.ts:254–353](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote-cache.ts#L254-L353)
+
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
+
+- Awaits `authorize(request, env)`.
+- Sets the URL to `new URL(request.url)`.
+- Calls `url.pathname.replace(/^\/v8(?=\/)/, "")`.
+- If the path is "/artifacts/status" and the request's method is "GET", delegates to `json({ status: "enabled" })`.
+- When the path is "/artifacts/events" and the request's method is "POST":
+  - Awaits `request.body?.cancel()`.
+  - Returns `new Response(null, { status: 200, headers: { "Cache-Control": "no-store" } })`.
+- Calls `resolvePrefix(env.CACHE_PREFIX)`.
+- Calls `edgeCacheOf()`.
+- When the path is "/artifacts" and the request's method is "POST":
+  - Awaits `readJson(request)`.
+  - Sets the hashes to the body's hashes when the body exists and the body is an object and `"hashes" in body`, otherwise nothing (`undefined`).
+  - Throws [`RequestError`](#requesterror) if the hashes is not an array or the hashes' length exceeds 100 or `hashes.some((hash) => typeof hash !== "string" || !HASH.test(hash))`.
+  - Sets the unique by hash to `new Map<string, string[]>()`.
+  - Walks through each hash in `hashes as string[]`:
+    - Calls `hash.toLowerCase()`.
+    - Looks up the normalized in the unique by hash.
+    - When the list exists:
+      - Appends the hash to the list.
+    - Otherwise:
+      - Saves the normalized in the unique by hash.
+  - Sets the entries to `[...uniqueByHash.entries()]`.
+  - Sets the result to an empty object.
+  - Sets the next to 0.
+  - Helper **`worker()`:**
+    - While the next is below the entries' length:
+      - Sets `[normalized, matchingHashes]` to `entries[next++]`.
+      - Awaits `first(keysOf(normalized, role, prefix), async (key) => { if (edge) { try { const cached…`.
+      - Walks through each hash in the matching hashes:
+        - Updates `result[hash] = info`.
+  - Runs `Array.from({ length: Math.min(10, entries.length) }, worker)` concurrently.
+  - Delegates to `json(result)`.
+- Sets the artifact to `path.match(/^\/artifacts\/([^/]+)$/)?.[1]`.
+- Throws [`RequestError`](#requesterror) (`404, "Not found"`) if the artifact is missing.
+- Calls `keysOf(artifact, role, prefix)` (Where a role looks for an artifact, in order; a role writes only to the first.).
+- When the request's method is "PUT":
+  - Throws [`RequestError`](#requesterror) (`403, "Forbidden"`) if the role is "read".
+  - Delegates to `upload(request, env, keys[0]!)`.
+- Throws [`RequestError`](#requesterror) (`405, "Method not allowed"`) if the request's method is neither "GET" nor "HEAD".
+- Calls `request.headers.get("If-None-Match")`.
+- Walks through each key in the keys:
+  - When the edge exists:
+    - Tries the following:
+      - Awaits `edge.match(edgeCacheKey(key))`.
+      - When the cached exists:
+        - When `etagMatches(ifNoneMatch, cached.headers.get("ETag"))`:
+          - Awaits `cached.body?.cancel()`.
+          - Returns `new Response(null, { status: 304, headers: clientHeadersFrom(cached.headers) })`.
+        - When the request's method is "HEAD":
+          - Awaits `cached.body?.cancel()`.
+          - Returns `new Response(null, { status: 200, headers: clientHeadersFrom(cached.headers) })`.
+        - Returns `new Response(cached.body, { status: 200, headers: clientHeadersFrom(cached.headers) })`.
+      On failure: handles it with \`\`.
+  - Sets the found to `await env.CACHE_BUCKET.head(key)` when the request's method is "HEAD", otherwise `await env.CACHE_BUCK…`.
+  - When the found exists:
+    - When `etagMatches(ifNoneMatch, found.httpEtag)`:
+      - If the found has body, awaits `found.body.cancel()`.
+      - Returns `new Response(null, { status: 304, headers: artifactHeaders(found) })`.
+    - Returns `new Response(null, { headers: artifactHeaders(found) })` if the request's method is "HEAD" or the found does not have body.
+    - When the edge exists and the found's size is at most the maximum edge cache bytes (`MAX_EDGE_CACHE_BYTES`):
+      - Calls `found.body.tee()`.
+      - Calls `edge .put(edgeCacheKey(key), new Response(cacheStream, { status: 200, headers: artifact…`.
+      - If the ctx exists, calls `ctx.waitUntil(cachePut)`.
+      - Returns `new Response(clientStream, { headers: artifactHeaders(found) })`.
+    - Returns `new Response(found.body, { headers: artifactHeaders(found) })`.
+- Throws [`RequestError`](#requesterror) (`404, "Artifact not found"`).
+
+:::

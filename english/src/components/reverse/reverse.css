@@ -1,0 +1,198 @@
+/* shadcn/ui-inspired design tokens & utilities for VibeLang Reverse-Compiled Vocs Docs */
+.rev-card {
+  --rev-bg: light-dark(#fff, #111318);
+  --rev-muted: light-dark(#f4f5f7, #1a1d24);
+  --rev-border: light-dark(#e4e7ec, #2a2f3a);
+  --rev-fg: light-dark(#101828, #f2f4f7);
+  --rev-subtle: light-dark(#475467, #98a2b3);
+  --rev-accent: light-dark(#4f46e5, #818cf8);
+  --rev-accent-soft: light-dark(#eef2ff, rgb(99 102 241 / 16%));
+  --rev-green: light-dark(#067647, #6ce9a6);
+  --rev-green-soft: light-dark(#ecfdf3, rgb(16 185 129 / 15%));
+
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+  border-radius: 12px;
+  color: var(--rev-fg);
+  margin: 1rem 0 1.25rem;
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+
+.rev-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--rev-muted);
+  border-bottom: 1px solid var(--rev-border);
+}
+
+.rev-body {
+  padding: 1rem;
+}
+
+.rev-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rev-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid var(--rev-border);
+  background: var(--rev-bg);
+  color: var(--rev-fg);
+  text-decoration: none;
+}
+
+.rev-badge-accent {
+  background: var(--rev-accent-soft);
+  border-color: transparent;
+  color: var(--rev-accent);
+}
+
+.rev-badge-green {
+  background: var(--rev-green-soft);
+  border-color: transparent;
+  color: var(--rev-green);
+}
+
+.rev-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 8px;
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+}
+
+.rev-tab {
+  border: 0;
+  background: transparent;
+  color: var(--rev-subtle);
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rev-tab[data-active='true'] {
+  background: var(--rev-accent);
+  color: #fff;
+}
+
+.rev-canvas {
+  background: radial-gradient(circle, var(--rev-border) 1px, transparent 1px);
+  background-size: 16px 16px;
+  padding: 1.25rem;
+}
+
+.rev-wire-frame {
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+  border-radius: 10px;
+  padding: 1rem;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 4%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.rev-wire-section {
+  border: 1px dashed var(--rev-border);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.rev-wire-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  background: var(--rev-muted);
+  border: 1px solid var(--rev-border);
+}
+
+.rev-wire-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--rev-accent);
+  color: #fff;
+  width: fit-content;
+}
+
+.rev-wire-input {
+  padding: 0.3rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--rev-border);
+  background: var(--rev-muted);
+  color: var(--rev-subtle);
+  font-size: 0.75rem;
+  max-width: 18rem;
+}
+
+.rev-wire-comp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  background: var(--rev-accent-soft);
+  color: var(--rev-accent);
+  border: 1px solid transparent;
+  text-decoration: none;
+  width: fit-content;
+}
+
+.rev-wire-comp:hover {
+  border-color: var(--rev-accent);
+}
+
+.rev-wire-cond {
+  border-left: 3px solid var(--rev-accent);
+  padding-left: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rev-wire-repeat {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+}
+
+.rev-test-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rev-border);
+}
+
+.rev-test-row:last-child {
+  border-bottom: 0;
+}

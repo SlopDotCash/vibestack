@@ -1,0 +1,81 @@
+---
+title: "examples/fullstack Overview"
+description: "Conceptual architecture and reading guide for examples/fullstack."
+showAskAi: false
+---
+
+# examples/fullstack Overview
+
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
+:::
+
+## What `examples/fullstack` does
+
+`examples/fullstack` is a shared to-do list built end to end: a Node.js backend and a React page keep one list in sync across browser tabs, even when a tab goes offline. Both sides run state machines generated from the specs in `spec/`, and a fourth spec models the server, two tabs and an unreliable network together. The same example also holds the tests, a Cloudflare Worker deployment, and the UI components.
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+  protocol["protocol.vibe: Request, Answer, Snapshot"]
+  server["server.vibe: HTTP server"]
+  sync["web/sync.vibe: tab sync"]
+  page["TodoPage and components"]
+  worker["deploy/worker.ts: TodoRoom"]
+  lib["deploy/lib.ts: strict parsing"]
+  served["test/served.vibe: test harness"]
+  bombadil["test/bombadil.ts: journey properties"]
+
+  protocol --> server
+  protocol --> sync
+  sync --> page
+  server <--> sync
+  worker --> lib
+  worker <--> sync
+  served --> server
+  bombadil --> page
+```
+
+:::info[Shared contract]
+`protocol.vibe` is the hub: the server, the browser sync code and the tests all speak its `Request`, `Answer` and `Snapshot` shapes (used by 11 modules).
+:::
+
+## Recommended Reading Order
+
+| # | Module | Role |
+|---|--------|------|
+| 1 | [protocol](/examples/fullstack/src/protocol) | The shared vocabulary: requests, answers and snapshots exchanged between server and tabs. |
+| 2 | [server](/examples/fullstack/src/server) | The Node.js server entry point; it loads the saved state file and serves requests. |
+| 3 | [sync](/examples/fullstack/src/web/sync) | A tab's connection to the server: queues edits, parses server-sent event frames, creates ids, and fails with `Unanswered` when no answer arrives. |
+| 4 | [TodoPage](/examples/fullstack/src/web/components/TodoPage) | The page component that assembles the whole UI. |
+| 5 | [TodoList](/examples/fullstack/src/web/components/TodoList) | Renders the list of to-dos. |
+| 6 | [TodoRow](/examples/fullstack/src/web/components/TodoRow) | One to-do in the list. |
+| 7 | [AddTodo](/examples/fullstack/src/web/components/AddTodo) | The input for adding a to-do. |
+| 8 | [SyncStatus](/examples/fullstack/src/web/components/SyncStatus) | Shows whether the tab is synced or offline. |
+| 9 | [Button](/examples/fullstack/src/web/components/Button), [Checkbox](/examples/fullstack/src/web/components/Checkbox), [Input](/examples/fullstack/src/web/components/Input) | Small design-token-based building blocks. |
+| 10 | [clients](/examples/fullstack/src/web/components/clients) | Sample `synced` and `offline` clients for showing component states. |
+| 11 | [cn](/examples/fullstack/src/web/lib/cn) | Class-name helper and the shared focus-ring style. |
+| 12 | [served](/examples/fullstack/test/served) | Starts the real server on a free port and gives tests controls such as stalling events and dropping connections. |
+| 13 | [client driver](/examples/fullstack/test/drivers/client) | Drives the client model during tests. |
+| 14 | [bombadil](/examples/fullstack/test/bombadil) | Browser-journey properties checked against the model, such as a blank title never being added. |
+| 15 | [worker](/examples/fullstack/deploy/worker) | The Cloudflare Worker's `TodoRoom` class, which keeps the list for a room and broadcasts changes to subscribers. |
+| 16 | [lib](/examples/fullstack/deploy/lib) | Strict parsing of stored state, with size and subscriber limits; corrupt data raises `CorruptStateError`. |
+
+::::steps
+#### Learn the contract
+Read `protocol` first so the message shapes are familiar.
+
+#### Follow one edit
+Trace an edit from `AddTodo` through `TodoPage` and `sync` to `server`, and back as an answer.
+
+#### See how it is tested
+Read `served`, then `bombadil`, to see how the real server is exercised under failures.
+
+#### Look at deployment
+Finish with `worker` and `lib` to see how the same list runs on Cloudflare.
+::::
+
+:::tip[Run it]
+From the example directory, `pnpm check` runs the whole pipeline, `pnpm test` runs only the tests against the real server, and `pnpm storybook` shows each component in every state. You need Node 26+ and Dafny on the path.
+:::

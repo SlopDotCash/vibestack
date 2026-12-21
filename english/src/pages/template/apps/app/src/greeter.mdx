@@ -1,0 +1,46 @@
+---
+title: "greeter.vibe"
+description: "Plain-English specification for template/apps/app/src/greeter.vibe"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# greeter.vibe
+
+<ModuleBanner {...{"sourcePath":"template/apps/app/src/greeter.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/greeter.vibe","kind":"VibeLang","revision":"091ae4b167c4","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":4,"usedBy":[]}} />
+
+## Public API
+
+### greeter
+
+*Exported Function* · [greeter.vibe:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/greeter.vibe#L8)
+
+The greeter, kept under "greeter".
+
+Calls `stored("greeter")`.
+
+### typed
+
+*Effect Function* · [greeter.vibe:11–14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/greeter.vibe#L11-L14)
+
+An event typed into the page; like any input, it is decoded before the rules see it.
+
+Takes `input`.
+
+Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service, then runs `machine.receive(input, arrived("Typed"))`.
+
+### linked
+
+*Effect Function* · [greeter.vibe:17–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/greeter.vibe#L17-L20)
+
+An event from the link the page was opened with (link.ts).
+
+Takes `input`.
+
+Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service, then runs `machine.receive(input, arrived("Linked"))`.
+
+## Related tests
+
+<TestSpecs title="Test specs exercising greeter.vibe" tests={[{"kind":"it","suite":null,"title":"Say hello from a link, then one name after another, until the store is full","file":"template/apps/app/test/app.browser.test.tsx","line":73},{"kind":"it","suite":null,"title":"Hear back without changing the greeting, then start a fresh hello","file":"template/apps/app/test/app.browser.test.tsx","line":131},{"kind":"it","suite":null,"title":"Model-based traversal covers typed, linked, and refused greetings","file":"template/apps/app/test/app.browser.test.tsx","line":179},{"kind":"it.effect","suite":null,"title":"Say hello, then open the page again","file":"template/apps/app/test/app.test.vibe","line":16}]} repoUrl={"https://github.com/lalalune/vibestack"} />

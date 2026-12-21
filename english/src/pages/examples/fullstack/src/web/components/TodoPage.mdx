@@ -1,0 +1,42 @@
+---
+title: "TodoPage.tsx"
+description: "Assembles the add form, list, and sync status into the complete todo page for the example app."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# TodoPage.tsx
+
+Assembles the add form, list, and sync status into the complete todo page for the example app.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/TodoPage.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/TodoPage.tsx","kind":"React UI","revision":"8d2eb7169a3e","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/src/web/components/TodoPage.meta.tsx","route":"/examples/fullstack/src/web/components/TodoPage.meta","symbols":["TodoPageProps"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["TodoPage"]}]}} />
+
+## UI Components
+
+### TodoPage
+
+*UI Component* · [TodoPage.tsx:15–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/TodoPage.tsx#L15-L28)
+
+The page: one tab's view of the shared list.
+
+<ComponentPreview spec={{"name":"TodoPage","props":[{"name":"client","type":"unknown","optional":false,"humanType":"any value"},{"name":"id","type":"unknown","optional":false,"humanType":"any value"},{"name":"onEdit","type":"unknown","optional":false,"humanType":"any value"},{"name":"onOnline","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"section","tag":"main","children":[{"role":"header","tag":"header","children":[{"role":"heading","tag":"h1","text":"To-do"},{"role":"component","tag":"SyncStatus","href":"/examples/fullstack/src/web/components/SyncStatus#syncstatus"}]},{"role":"component","tag":"AddTodo","href":"/examples/fullstack/src/web/components/AddTodo#addtodo"},{"role":"component","tag":"TodoList","href":"/examples/fullstack/src/web/components/TodoList#todolist"}]}}} />
+
+Takes `client`, `id`, `onEdit`, and `onOnline`.
+
+:::details[Component logic (3 steps)]
+
+- Memoizes `todos` when [client] changes.
+- Memoizes `pendingIds` when [client.pending] changes.
+- Renders a "To-do" view, composed of [`SyncStatus`](/examples/fullstack/src/web/components/SyncStatus#syncstatus), [`AddTodo`](/examples/fullstack/src/web/components/AddTodo#addtodo), [`TodoList`](/examples/fullstack/src/web/components/TodoList#todolist).
+
+:::
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TodoPageProps`** | type | `AddTodoProps & SyncStatusProps` | [TodoPage.tsx:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/TodoPage.tsx#L8) |

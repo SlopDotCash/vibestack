@@ -1,0 +1,74 @@
+---
+title: "apps/site Overview"
+description: "Conceptual architecture and reading guide for apps/site."
+showAskAi: false
+---
+
+# apps/site Overview
+
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
+:::
+
+## What `apps/site` does
+
+`apps/site` is the public website for Vibestack. It renders the marketing home page (hero, prompt picker, explainer video, an interactive "Studio" mock-up) and a documentation section built from Markdown. Pages are prerendered to static HTML at build time and deployed with health probes that check the result.
+
+## How the pieces fit together
+
+The entry point, [Site](/apps/site/src/Site), decides whether the current URL is the home page, a docs page, or not found, and loads the right route. The home route renders [App](/apps/site/src/App), which composes the header, the Studio mock-up, the explainer video and the footer. The docs route renders [DocsPage](/apps/site/src/docs/DocsPage), which uses the Markdown pipeline and a set of custom figures. At build time, [prerender](/apps/site/src/docs/prerender) renders both routes to HTML, and [plugin](/apps/site/src/docs/plugin) hooks docs into the build.
+
+```mermaid
+flowchart LR
+  Site["Site: route loader"] --> App["App: home page"]
+  Site --> DocsPage["DocsPage: docs layout"]
+  App --> Header["SiteHeader"]
+  App --> Studio["StudioWindow"]
+  App --> Video["ExplainerVideo"]
+  App --> Footer["StackFooter"]
+  Studio --> Canvas["StateCanvas"]
+  Studio --> Data["studioData"]
+  Canvas --> Data
+  DocsPage --> MD["Markdown"]
+  DocsPage --> Steps["Steps"]
+  DocsPage --> Figures["figures"]
+  Figures --> StatesFig["StatesFigure"]
+  MD --> MDutil["markdown helpers"]
+  Prerender["prerender"] --> Site
+  Plugin["docs plugin"] --> Prerender
+  Links["links"] --> Header
+  Links --> Footer
+```
+
+:::info[Shared data]
+[studioData](/apps/site/src/studioData) holds the typed IDs and content (states, transitions, stories, rules, prompt modes) used by the Studio UI. Five modules depend on it, so changes there ripple widely.
+:::
+
+## Recommended Reading Order
+
+| # | Module | Role |
+|---|--------|------|
+| 1 | [Site](/apps/site/src/Site) | Chooses home, docs or not-found for a URL and loads that route. Start here. |
+| 2 | [App](/apps/site/src/App) | The home page. Includes the hero prompt picker and assembles the page sections. |
+| 3 | [studioData](/apps/site/src/studioData) | Typed content and IDs that drive the Studio demo. |
+| 4 | [StudioWindow](/apps/site/src/StudioWindow) | The interactive Studio mock-up: stories pane, states inspector, composition bar, order preview. |
+| 5 | [StateCanvas](/apps/site/src/StateCanvas) | Draws the state graph with node and edge-label components. |
+| 6 | [SiteHeader](/apps/site/src/SiteHeader) | Top navigation. |
+| 7 | [StackFooter](/apps/site/src/StackFooter) | Footer links. |
+| 8 | [ExplainerVideo](/apps/site/src/ExplainerVideo) | Embedded explainer video. |
+| 9 | [links](/apps/site/src/links) | Shared URLs (GitHub, skill file, explainer video) and the `repositoryFileUrl` helper. Covered by tests. |
+| 10 | [DocsPage](/apps/site/src/docs/DocsPage) | Docs layout: sidebar nav, article, not-found view. |
+| 11 | [markdown](/apps/site/src/docs/markdown) | Helpers such as `slugOf` and `plainText` for headings and text. |
+| 12 | [Markdown](/apps/site/src/docs/markdown) | Renders Markdown blocks, inline content and code blocks. |
+| 13 | [Steps](/apps/site/src/docs/Steps) | Step-by-step component used in docs. |
+| 14 | [figures](/apps/site/src/docs/figures) | Table of diagrams that docs can embed (pipeline, check stages, and so on). Tested. |
+| 15 | [StatesFigure](/apps/site/src/docs/StatesFigure) | State-machine diagram shared by home and docs. |
+| 16 | [prerender](/apps/site/src/docs/prerender) | Produces static HTML for home, docs and not-found pages. Tested. |
+| 17 | [plugin](/apps/site/src/docs/plugin) | Build plugin (`siteDocsPlugin`) that wires docs into the build. |
+| 18 | [probes](/apps/site/deploy/probes) | `SITE_PROBES`: checks run against the deployed site. |
+
+:::tip[Where to start for common tasks]
+- Changing copy or layout on the home page: read steps 1 to 2, then the relevant component.
+- Adding a docs feature: read 10 to 14.
+- Debugging a broken static build: read 16 and 17, then 18 to see what the deploy checks.
+:::

@@ -1,0 +1,128 @@
+---
+title: "auth.ts"
+description: "Centralizes session and authorization logic, resolving the sender and enforcing member or admin access for the plugin's API procedures."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
+
+# auth.ts
+
+Centralizes session and authorization logic, resolving the sender and enforcing member or admin access for the plugin's API procedures.
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/auth.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts","kind":"TypeScript","revision":"4f5db89548bf","exportedCount":6,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["AuthorizationError","PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["PluginAuthContext"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    requireMember["requireMember"]
+    AuthorizationError["AuthorizationError"]
+    requireAdmin["requireAdmin"]
+    requireMember --> AuthorizationError
+    requireAdmin --> AuthorizationError
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class BetterAuthSession {
+        +user
+        +activeOrganizationRole
+    }
+    class PluginAuthContext {
+        +session
+    }
+    class AuthorizationError {
+        +code
+    }
+    PluginAuthContext --> BetterAuthSession : session
+```
+
+## Data Shapes & Contracts
+
+### BetterAuthSession
+
+*Data Shape* · [auth.ts:5–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L5-L11)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **user** | `{ readonly id: string; readonly role?: string \| null; }` | required, read-only |
+| **activeOrganizationRole** | text or none | optional, read-only |
+
+### PluginAuthContext
+
+*Data Shape* · [auth.ts:13–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L13-L15)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **session** | [`BetterAuthSession`](#betterauthsession) or none | required, read-only |
+
+### AuthorizationError
+
+*Class* · [auth.ts:17–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L17-L25)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **code** | "UNAUTHORIZED" or "FORBIDDEN" | required, read-only |
+
+## Public API
+
+### resolveSender
+
+*Exported Function* · [auth.ts:27–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L27-L37)
+
+Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<Role>`.
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
+- Sets the session to its session.
+- If the session is missing, delegates to `authenticated("Anonymous")`.
+- Sets the role to the session's active organization role (falling back to the session's user role).
+- If the role is "admin" or the role is "owner", delegates to `authenticated("Admin")`.
+- Delegates to `authenticated("Member")`.
+
+:::
+
+### requireMember
+
+*Exported Function* · [auth.ts:39–46](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L39-L46)
+
+Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<"Member"` or `"Admin">`.
+
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Sets the session to its session.
+- Throws [`AuthorizationError`](#authorizationerror) if the session is missing.
+- Sets the role to the session's active organization role (falling back to the session's user role).
+- Returns whether the role is "admin" or the role is `"owner" ? authenticated("Admin") : authenticated("Member")`.
+
+:::
+
+### requireAdmin
+
+*Exported Function* · [auth.ts:48–58](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/everything-dev/apps/app/api/src/auth.ts#L48-L58)
+
+Takes `context` ([`PluginAuthContext`](#pluginauthcontext)); returns `Sender<"Admin">`.
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
+- Sets the session to its session.
+- Throws [`AuthorizationError`](#authorizationerror) if the session is missing.
+- Sets the role to the session's active organization role (falling back to the session's user role).
+- Throws [`AuthorizationError`](#authorizationerror) if the role is neither "admin" nor "owner".
+- Delegates to `authenticated("Admin")`.
+
+:::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising auth.ts" tests={[{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"runs increment, decrement, and admin reset end-to-end through oRPC and PGlite","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":46},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"enforces Better Auth RBAC and rejects anonymous increments, member resets, and negative decrements","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":63},{"kind":"it.live","suite":"everything.dev verified counter plugin","title":"keeps each counter control, its displayed result and the saved row aligned across accepted and refused changes","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":77},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"propagates NotAState as StorageCorruptionError without wiping corrupted PGlite rows","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":150},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"validates payloads with Standard Schema v1 and serves live RPC routes","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":173},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"delivers redacted audit webhooks to the loopback emulator using the secret token","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":231}]} repoUrl={"https://github.com/lalalune/vibestack"} />

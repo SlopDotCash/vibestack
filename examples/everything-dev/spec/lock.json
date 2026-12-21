@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "specs": {
+    "spec/counter/index.md": {
+      "@document": [
+        "ff697e4e92e1"
+      ],
+      "## Story: Manage verified plugin counter": [
+        "326358c39dc9"
+      ],
+      "Story: Manage verified plugin counter / The counter tracks its non-negative value, update count, and caller roles": [
+        "e3b0c44298fc",
+        "ea9ea5146875"
+      ],
+      "Story: Manage verified plugin counter / Webhook delivery credentials are secret and declassified only at the webhook egress sink": [
+        "e3b0c44298fc",
+        "dd7f398acf1a"
+      ],
+      "Story: Manage verified plugin counter / Members and admins can increment or decrement by 1 to 5 without going negative, and only admins can reset a positive counter": [
+        "e3b0c44298fc",
+        "51a017b939e0",
+        "20ad753637b4"
+      ],
+      "Story: Manage verified plugin counter / The counter value is never negative": [
+        "e3b0c44298fc",
+        "bc1a5a24115a",
+        "20ad753637b4"
+      ],
+      "Story: Manage verified plugin counter / Total updates are never negative and increase monotonically across every transition": [
+        "e3b0c44298fc",
+        "1404ac0a857a",
+        "20ad753637b4"
+      ],
+      "Story: Manage verified plugin counter / The counter can reach at least three and can be reset back to zero": [
+        "e3b0c44298fc",
+        "6c95a08ab9bf",
+        "20ad753637b4"
+      ],
+      "Story: Manage verified plugin counter / oRPC procedures and UI mount route": [
+        "e3b0c44298fc",
+        "8aea6421ea15",
+        "09c198d3551f"
+      ]
+    },
+    "spec/index.md": {
+      "@document": [
+        "64d7385f0ac4"
+      ]
+    }
+  },
+  "contracts": {},
+  "unproved": {}
+}

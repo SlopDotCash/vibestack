@@ -1,0 +1,103 @@
+---
+title: "packages/vibestack Overview"
+description: "Conceptual architecture and reading guide for packages/vibestack."
+showAskAi: false
+---
+
+# packages/vibestack Overview
+
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
+:::
+
+## Overview
+
+`packages/vibestack` reads the stories, rules and models in the spec. It runs the configured checks, records changes for human review and manages caching, remote jobs and emulation.
+
+## How the pieces fit together
+
+A spec is parsed, configured, and run through the check pipeline. Caching and memory limits decide whether work can be skipped or must wait. Heavy jobs can move to a remote machine. Conformance and the emulator test the running app against the model, and review and deployment sit at the end.
+
+```mermaid
+flowchart LR
+  parse["parse.ts: read specs"] --> config["config.ts: modes and stages"]
+  config --> run["run.ts: run tools"]
+  run --> cache["cache.ts: skip unchanged work"]
+  cache --> installed["installed.ts: pin the toolchain"]
+  run --> memory["memory.ts: limit resources"]
+  run --> remote["remote: project, machine, wire, job"]
+  run --> conf["conformance.ts: model vs app"]
+  conf --> emu["emulate/server.ts: fake services"]
+  run --> review["review.ts: changed rules"]
+  review --> alch["alchemy.ts: deploy checks"]
+  util["util.ts: shared helpers"] -.-> run
+  skill["skill-links.ts: agent skills"] -.-> config
+```
+
+:::tip[Start with the shared pieces]
+`util.ts`, `config.ts`, `cache.ts`, `memory.ts`, `run.ts` and `parse.ts` are each used by about 12 other modules. Understanding these first makes the rest much easier to follow.
+:::
+
+## Recommended Reading Order
+
+::::steps
+
+#### Parse the specs
+
+[parse.ts](/packages/vibestack/src/parse) defines the shapes of rules, stories, imports and specs, and reads spec files into them. Everything else starts from this.
+
+#### Configuration
+
+[config.ts](/packages/vibestack/src/config) defines the modes (target language, runtime) and how each stage (types, tests, explore, verify, format, audit) is switched on or off.
+
+#### Shared helpers
+
+[util.ts](/packages/vibestack/src/util) holds common types and helpers, including command quoting, digests and citations.
+
+#### Running tools
+
+[run.ts](/packages/vibestack/src/run) finds tools such as Dafny, runs commands and returns their outcomes.
+
+#### Caching and the installed toolchain
+
+[cache.ts](/packages/vibestack/src/cache) decides when a check can be skipped because nothing changed. [installed.ts](/packages/vibestack/src/installed) pins the installed evaluator so a changed installation invalidates cached results.
+
+#### Memory limits
+
+[memory.ts](/packages/vibestack/src/memory) manages leases and limits so parallel runs don't exhaust the machine.
+
+#### Remote execution
+
+Read these four in order:
+
+- [remote/project.ts](/packages/vibestack/src/remote/project): remote project settings and defaults.
+- [remote/machine.ts](/packages/vibestack/src/remote/machine): machines, worktrees and the box pool.
+- [remote/wire.ts](/packages/vibestack/src/remote/wire): the request and record types sent between laptop and box.
+- [remote/job.ts](/packages/vibestack/src/remote/job): job lifetime, state, journal and stop reasons.
+
+The test fixtures in [remote/test/helpers.ts](/packages/vibestack/src/remote/test/helpers) show how these are exercised.
+
+#### Testing the app against the model
+
+[conformance.ts](/packages/vibestack/src/conformance) plans paths through the model and drives the app, comparing outcomes. A crash, a 500 or a timeout counts as a failure and is thrown. [emulate/server.ts](/packages/vibestack/src/emulate/server) provides a fake service with fault injection and a request log.
+
+#### Review, deployment and devices
+
+- [review.ts](/packages/vibestack/src/review): the review lock and the ledger of changed rules.
+- [alchemy.ts](/packages/vibestack/src/alchemy): stage guards, asset hashing and deployment verification.
+- [device-native.ts](/packages/vibestack/src/device-native) plans Capacitor device runs.
+
+#### Agent skills
+
+[skill-links.ts](/packages/vibestack/src/skill-links) links the packaged skill into agent hosts and defines the worktree and registry locations.
+
+::::
+
+| Module | Role |
+| --- | --- |
+| [parse](/packages/vibestack/src/parse) | Reads specs |
+| [config](/packages/vibestack/src/config) | Modes and stages |
+| [run](/packages/vibestack/src/run) | Runs tools |
+| [cache](/packages/vibestack/src/cache) | Skips unchanged work |
+| [conformance](/packages/vibestack/src/conformance) | Model vs app |
+| [review](/packages/vibestack/src/review) | Reviewing changed rules |

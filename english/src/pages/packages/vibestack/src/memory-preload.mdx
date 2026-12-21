@@ -1,0 +1,56 @@
+---
+title: "memory-preload.ts"
+description: "Plain-English specification for packages/vibestack/src/memory-preload.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# memory-preload.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/memory-preload.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory-preload.ts","kind":"TypeScript","revision":"01a8b2f80704","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### dir
+
+*Internal Helper* · [memory-preload.ts:7](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory-preload.ts#L7)
+
+Returns text or none.
+
+Calls `new URL(import.meta.url).searchParams.get("dir")`.
+
+### Module Initialization
+
+*Module Entrypoint* · [memory-preload.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory-preload.ts#L8)
+
+If the directory exists, updates `process.env[MEMORY_DIR] = dir`.
+
+### options
+
+*Internal Helper* · [memory-preload.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory-preload.ts#L9)
+
+Returns optional text.
+
+Calls `withoutPreload(process.env.NODE_OPTIONS, import.meta.url)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [memory-preload.ts:10–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory-preload.ts#L10-L11)
+
+- When the options is missing:
+  - Reads `delete process.env.NODE_OPTIONS`.
+- Otherwise:
+  - Updates `process.env.NODE_OPTIONS = options`.
+
+### Module Initialization
+
+*Module Entrypoint* · [memory-preload.ts:13–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/memory-preload.ts#L13-L20)
+
+- When `process.env.TURBO_HASH` and the process's environment vibestack task is missing:
+  - Updates `process.env.VIBESTACK_TASK = "1"`.
+  - Tries the following:
+    - Awaits `lease(taskKeyHere(process.cwd(), process.argv))`.
+    - Calls `held.track(process.pid)`.
+    - Calls `process.once("exit", () => held.release())`.
+    On failure: handles it with \`\`.

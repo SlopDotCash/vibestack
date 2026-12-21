@@ -1,0 +1,28 @@
+{
+  "name": "@every/counter-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --experimental-strip-types src/server.ts --port 5173",
+    "serve:explore": "pnpm --dir ../ui run build && node --experimental-strip-types src/server.ts --port 0",
+    "build": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@orpc/contract": "^1.12.0",
+    "@orpc/server": "^1.12.0",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.6",
+    "@every/counter-ui": "workspace:*",
+    "@types/node": "^26.6.6",
+    "playwright": "1.65.0",
+    "typescript": "^6.0.3",
+    "vibestack": "file:../../../../../packages/vibestack",
+    "vitest": "5.1.0"
+  }
+}

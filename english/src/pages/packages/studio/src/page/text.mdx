@@ -1,0 +1,325 @@
+---
+title: "text.tsx"
+description: "Plain-English specification for packages/studio/src/page/text.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# text.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/text.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx","kind":"React UI","revision":"f57a8a98d1ff","exportedCount":14,"internalCount":6,"uiCount":8,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/Markdown.tsx","route":"/apps/site/src/docs/markdown","symbols":["Markdown"]},{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Quint"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Quint"]},{"relFile":"examples/fullstack/src/web/components/Checkbox.meta.tsx","route":"/examples/fullstack/src/web/components/Checkbox.meta","symbols":["Mark"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Quint"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["Markdown","Quint"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Dot","Icon","IconButton","Markdown","Quint"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["CollapsibleSection","Dot","Icon","IconButton","InlineMarkdown"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Icon","IconButton","Tooltip","ViewportToggle"]},{"relFile":"packages/studio/src/page/Rail.tsx","route":"/packages/studio/src/page/Rail","symbols":["Dot","Icon","IconButton"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Code","Icon","IconButton","InlineMarkdown","Mark"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["IconButton"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    IconButton["IconButton"]
+    Icon["Icon"]
+    Tooltip["Tooltip"]
+    CollapsibleSection["CollapsibleSection"]
+    ViewportToggle["ViewportToggle"]
+    InspectorToggle["InspectorToggle"]
+    IconButton --> Icon
+    IconButton --> Tooltip
+    CollapsibleSection --> Icon
+    ViewportToggle --> Icon
+    ViewportToggle --> Tooltip
+    InspectorToggle --> Icon
+    InspectorToggle --> Tooltip
+    InspectorToggle --> IconButton
+```
+
+## UI Components
+
+### Tooltip
+
+*UI Component* · [text.tsx:55–97](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L55-L97)
+
+Instant token-styled tooltip mounted on hover or keyboard focus.
+
+<ComponentPreview spec={{"name":"Tooltip","props":[{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"shortcut","type":"string","optional":true,"humanType":"text"},{"name":"side","type":"\"top\" | \"bottom\"","optional":true,"humanType":"\"top\" or \"bottom\""},{"name":"align","type":"\"left\" | \"center\" | \"right\"","optional":true,"humanType":"\"left\", \"center\", or \"right\""},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"side=\"top\"","props":{"side":"top"}},{"label":"side=\"bottom\"","props":{"side":"bottom"}},{"label":"align=\"left\"","props":{"align":"left"}},{"label":"align=\"center\"","props":{"align":"center"}}],"tree":{"role":"text","tag":"span","text":"{children}"}}} />
+
+Takes `label` (text), optional `shortcut` (text), optional `side` ("top" or "bottom"), optional `align` ("left", "center", or "right"), and `children` (`ReactNode`).
+
+:::details[Component logic (3 steps)]
+
+- Tracks UI state `shown` (initially `false`).
+- Calls `useId()`.
+- Renders a layout, with conditional content.
+
+:::
+
+### IconButton
+
+*UI Component* · [text.tsx:102–145](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L102-L145)
+
+A small button that is only an icon, named by `label` with an instant tooltip.
+
+<ComponentPreview spec={{"name":"IconButton","props":[{"name":"name","type":"unknown","optional":false,"humanType":"any value"},{"name":"label","type":"unknown","optional":false,"humanType":"any value"},{"name":"shortcut","type":"unknown","optional":false,"humanType":"any value"},{"name":"onClick","type":"unknown","optional":false,"humanType":"any value"},{"name":"danger","type":"unknown","optional":true,"humanType":"any value"},{"name":"active","type":"unknown","optional":true,"humanType":"any value"},{"name":"disabled","type":"unknown","optional":true,"humanType":"any value"},{"name":"side","type":"unknown","optional":true,"humanType":"any value"},{"name":"align","type":"unknown","optional":true,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"binding","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"component","tag":"Button","label":"label","children":[{"role":"component","tag":"Icon","href":"#icon"}],"href":"/template/packages/ui/src/components/Button#button"}],"href":"#tooltip"}}} />
+
+Takes `name`, `label`, `shortcut`, `onClick`, optional `danger`, optional `active`, optional `disabled`, optional `side`, optional `align`, `className`, and `binding`.
+
+Renders a [`Tooltip`](#tooltip) component, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](#icon).
+
+### Dot
+
+*UI Component* · [text.tsx:150–152](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L150-L152)
+
+<ComponentPreview spec={{"name":"Dot","props":[{"name":"mark","type":"Mark","optional":false,"humanType":"`Mark`"},{"name":"label","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"text","tag":"span","label":"label || \"in step\""}}} />
+
+Takes `mark` (`Mark`) and `label` (text).
+
+Renders a layout.
+
+### InlineMarkdown
+
+*UI Component* · [text.tsx:178–181](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L178-L181)
+
+Inline Markdown rendered as a span, for descriptions and labels outside full Markdown blocks.
+
+<ComponentPreview spec={{"name":"InlineMarkdown","props":[{"name":"text","type":"string","optional":false,"humanType":"text"},{"name":"file","type":"string","optional":true,"humanType":"text"},{"name":"className","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"text","tag":"span"}}} />
+
+Takes `text` (text), optional `file` (text), and optional `className` (text).
+
+Calls `useStudioSelector(structureVersion)`, then renders a layout.
+
+### Code
+
+*UI Component* · [text.tsx:260–262](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L260-L262)
+
+<ComponentPreview spec={{"name":"Code","props":[{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"className","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"pre","text":"{children}"}}} />
+
+Takes `children` (`ReactNode`) and optional `className` (text).
+
+Renders a layout.
+
+### CollapsibleSection
+
+*UI Component* · [text.tsx:265–296](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L265-L296)
+
+Collapsible inspector section with chevron, title, optional count/meta, and persistent toggle state.
+
+<ComponentPreview spec={{"name":"CollapsibleSection","props":[{"name":"label","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"meta","type":"ReactNode","optional":true,"humanType":"`ReactNode`"},{"name":"defaultOpen","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"gap","type":"string","optional":true,"humanType":"text"},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"defaultOpen=true","props":{"defaultOpen":true}},{"label":"defaultOpen=false","props":{"defaultOpen":false}}],"tree":{"role":"section","tag":"section","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","children":[{"role":"component","tag":"Icon","href":"#icon"},{"role":"text","tag":"span","text":"{label}"}]},{"role":"conditional","condition":"meta !== undefined","whenTrue":{"role":"text","tag":"span","text":"{meta}"},"whenFalse":null}]}]}}} />
+
+Takes `label` (`ReactNode`), optional `meta` (`ReactNode`), optional `defaultOpen` (yes/no flag), optional `gap` (text), and `children` (`ReactNode`).
+
+Tracks UI state `open` (initially `defaultOpen`), then renders a layout, composed of [`Icon`](#icon).
+
+### ViewportToggle
+
+*UI Component* · [text.tsx:298–326](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L298-L326)
+
+<ComponentPreview spec={{"name":"ViewportToggle","props":[{"name":"viewport","type":"\"desktop\" | \"mobile\"","optional":false,"humanType":"\"desktop\" or \"mobile\""},{"name":"onChange","type":"(vp: \"desktop\" | \"mobile\") => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"viewport=\"desktop\"","props":{"viewport":"desktop"}},{"label":"viewport=\"mobile\"","props":{"viewport":"mobile"}},{"label":"onChange=\"desktop\"","props":{"onChange":"desktop"}},{"label":"onChange=\"mobile\"","props":{"onChange":"mobile"}}],"tree":{"role":"box","tag":"div","label":"Viewport","children":[{"role":"repeat","collection":"([\"desktop\", \"mobile\"] as const)","sample":{"role":"component","tag":"Tooltip","children":[{"role":"button","tag":"button","label":"vp === \"desktop\" ? \"Desktop viewport\" : \"Mobile ","inputType":"button","children":[{"role":"component","tag":"Icon","href":"#icon"}]}],"href":"#tooltip"}}]}}} />
+
+Takes `viewport` ("desktop" or "mobile") and `onChange` (function returning nothing).
+
+Renders a "Viewport" layout, composed of [`Tooltip`](#tooltip), [`Icon`](#icon), iterating over `(["desktop", "mobile"] as const)`.
+
+### InspectorToggle
+
+*UI Component* · [text.tsx:328–358](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L328-L358)
+
+<ComponentPreview spec={{"name":"InspectorToggle","props":[{"name":"open","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onToggle","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"label","type":"string","optional":true,"humanType":"text"},{"name":"count","type":"number","optional":true,"humanType":"number"}],"variants":[{"label":"open=true","props":{"open":true}},{"label":"open=false","props":{"open":false}}],"tree":{"role":"component","tag":"IconButton","href":"#iconbutton"}}} />
+
+Takes `open` (yes/no flag), `onToggle` (function returning nothing), optional `label` (text), and optional `count` (number).
+
+Renders a [`IconButton`](#iconbutton) component.
+
+:::details[Component logic (3 steps)]
+
+- Sets the tip to the label (falling back to `(open ? "Hide inspector" : "Show inspector")`).
+- If the count is set and the count exceeds 0, renders a [`Tooltip`](#tooltip) component, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](#icon).
+- Renders a [`IconButton`](#iconbutton) component.
+
+:::
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`IconName`** | type | `keyof typeof ICONS` | [text.tsx:43](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L43) |
+| **`StoryBinding`** | type | `{ "data-story"?: string; "data-quint"?: string }` | [text.tsx:99](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L99) |
+| **`Mark`** | type | Where a spec, story or rule stands: failing a check, waiting for review, unpublished, or in step (no dot). (`"bad" \| "review" \| "dirty" \| "ok" \| ""`) | [text.tsx:148](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L148) |
+
+### Icon
+
+*Exported Function* · [text.tsx:45–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L45-L49)
+
+Takes `name` (`IconName`) and optional `className` (text).
+
+Renders a layout.
+
+### Markdown
+
+*Exported Function* · [text.tsx:229–241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L229-L241)
+
+Markdown, as far as specs use it: paragraphs, quotes, lists, code and tables kept as written.
+
+Calls `memo(function Markdown({ text, file, className }: { text: string; file: string; classNa…`.
+
+### Quint
+
+*Exported Function* · [text.tsx:246–258](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L246-L258)
+
+Quint, marked: keywords, the names a block defines, strings, numbers and comments.
+
+Calls `memo(function Quint({ code }: { code: string }) { const out: ReactNode[] = []; let end …`.
+
+:::details[Internal helpers & plumbing (6)]
+
+#### TIP_SIDE
+
+*Configuration Table* · [text.tsx:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L51)
+
+| Key | Value |
+| :--- | :--- |
+| `top` | "bottom-full mb-1.5" |
+| `bottom` | "top-full mt-1.5" |
+
+#### TIP_ALIGN
+
+*Configuration Table* · [text.tsx:52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L52)
+
+| Key | Value |
+| :--- | :--- |
+| `left` | "left-0" |
+| `center` | "left-1/2 -translate-x-1/2" |
+| `right` | "right-0" |
+
+#### DOT
+
+*Configuration Table* · [text.tsx:149](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L149)
+
+| Key | Value |
+| :--- | :--- |
+| `bad` | "bg-destructive" |
+| `review` | "bg-warn" |
+| `dirty` | "bg-primary" |
+| `ok` | "bg-ok" |
+| \`\` | "" |
+
+#### inline
+
+*Internal Helper* · [text.tsx:155–175](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L155-L175)
+
+Inline Markdown: code, links (to another spec, or out), strong and emphasis.
+
+Takes `s` (text) and `file` (text); returns list of `ReactNode`.
+
+```mermaid
+flowchart TD
+    s1(["inline"])
+    s2["Set out"]
+    s1 --> s2
+    s3["Set end"]
+    s2 --> s3
+    s4["For each m in s.matchAll(/([^]+)/\[([^\]]+)\]…"]
+    s3 --> s4
+    s5(["Return [...out, s.slice(end)]"])
+    s4 --> s5
+```
+
+- Sets the out to an empty list.
+- Sets the end to 0.
+- For each `m` in `s.matchAll(/`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*…\`:
+  - Appends `s.slice(end, m.index)` to the out.
+  - Sets `k` to the m's index.
+  - When `m[1]`:
+    - Appends `<code key={k} className="rounded-sm bg-muted px-1 font-mono…` to the out.
+  - Otherwise:
+    - When `m[2]`:
+      - Sets the link to nothing (`undefined`).
+      - Tries to updates the link to `new URL(m[3], new URL(file, "https://spec.invalid/"))`; if that fails, updates the link to nothing (`undefined`).
+      - Sets the local to link?.origin === "https\://spec.invalid.
+      - Sets the name to `decodeURIComponent(link!.pathname).slice(1).replace(/\/$/, "")` when the local exists, otherwise "".
+      - Sets the target to `local && S.specs.find((spec) => !spec.deleted && [name, `$\{name\}.md`, `$\{name\}/inde…\`.
+      - Appends `target ? <a key={k} href={`#$\{encodeURIComponent(target.fil…\` to the out.
+    - Otherwise:
+      - When `m[4]`:
+        - Appends `<strong key={k}>{m[4]}</strong>` to the out.
+      - Otherwise:
+        - Appends `<em key={k}>{m[5]}</em>` to the out.
+  - Updates the end to `m.index + m[0].length`.
+- Returns `[...out, s.slice(end)]`.
+
+#### splitMarkdownBlocks
+
+*Internal Helper* · [text.tsx:183–226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L183-L226)
+
+Takes `text` (text); returns list of `{ at: number; block: string; }`.
+
+```mermaid
+flowchart TD
+    s1(["splitMarkdownBlocks"])
+    s2["Splits text.trim() on \n"]
+    s1 --> s2
+    s3["Set blocks"]
+    s2 --> s3
+    s4["Set current"]
+    s3 --> s4
+    s5["Set start line"]
+    s4 --> s5
+    s6["Set fence char"]
+    s5 --> s6
+    s7["Set fence length"]
+    s6 --> s7
+    s8["Set flush()"]
+    s7 --> s8
+    s9["For let i = 0; i lines.length; i++"]
+    s8 --> s9
+    s10["flush()"]
+    s9 --> s10
+    s11(["Return blocks"])
+    s10 --> s11
+```
+
+- Splits `text.trim()` on "\n".
+- Sets the blocks to an empty list.
+- Sets the current to an empty list.
+- Sets the start line to 0.
+- Sets the fence char to "".
+- Sets the fence length to 0.
+- Helper **`flush()`:**
+  - Returns if the current's length is missing.
+  - Appends `{ at: startLine, block: current.join("\n") }` to the blocks.
+  - Updates the current to an empty list.
+- For let i = 0; i &lt; lines.length; i++:
+  - Sets the line to the entry for `i` in lines.
+  - When the fence char exists:
+    - Appends the line to the current.
+    - Sets the close to `new RegExp(`^\\s*$\{fenceChar\}\{$\{fenceLen\},\}\\s*$`)`.
+    - When `close.test(line)`:
+      - Updates the fence char to "".
+      - Updates the fence length to 0.
+    - Skips to the next iteration.
+  - When `!line.trim()`:
+    - Calls `flush()`.
+    - Skips to the next iteration.
+  - Calls `/^\s*(`\{3,\}|~\{3,\})/.exec(line)\`.
+  - When the open exists:
+    - If `current.length`, calls `flush()`.
+    - Updates the start line to `i`.
+    - Updates the fence char to `open[1][0]`.
+    - Updates the fence length to `open[1].length`.
+    - Appends the line to the current.
+    - Skips to the next iteration.
+  - If the current's length is missing, updates the start line to `i`.
+  - Appends the line to the current.
+- Calls `flush()`.
+- Returns the blocks.
+
+#### KIND
+
+*Configuration Table* · [text.tsx:244](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/page/text.tsx#L244)
+
+| Key | Value |
+| :--- | :--- |
+| `com` | "text-muted-foreground italic" |
+| `str` | "text-ok" |
+| `num` | "text-warn" |
+| `kw` | "text-primary" |
+| `def` | "font-semibold" |
+
+:::

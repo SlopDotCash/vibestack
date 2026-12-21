@@ -1,0 +1,57 @@
+---
+title: "bombadil.ts"
+description: "Defines Bombadil property tests checking that user journeys match the todo model and that blank titles cannot be added, reused by the everything-dev example."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# bombadil.ts
+
+Defines Bombadil property tests checking that user journeys match the todo model and that blank titles cannot be added, reused by the everything-dev example.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/test/bombadil.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/bombadil.ts","kind":"TypeScript","revision":"5e5a2a5c1053","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/everything-dev/test/bombadil.ts","route":"/examples/everything-dev/test/bombadil","symbols":["journeyMatchesTheModel"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    journeyMatchesTheModel["journeyMatchesTheModel"]
+    journeyBound["journeyBound"]
+    blankTitleCannotBeAdded["blankTitleCannotBeAdded"]
+    blankTitleRefused["blankTitleRefused"]
+    journeyMatchesTheModel --> journeyBound
+    blankTitleCannotBeAdded --> blankTitleRefused
+```
+
+## Public API
+
+### journeyMatchesTheModel
+
+*Exported Function* · [bombadil.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/bombadil.ts#L14)
+
+Calls `always(() => journeyBound.current)`.
+
+### blankTitleCannotBeAdded
+
+*Exported Function* · [bombadil.ts:25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/bombadil.ts#L25)
+
+Calls `always(() => blankTitleRefused.current)`.
+
+:::details[Internal helpers & plumbing (2)]
+
+#### journeyBound
+
+*Internal Helper* · [bombadil.ts:7–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/bombadil.ts#L7-L12)
+
+spec/client.md, "Story: Edit the list in the browser"
+
+Calls `extract(({ document }) => { const root = document.getElementById("root"); if (!root || …`.
+
+#### blankTitleRefused
+
+*Internal Helper* · [bombadil.ts:16–23](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/test/bombadil.ts#L16-L23)
+
+Calls `extract(({ document }) => { const root = document.getElementById("root"); if (!root || …`.
+
+:::

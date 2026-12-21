@@ -1,0 +1,615 @@
+---
+title: "machine.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/machine.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# machine.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/machine.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts","kind":"TypeScript","revision":"81c05ea18f72","exportedCount":35,"internalCount":4,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/scripts/build.mjs","route":"/packages/create-vibestack/scripts/build","symbols":["cacheDir"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["cacheDir"]},{"relFile":"packages/studio/src/preview.ts","route":"/packages/studio/src/preview","symbols":["cacheDir"]},{"relFile":"packages/vibestack/scripts/build.mjs","route":"/packages/vibestack/scripts/build","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/config.ts","route":"/packages/vibestack/src/config","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/device-native.ts","route":"/packages/vibestack/src/device-native","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["cacheDir"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["BOAT_TYPES","BoatType","ProviderConfig","cacheDir","ensureDir"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["BOAT_TYPES","BoatType","EXIT_UNAVAILABLE","MachineConfig","ProviderConfig"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    controlDir["controlDir"]
+    home["home"]
+    machineConfigFile["machineConfigFile"]
+    configDir["configDir"]
+    findWorktree["findWorktree"]
+    originOf["originOf"]
+    readMarker["readMarker"]
+    MARKER["MARKER"]
+    writeMarker["writeMarker"]
+    readProjectLayers["readProjectLayers"]
+    readProject["readProject"]
+    loadMachine["loadMachine"]
+    DEFAULT_MACHINE["DEFAULT_MACHINE"]
+    saveMachine["saveMachine"]
+    ensureDir["ensureDir"]
+    stateFile["stateFile"]
+    cacheDir["cacheDir"]
+    readState["readState"]
+    writeState["writeState"]
+    withLocalLock["withLocalLock"]
+    controlDir --> home
+    machineConfigFile --> configDir
+    findWorktree --> originOf
+    readMarker --> MARKER
+    writeMarker --> MARKER
+    readProjectLayers --> readMarker
+    readProjectLayers --> readProject
+    loadMachine --> machineConfigFile
+    loadMachine --> DEFAULT_MACHINE
+    saveMachine --> configDir
+    saveMachine --> ensureDir
+    saveMachine --> machineConfigFile
+    stateFile --> cacheDir
+    stateFile --> ensureDir
+    readState --> cacheDir
+    writeState --> stateFile
+    withLocalLock --> cacheDir
+```
+
+### Worktree
+
+*Data Shape* · [machine.ts:15–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L15-L26)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **path** | text | required, read-only |
+| **gitDir** | text | required, read-only |
+| **commonDir** | text | required, read-only |
+| **repoKey** | text | required, read-only |
+| **key** | text | required, read-only |
+| **origin** | text or none | required, read-only |
+
+### PoolBox
+
+*Data Shape* · [machine.ts:28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L28)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required |
+| **host** | text | required |
+| **user** | text | optional |
+| **port** | number | optional |
+| **identityFile** | text | optional |
+| **knownHostsFile** | text | optional |
+
+### MachineConfig
+
+*Data Shape* · [machine.ts:50–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L50-L59)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **defaultProvider** | text | required |
+| **providers** | map from text to `ProviderConfig` | required |
+| **homeFiles** | list of text | required |
+| **onUnavailable** | "fail" or "local" | required |
+| **sharedCache** | `{ spec: SpecSharing }` | optional |
+
+### RepoMarker
+
+*Data Shape* · [machine.ts:62–67](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L62-L67)
+
+The per-repository opt-in, in the git common dir so every worktree (and branch) sees it.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **provider** | text | optional |
+| **box** | text | optional |
+| **project** | [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject) | optional |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`BoatType`** | type | "small", "default", "large", or "xlarge" | [machine.ts:29](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L29) |
+| **`SpecSharing`** | type | What boxes may do with the shared store of spec results: publish and import, import only, or neither. (`PackRemote["mode"]` or `"off"`) | [machine.ts:31](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L31) |
+| **`ProviderConfig`** | type | `{ kind: "ssh"; boxes: PoolBox[] } \| { kind: "boat"; idleMinutes?: number; /** Hours a vibestack sandbox may stay stopped be…` | [machine.ts:38–48](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L38-L48) |
+
+### BOAT_TYPES
+
+*Configuration Table* · [machine.ts:32–37](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L32-L37)
+
+| type | memory gb | cpus | rate |
+| :--- | :--- | :--- | :--- |
+| "small" | 4 | 2 | 0.5 |
+| "default" | 8 | 4 | 1 |
+| "large" | 16 | 8 | 2 |
+| "xlarge" | 32 | 16 | — |
+
+### MARKER
+
+*Exported Function* · [machine.ts:69](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L69)
+
+Returns `"vibestack-remote.json"`.
+
+Sets the marker (`MARKER`) to "vibestack-remote.json".
+
+### EXIT_UNAVAILABLE
+
+*Exported Function* · [machine.ts:70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L70)
+
+Returns `75`.
+
+Sets the exit unavailable (`EXIT_UNAVAILABLE`) to 75.
+
+### configDir
+
+*Exported Function* · [machine.ts:73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L73)
+
+Builds a temporary path alongside the destination.
+
+### cacheDir
+
+*Exported Function* · [machine.ts:74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L74)
+
+Builds a temporary path alongside the destination.
+
+### controlDir
+
+*Exported Function* · [machine.ts:76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L76)
+
+Short on purpose: unix socket paths are limited to ~104 bytes.
+
+Builds a temporary path alongside the destination.
+
+### machineConfigFile
+
+*Exported Function* · [machine.ts:77](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L77)
+
+Builds a temporary path alongside the destination.
+
+### ensureDir
+
+*Exported Function* · [machine.ts:79–82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L79-L82)
+
+Takes `dir` (text) and optional `mode` (number); returns text.
+
+Creates directory `dir`, then returns the directory.
+
+### digest
+
+*Exported Function* · [machine.ts:84](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L84)
+
+Takes `value` (text or `Buffer`) and optional `length` (number).
+
+Delegates to `createHash("sha256").update(value).digest("hex").slice(0, length)`.
+
+### normalizeOrigin
+
+*Exported Function* · [machine.ts:89–96](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L89-L96)
+
+github.com/owner/name, without credentials or .git, for keys and seeding.
+
+Takes `url` (text); returns `{ key: string; https: string | null; }` or none.
+
+:::details[Step-by-step logic (6 steps)]
+
+- Calls `url.match(/^(?:ssh:\/\/)?[^@/]+@([^:/]+)[:/](.+?)(?:\.git)?\/?$/)`.
+- Calls `url.match(/^https?:\/\/(?:[^@/]+@)?([^/]+)\/(.+?)(?:\.git)?\/?$/)`.
+- Sets the match to the HTTP (falling back to the ssh).
+- Returns nothing (`null`) if the match is missing.
+- Sets `[, host, repoPath]` to the match.
+- Returns an object containing `key`, `host`, `repoPath`, `https`, and `host`.
+
+:::
+
+<TestSpecs compact title="Tests covering normalizeOrigin" tests={[{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371},{"kind":"it","suite":"providers","title":"names a worktree by its repository and path, reading origin from the repository's config","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":380},{"kind":"it","suite":"providers","title":"normalizes origins for keys and seeding","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":389}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### findWorktree
+
+*Exported Function* · [machine.ts:98–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L98-L114)
+
+Takes `cwd` (text); returns [`Worktree`](#worktree) or none.
+
+Handles failures across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the out to nothing (`undefined`).
+
+#### Handle failures
+
+Tries to updates the out to `execFileSync("git", ["rev-parse", "--path-format=absolute",…`; if that fails, returns nothing (`null`).
+
+#### Step 3
+
+Splits `out.trim()` on "\n".
+
+#### Step 4
+
+Calls `originOf(commonDir)` (remote.origin.url from the repository's config file, without spawning git.).
+
+#### Step 5
+
+Sets the normalized to `normalizeOrigin(origin)` when the origin exists, otherwise nothing (`null`).
+
+#### Step 6
+
+Sets the repository key to `normalized ? `$\{slug(normalized.key.split("/").slice(1).join("-"))\}-$\{digest(normal…\`.
+
+#### Return result
+
+Returns an object containing `path`, `gitDir`, and `repoKey`.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering findWorktree" tests={[{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371},{"kind":"it","suite":"providers","title":"names a worktree by its repository and path, reading origin from the repository's config","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":380}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### originOf
+
+*Exported Function* · [machine.ts:117–122](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L117-L122)
+
+remote.origin.url from the repository's config file, without spawning git.
+
+Takes `commonDir` (text); returns text or none.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the config to nothing (`undefined`).
+
+#### Handle failures
+
+Tries to updates the config to `fs.readFileSync(path.join(commonDir, "config"), "utf8")`; if that fails, returns nothing (`null`).
+
+#### Step 3
+
+Finds the entry in `config.split(/^\s*\[/m)` where `/^remote\s+"origin"\s*\]/.test(block)`.
+
+#### Return result
+
+Returns `section?.match(/^\s*url\s*=\s*(.+?)\s*$/m)?.[1]` (falling back to nothing (`null`)).
+
+::::
+
+:::::
+
+### readMarker
+
+*Exported Function* · [machine.ts:124–135](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L124-L135)
+
+Takes `worktree` (`Pick<Worktree, "commonDir">`); returns [`RepoMarker`](#repomarker) or none.
+
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
+- Builds a temporary path alongside the destination.
+- Returns nothing (`null`) if `!fs.existsSync(file)`.
+- Parses `fs.readFileSync(file, "utf8") || "{}"` as JSON.
+- Returns an empty object if the raw is not an object or the raw is not set.
+- Sets the marker to the raw.
+- Returns `{ ...(typeof marker.provider === "string" ? { provider: marker.provider } : {}), ...(type…`.
+
+:::
+
+### writeMarker
+
+*Exported Function* · [machine.ts:137–141](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L137-L141)
+
+Takes `worktree` (`Pick<Worktree, "commonDir">`) and `marker` ([`RepoMarker`](#repomarker) or none).
+
+Validates conditions across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Builds a temporary path alongside the destination.
+- When the marker is not set:
+  - Calls `fs.rmSync(file, { force: true })`.
+- Otherwise:
+  - Writes file `file`.
+
+:::
+
+### readProject
+
+*Exported Function* · [machine.ts:144–156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L144-L156)
+
+vibestack.json#remote, or package.json#vibestack.remote, read leniently.
+
+Takes `root` (text); returns [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject) or none.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Walks through each entry (`file` and `pick`) in `[["vibestack.json", (v: Record<string, unknown>) => v.remot…`:
+  - Builds a temporary path alongside the destination.
+  - When `fs.existsSync(full)`:
+    - Tries the following:
+      - Calls `pick(JSON.parse(fs.readFileSync(full, "utf8")) as Record<string, unknown>)`.
+      - If the value is present, delegates to `parseRemoteProject(value, `$\{file\}: remote`, "lenient")`.
+      If `error (error)` occurs:
+        - Throws an error.
+- Returns nothing (`null`).
+
+:::
+
+### readProjectLayers
+
+*Exported Function* · [machine.ts:158–163](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L158-L163)
+
+Takes `worktree` (`Pick<Worktree, "path"` or `"commonDir">`) and optional [`defaultProvision`](/packages/vibestack/src/remote/client#defaultprovision) (function returning list of text); returns list of [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject).
+
+Delegates to `resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree…`.
+
+<TestSpecs compact title="Tests covering readProjectLayers" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### loadMachine
+
+*Exported Function* · [machine.ts:173–184](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L173-L184)
+
+Returns [`MachineConfig`](#machineconfig).
+
+Validates conditions across 4 steps.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `machineConfigFile()`.
+- If `!fs.existsSync(file)`, delegates to `structuredClone(DEFAULT_MACHINE)`.
+- Parses `fs.readFileSync(file, "utf8")` as JSON.
+- Returns `{ defaultProvider: typeof raw.defaultProvider === "string" ? raw.defaultProvider : "", pr…`.
+
+:::
+
+<TestSpecs compact title="Tests covering loadMachine" tests={[{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### sharedCacheOf
+
+*Exported Function* · [machine.ts:190–197](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L190-L197)
+
+The machine's grant for sharing spec results between boxes. Absent means the default; anything but `{ "spec": "rw" | "r" | "off" }` is an error naming the file, never a grant: a mistyped "off" must not publish.
+
+Takes `raw` and `source` (text); returns `Pick<MachineConfig, "sharedCache">`.
+
+```mermaid
+flowchart TD
+    s1(["sharedCacheOf"])
+    s2{"the raw is missing?"}
+    s1 --> s2
+    s3["Return {}"]
+    s2 -- "Yes" --> s3
+    s4["Set is object"]
+    s2 --> s4
+    s5["Set spec"]
+    s4 --> s5
+    s6{"the spec is missing?"}
+    s5 --> s6
+    s7["Return {}"]
+    s6 -- "Yes" --> s7
+    s8{"the spec is not rw and the spec is not r an…?"}
+    s6 --> s8
+    s9["Fail: an error"]
+    s8 -- "Yes" --> s9
+    s10(["Return { sharedCache: { spec } }"])
+    s8 --> s10
+```
+
+:::details[Step-by-step logic (6 steps)]
+
+- Returns an empty object if the raw is missing.
+- Sets the is object to whether the raw is an object and the raw is set and the raw is not an array.
+- Sets the spec to `isObject && Object.keys(raw).every((key) => key === "spec") ? (raw as { spec?: unkn…`.
+- Returns an empty object if the spec is missing.
+- Throws an error if the spec is not "rw" and the spec is not "r" and the spec is not "off".
+- Returns `{ sharedCache: { spec } }`.
+
+:::
+
+### boxHomeFiles
+
+*Exported Function* · [machine.ts:203–218](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L203-L218)
+
+The machine's home files as a box receives them, [name, contents]. A turbo-cache.json with a `boxToken` travels as its `apiUrl` and `boxToken` alone, so the write token never reaches a box; one that does not parse is not sent.
+
+Takes `machine` (`Pick<MachineConfig, "homeFiles">`) and optional `homeDir`; returns list of `[string, Buffer]`.
+
+Resolves path from `homeDir`, then delegates to `machine.homeFiles.flatMap((file): [string, Buffer][] => { const normalized = file.repla…`.
+
+<TestSpecs compact title="Tests covering boxHomeFiles" tests={[{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### packRemote
+
+*Exported Function* · [machine.ts:221–227](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L221-L227)
+
+The shared spec-result store a run's box may use: this machine's Turbo cache with its box token, as sharedCache.spec allows.
+
+Takes `machine` (`Pick<MachineConfig, "sharedCache">`) and optional `homeDir`; returns [`PackRemote`](/packages/vibestack/src/remote/packs#packremote) or none.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the cache to nothing (`undefined`).
+
+#### Handle failures
+
+Tries to updates the cache to `JSON.parse(fs.readFileSync(path.join(homeDir, TURBO_CACHE),…`; if that fails, returns nothing (`null`).
+
+#### Step 3
+
+Sets `{ apiUrl, boxToken }` to `cache as Record<string, unknown>` when the cache is an object and the cache is set, otherwise an empty object.
+
+#### Step 4
+
+Sets the mode to machine.sharedCache?.spec ?? "rw.
+
+#### Return result
+
+Returns whether the API URL is a string and the box token is a string and the mode is not `"off" ? { apiUrl, …`.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering packRemote" tests={[{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### saveMachine
+
+*Exported Function* · [machine.ts:229–232](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L229-L232)
+
+Takes `config` ([`MachineConfig`](#machineconfig)).
+
+Calls `ensureDir(configDir())`, then calls `writeAtomically(machineConfigFile(), JSON.stringify(config, null, 2) + "\n", { mode: 0o…`.
+
+### stateFile
+
+*Exported Function* · [machine.ts:235–237](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L235-L237)
+
+Per-worktree local state that is a cache only: safe to lose.
+
+Takes `kind` (text) and `key` (text); returns text.
+
+Builds a temporary path alongside the destination.
+
+### readState
+
+*Exported Function* · [machine.ts:239–241](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L239-L241)
+
+Takes `kind` (text) and `key` (text); returns `T` or none.
+
+- Tries to parses `fs.readFileSync(path.join(cacheDir(), kind, `$\{key\}.json`),…` as JSON; if that fails, returns nothing (`null`).
+
+### writeState
+
+*Exported Function* · [machine.ts:243–245](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L243-L245)
+
+Takes `kind` (text), `key` (text), and `value`.
+
+Calls `writeAtomically(stateFile(kind, key), JSON.stringify(value) + "\n", { mode: 0o600 })`.
+
+### withLocalLock
+
+*Exported Function* · [machine.ts:248](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L248)
+
+A per-machine lock for slow provider steps (creating or resuming a sandbox).
+
+Takes `name` (text) and `body` (function returning `T` or async `T`); asynchronously returns `T`.
+
+Delegates to `withLock(path.join(cacheDir(), "locks", name), body, 15 * 60_000)`.
+
+### REMOTE_OFF_PATH
+
+*Exported Function* · [machine.ts:272](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L272)
+
+A directory that does not exist, first on PATH where remote runs are off: task runners that drop other variables pass PATH on.
+
+Returns `"/vibestack-remote-off"`.
+
+Sets the remote off path (`REMOTE_OFF_PATH`) to "/vibestack-remote-off".
+
+### remoteOff
+
+*Exported Function* · [machine.ts:275–278](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L275-L278)
+
+Whether this process runs its commands here: `VIBESTACK_REMOTE=off`, on the box, or below a command that ran here and a task runner that dropped the variable.
+
+Takes optional `env` (`NodeJS.ProcessEnv`); returns yes/no flag.
+
+Returns whether `Boolean(env.VIBESTACK_REMOTE_SIDE)` or `(env.VIBESTACK_REMOTE` is `undefined ? (env.PATH ?? …`.
+
+### runLocal
+
+*Exported Function* · [machine.ts:280–295](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L280-L295)
+
+Takes `argv` (list of text) and `cwd` (text); asynchronously returns number.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the binary to `realBinary(argv[0]!)` (falling back to `argv[0]!`).
+- Sets the path ([`PATH`](/packages/vibestack/src/remote/box#path)) to `(process.env.PATH ?? "").split(path.delimiter).includes(REMOTE_OFF_PATH) ? process.…`.
+- Returns `new Promise((resolve) => { const child = spawn(binary, argv.slice(1), { cwd, stdio: "inhe…`.
+
+:::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising machine.ts" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"history","title":"is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks","file":"packages/vibestack/src/remote/test/client.test.ts","line":68},{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (4)]
+
+#### home
+
+*Internal Helper* · [machine.ts:72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L72)
+
+Delegates to `os.homedir()`.
+
+#### slug
+
+*Internal Helper* · [machine.ts:86](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L86)
+
+Takes `value` (text); returns text.
+
+Returns value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "").slice(0, 60) || "repo.
+
+#### DEFAULT_MACHINE
+
+*Configuration Table* · [machine.ts:166–171](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L166-L171)
+
+| Key | Value |
+| :--- | :--- |
+| `defaultProvider` | "" |
+| `providers` | \{\} |
+| `homeFiles` | [TURBO_CACHE] |
+| `onUnavailable` | "fail" |
+
+#### realBinary
+
+*Internal Helper* · [machine.ts:251–269](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/remote/machine.ts#L251-L269)
+
+The real binary for a shimmed tool: the next one on PATH after the shim's directory.
+
+Takes `tool` (text); returns text or none.
+
+```mermaid
+flowchart TD
+    s1(["realBinary"])
+    s2["Set shim directory"]
+    s1 --> s2
+    s3["Set resolved shim directory"]
+    s2 --> s3
+    s4["Set real shim directory"]
+    s3 --> s4
+    s5{"the shim directory exists?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["For each dir in (process.env.PATH ?? ).split(…"]
+    s5 --> s7
+    s8(["Return null"])
+    s7 --> s8
+```
+
+- Sets the shim directory to the process's environment vibestack shim directory.
+- Sets the resolved shim directory to `path.resolve(shimDir)` when the shim directory exists, otherwise nothing (`null`).
+- Sets the real shim directory to nothing (`null`).
+- When the shim directory exists:
+  - Tries to updates the real shim directory to `fs.realpathSync(shimDir)`; if that fails, clears the real shim directory.
+- Walks through each directory in `(process.env.PATH ?? "").split(path.delimiter)`:
+  - When the directory exists or the resolved shim directory exists and `path.resolve(dir)` is the resolved shim directory:
+    - Builds a temporary path alongside the destination.
+    - Tries the following:
+      - Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
+      - Calls `fs.realpathSync(candidate)`.
+      - If the real shim directory exists and the real is the real shim directory or the real starts with realShimDir + path.sep, skips to the next iteration.
+      - Returns the candidate.
+      On failure: handles it with \`\`.
+- Returns nothing (`null`).
+
+:::

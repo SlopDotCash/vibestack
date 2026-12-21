@@ -1,0 +1,138 @@
+---
+title: "prototype-types.ts"
+description: "Plain-English specification for packages/studio/src/prototype-types.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# prototype-types.ts
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/prototype-types.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts","kind":"TypeScript","revision":"f117d86fe79f","exportedCount":12,"internalCount":0,"uiCount":0,"testCount":14,"usedBy":[{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["PrototypeFile","PrototypeNote"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["ParentToProtoMessage","PctPoint","ProtoMode","ProtoNoteMutationResult","ProtoNoteOp"]},{"relFile":"packages/studio/src/prototypes.ts","route":"/packages/studio/src/prototypes","symbols":["PctPoint","ProtoNoteMutationResult","PrototypeFile","PrototypeNote","PrototypesSnapshot"]}]}} />
+
+## Architecture
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class PrototypeFile {
+        +file
+        +title
+        +openNotes
+        +stories
+    }
+    class PrototypeNote {
+        +id
+        +file
+        +xy
+        +sel
+        +txt
+        +at
+    }
+    class PrototypesSnapshot {
+        +slot
+        +token
+        +exists
+        +filesStamp
+        +notesStamp
+        +files
+    }
+    class ProtoNoteMutationResult {
+        +id
+        +snapshot
+    }
+    class ProtoPin {
+        +id
+        +num
+        +xy
+        +sel
+        +at
+        +active
+    }
+    PrototypesSnapshot --> PrototypeFile : files
+    PrototypesSnapshot --> PrototypeNote : notes
+    ProtoNoteMutationResult --> PrototypesSnapshot : snapshot
+```
+
+## Data Shapes & Contracts
+
+### PrototypeFile
+
+*Data Shape* · [prototype-types.ts:6–11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L6-L11)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **file** | text | required, read-only |
+| **title** | text | required, read-only |
+| **openNotes** | number | required, read-only |
+| **stories** | list of text | optional, read-only |
+
+### PrototypeNote
+
+*Data Shape* · [prototype-types.ts:13–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L13-L22)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required, read-only |
+| **file** | text | required, read-only |
+| **xy** | `PctPoint` | required, read-only |
+| **sel** | text | optional, read-only |
+| **txt** | text | optional, read-only |
+| **at** | `PctPoint` | optional, read-only |
+| **vp** | `PrototypeViewport` | optional, read-only |
+| **note** | text | required, read-only |
+
+### PrototypesSnapshot
+
+*Data Shape* · [prototype-types.ts:24–33](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L24-L33)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **slot** | number | required, read-only |
+| **token** | text | required, read-only |
+| **exists** | yes/no flag | required, read-only |
+| **filesStamp** | text | required, read-only |
+| **notesStamp** | text | required, read-only |
+| **files** | list of [`PrototypeFile`](#prototypefile) | required, read-only |
+| **notes** | list of [`PrototypeNote`](#prototypenote) | required, read-only |
+| **notesError** | text | optional, read-only |
+
+### ProtoNoteMutationResult
+
+*Data Shape* · [prototype-types.ts:49–52](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L49-L52)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | optional, read-only |
+| **snapshot** | [`PrototypesSnapshot`](#prototypessnapshot) | required, read-only |
+
+### ProtoPin
+
+*Data Shape* · [prototype-types.ts:54–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L54-L61)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required, read-only |
+| **num** | number | required, read-only |
+| **xy** | `PctPoint` | required, read-only |
+| **sel** | text | optional, read-only |
+| **at** | `PctPoint` | optional, read-only |
+| **active** | yes/no flag | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`PctPoint`** | type | `[number, number]` | [prototype-types.ts:1](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L1) |
+| **`PrototypeViewport`** | type | `"m"` | [prototype-types.ts:2](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L2) |
+| **`ProtoMode`** | type | "interact" or "comment" | [prototype-types.ts:3](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L3) |
+| **`ProtoTheme`** | type | "light" or "dark" | [prototype-types.ts:4](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L4) |
+| **`ProtoNoteOp`** | type | `{ readonly op: "add"; readonly file: string; readonly xy: PctPoint; readonly sel?: stri… \| { readonly op: "edit"; readonly id: string; readonly note: string } \| { readonly op: "delete"; readonly id: string }` | [prototype-types.ts:35–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L35-L47) |
+| **`ProtoToParentMessage`** | type | `{ readonly type: "vs-proto:ready"; readonly file: string; readonly title: string } \| { readonly type: "vs-proto:pick"; readonly token: string; readonly file: string; readon… \| { readonly type: "vs-proto:selectPin"; readonly token: string; readonly id: string }` | [prototype-types.ts:63–74](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L63-L74) |
+| **`ParentToProtoMessage`** | type | `{ readonly type: "vs-proto:sync"; readonly token: string; readonly mode: ProtoMode; rea… \| { readonly type: "vs-proto:focus"; readonly token: string; readonly id: string; readonl…` | [prototype-types.ts:76–90](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/studio/src/prototype-types.ts#L76-L90) |
+
+## Related tests
+
+<TestSpecs title="Test specs exercising prototype-types.ts" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105}]} repoUrl={"https://github.com/lalalune/vibestack"} />

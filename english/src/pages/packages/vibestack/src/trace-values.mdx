@@ -1,0 +1,152 @@
+---
+title: "trace-values.ts"
+description: "Plain-English specification for packages/vibestack/src/trace-values.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# trace-values.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/trace-values.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/trace-values.ts","kind":"TypeScript","revision":"1c96af3f06a4","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["encodeCachedValue"]}]}} />
+
+### encodeCachedValue
+
+*Exported Function* · [trace-values.ts:8–26](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/trace-values.ts#L8-L26)
+
+Takes `value`.
+
+```mermaid
+flowchart TD
+    s1(["encodeCachedValue"])
+    s2{"the value is a bigint?"}
+    s1 --> s2
+    s3["Return { [BIGINT_TAG]: value.toString() }"]
+    s2 -- "Yes" --> s3
+    s4{"the value is an array?"}
+    s2 --> s4
+    s5["Maps each item of value (encodeCachedValue)"]
+    s4 -- "Yes" --> s5
+    s6{"value instanceof Map?"}
+    s4 --> s6
+    s7["Return { [MAP_TAG]: [...value.entries()].ma…"]
+    s6 -- "Yes" --> s7
+    s8{"value instanceof Set?"}
+    s6 --> s8
+    s9["Return { [SET_TAG]: [...value.values()].map…"]
+    s8 -- "Yes" --> s9
+    s10{"the value is set and the value is an object?"}
+    s8 --> s10
+    s11["Filters Object.entries(value) (([, v]) = v …"]
+    s10 -- "Yes" --> s11
+    s12(["Return value"])
+    s10 --> s12
+```
+
+Validates conditions across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns `{ [BIGINT_TAG]: value.toString() }` if the value is a bigint.
+
+#### Check condition
+
+If the value is an array, transforms each item of the value.
+
+#### Check condition
+
+Returns `{ [MAP_TAG]: [...value.entries()].map(([k, v]) => [encodeCachedValue(k), encodeCachedValu…` if `value instanceof Map`.
+
+#### Check condition
+
+Returns `{ [SET_TAG]: [...value.values()].map(encodeCachedValue) }` if `value instanceof Set`.
+
+#### Check condition
+
+When the value is set and the value is an object:
+  - Filters `Object.entries(value)` to items `([, v]) => v !== undefined`.
+  - Calls `Object.fromEntries(entries.map(([k, v]) => [k, encodeCachedValue(v)]))`.
+  - Returns `{ [OBJ_TAG]: out }` when the entries' length is 1 and `(entries[0]![0] === BIGINT_TAG || entries[0]![0] === MAP_TAG || entries[0]![0] === SET_TAG || entries[0]![0] === OB…`, otherwise returns the out.
+
+#### Return result
+
+Returns the value.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering encodeCachedValue" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### decodeCachedValue
+
+*Exported Function* · [trace-values.ts:28–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/trace-values.ts#L28-L49)
+
+Takes `value`.
+
+```mermaid
+flowchart TD
+    s1(["decodeCachedValue"])
+    s2{"the value is an array?"}
+    s1 --> s2
+    s3["Maps each item of value (decodeCachedValue)"]
+    s2 -- "Yes" --> s3
+    s4{"the value is set and the value is an object?"}
+    s2 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6(["Return value"])
+    s4 --> s6
+```
+
+Validates conditions across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Check condition
+
+If the value is an array, transforms each item of the value.
+
+#### Check condition
+
+When the value is set and the value is an object:
+  - Sets the rec to the value.
+  - Lists the keys of `rec`.
+  - When the keys' length is 1:
+    - Sets the only to the first item in the keys.
+    - If the only is the bigint tag (`BIGINT_TAG`) and `typeof rec[only]` is "string", delegates to `BigInt(rec[only])`.
+    - Returns `new Map((rec[only] as [unknown, unknown][]).map(([k, v]) => [decodeCachedValue(k), decode…` if the only is the map tag (`MAP_TAG`) and the entry for the only in rec is an array.
+    - Returns `new Set((rec[only] as unknown[]).map(decodeCachedValue))` if the only is the set tag (`SET_TAG`) and the entry for the only in rec is an array.
+    - If the only is the object tag (`OBJ_TAG`) and the entry for the only in rec is not null and `typeof rec[only]` is "object", delegates to `Object.fromEntries(Object.entries(rec[only]).map(([k, v]) => [k, decodeCachedValue(v)]))`.
+  - Delegates to `Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, decodeCachedValue(v)]))`.
+
+#### Return result
+
+Returns the value.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering decodeCachedValue" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### traceDigest
+
+*Exported Function* · [trace-values.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/trace-values.ts#L51)
+
+Takes `value`.
+
+Delegates to `digest(JSON.stringify(encodeCachedValue(value)))`.
+
+<TestSpecs compact title="Tests covering traceDigest" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Related tests
+
+<TestSpecs title="Test specs exercising trace-values.ts" tests={[{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157,"revision":"f816129ac4ee5e3b0db13d3263d0df9f1bed21dc"},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parses explore config, auto-enables explore on non-TS owners, and builds a non-Node launch plan","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":458},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533}]} repoUrl={"https://github.com/lalalune/vibestack"} />
