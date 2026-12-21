@@ -10,7 +10,8 @@ import { installedPackages, otherToolBuild, toolScripts, toolsCode, withExploreT
 import { chromiumForExplore } from "./chromium.ts";
 import { loadConfig, ownerConfigFor, type ResolvedOwnerConfig } from "./config.ts";
 import { currentCheckMemo } from "./installed.ts";
-import { exec, findBin, onPath, startGroup, writeWhole } from "./run.ts";
+import { programKey } from "./memory.ts";
+import { exec, findBin, onPath, type Outcome, startGroup, writeWhole } from "./run.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { pageEnvironment, targetEnvironment } from "./targets/stamps.ts";
 import { getTarget, loadTarget } from "./targets/index.ts";
@@ -613,19 +614,54 @@ export function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: Te
   return hash.digest("hex");
 }
 
+type Exploration = { seconds: number } | { reproduce: string };
+type Attempt = Explored & { retry?: string };
+
+export function debuggerRetrySeconds(r: Outcome, how: Exploration, output: string, elapsedMs: number, signal?: AbortSignal): number | undefined {
+  if (!("seconds" in how) || signal?.aborted || r.stopped !== undefined || r.status !== 1 || r.stdout !== "") return;
+  const port = /^Error: failed to get web_socket_remote_debugger URL \(http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/\) after 5 attempts\r?\n$/.exec(r.stderr)?.[1];
+  if (!port || Number(port) > 65535) return;
+  try {
+    const trace = fs.lstatSync(path.join(output, "trace.jsonl"));
+    const screenshots = path.join(output, "screenshots");
+    if (!trace.isFile() || trace.size !== 0 || !fs.lstatSync(screenshots).isDirectory() || fs.readdirSync(screenshots).length || fs.readdirSync(output).length !== 2) return;
+  } catch { return; }
+  const remaining = Math.floor(how.seconds - elapsedMs / 1000);
+  return remaining > 0 ? remaining : undefined;
+}
+
 /** One `bombadil browser test` of `origin`: a bounded exploration, or the replay of a saved trace. */
-async function bombadil(root: string, bombadilExe: string, origin: string, how: { seconds: number } | { reproduce: string }, output: string, tmpDir: string, specFile?: string, signal?: AbortSignal): Promise<Explored> {
+async function bombadil(root: string, bombadilExe: string, origin: string, how: Exploration, output: string, tmpDir: string, specFile?: string, signal?: AbortSignal): Promise<Attempt> {
   if (signal?.aborted) return { kind: "failed", why: "aborted", output: "" };
   const specification = specFile && fs.existsSync(path.join(root, specFile)) ? [specFile] : [];
-  const args = ["browser", "test", origin, ...specification, "--headless", "--no-sandbox", "--instrument-javascript=", "--output-path", output, "--output-path-overwrite",
-    ...("seconds" in how ? ["--time-limit", `${how.seconds}s`, "--exit-on-violation"] : ["--reproduce", how.reproduce])];
+  const args = ["browser", "test", origin, ...specification, "--headless", "--no-sandbox", "--instrument-javascript=", "--output-path", output, "--output-path-overwrite"];
+  const timed = (seconds: number) => [...args, "--time-limit", `${seconds}s`, "--exit-on-violation"];
   let browser: NodeJS.ProcessEnv;
   try { browser = await chromiumForExplore(); }
   catch (error) { return { kind: "failed", why: error instanceof Error ? error.message : String(error), output: "" }; }
   if (signal?.aborted) return { kind: "failed", why: "aborted", output: "" };
   fs.mkdirSync(tmpDir, { recursive: true });
-  const r = await exec(bombadilExe, args, root, { ...process.env, NO_COLOR: "1", TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir, ...browser }, undefined, signal);
-  return r.stopped ? { kind: "failed", why: r.stopped, output: `${r.stdout}${r.stderr}`.trim().split("\n").slice(-40).join("\n") } : explored(r.status, r.stdout, r.stderr, "reproduce" in how);
+  const env = { ...process.env, NO_COLOR: "1", TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir, ...browser };
+  const started = performance.now();
+  const first = await exec(bombadilExe, "seconds" in how ? timed(how.seconds) : [...args, "--reproduce", how.reproduce], root, env, undefined, signal);
+  const remaining = () => debuggerRetrySeconds(first, how, output, performance.now() - started, signal);
+  let r = first;
+  let retry: string | undefined;
+  if (remaining() !== undefined) {
+    retry = `Bombadil exited 1 before exploration. ${first.stderr.trimEnd()}`;
+    try {
+      r = await exec(bombadilExe, () => {
+        const seconds = remaining();
+        if (seconds === undefined) throw new Error("Chromium restart canceled or exploration budget exhausted");
+        retry += `. Retried once with ${seconds} s remaining.`;
+        return timed(seconds);
+      }, root, env, undefined, signal, 1, { memoryKey: programKey(path.basename(bombadilExe), "browser") });
+    } catch (error) {
+      return { kind: "failed", why: error instanceof Error ? error.message : String(error), output: first.stderr.trimEnd() };
+    }
+  }
+  const result: Explored = r.stopped ? { kind: "failed", why: r.stopped, output: `${r.stdout}${r.stderr}`.trim().split("\n").slice(-40).join("\n") } : explored(r.status, r.stdout, r.stderr, "reproduce" in how);
+  return retry ? { ...result, retry } : result;
 }
 
 function newestMtimeIn(dir: string, limitMs: number): boolean {
@@ -885,10 +921,13 @@ export async function explore(
     const output = path.join(work, "run");
     const tmpDir = path.join(work, "tmp");
     const targetOrigin = existingOrigin ?? (!launch ? plan.url : undefined);
-    const fresh = targetOrigin !== undefined
+    const fresh: Attempt = targetOrigin !== undefined
       ? await bombadil(root, bombadilExe, targetOrigin, { seconds }, output, tmpDir, specFile, signal)
       : await served(root, launch!, resolved, (origin) => bombadil(root, bombadilExe, origin, { seconds }, output, tmpDir, specFile, signal), (f) => f, signal);
-    return handleFresh(fresh, output);
+    const row = handleFresh(fresh, output);
+    if (fresh.retry && row[0]) row[2] += `. ${fresh.retry}`;
+    else if (fresh.retry) row[3] = [indent(fresh.retry), row[3]].filter(Boolean).join("\n");
+    return row;
   };
   const runRemembered = async (existingOrigin?: string): Promise<Reported<"explore">> => {
     if (!launch || plan.url) return runFresh(existingOrigin);

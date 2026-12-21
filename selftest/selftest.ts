@@ -42,7 +42,7 @@ import { canonical, check as conformanceCheck, ConformanceError, departure, plan
 import { BUILTINS, LIST_HELPERS, OPERATORS } from "../packages/vibestack/src/gen/print.ts";
 import { mirrorGen } from "../packages/vibestack/src/units.ts";
 import { conformance as checkTraces, conformanceFound } from "../packages/vibestack/src/conform.ts";
-import { explore, explored, pageInputs } from "../packages/vibestack/src/explore.ts";
+import { debuggerRetrySeconds, explore, explored, pageInputs } from "../packages/vibestack/src/explore.ts";
 import { harnessFiles, search, simulate, simulation } from "../packages/vibestack/src/simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "../packages/vibestack/src/pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "../packages/vibestack/src/alchemy.ts";
@@ -3072,6 +3072,23 @@ pure def selected(which: bool): Set[Field] = {
 
   test("what Bombadil prints is read as a pass, a broken property, a replay that no longer applies, or why it could not explore", () => {
     const run = "00:00.512 Clicking <button> (x: 10.0, y: 20.0)\n00:01.020 Reloading page\n";
+    const startup = { status: 1, stdout: "", stderr: "Error: failed to get web_socket_remote_debugger URL (http://127.0.0.1:43583/) after 5 attempts\n" };
+    const output = scratch({ "trace.jsonl": "" });
+    fs.mkdirSync(path.join(output, "screenshots"));
+    const fresh = { seconds: 60 };
+    assert.equal(debuggerRetrySeconds(startup, fresh, output, 3601), 56);
+    assert.equal(debuggerRetrySeconds(startup, { seconds: 300 }, output, 3601), 296);
+    assert.equal(debuggerRetrySeconds(startup, fresh, output, 59001), undefined);
+    assert.equal(debuggerRetrySeconds(startup, { reproduce: output }, output, 0), undefined);
+    assert.equal(debuggerRetrySeconds(startup, fresh, output, 0, AbortSignal.abort()), undefined);
+    for (const changed of [{ status: 2 }, { status: 0 }, { stopped: "aborted" }, { stdout: run }, { stdout: "noConsoleErrors was violated:\n" }, { stderr: "Error: browser disconnected\n" }, { stderr: run + "\n".repeat(41) + startup.stderr }, { stderr: startup.stderr.replace("43583", "65536") }]) {
+      assert.equal(debuggerRetrySeconds({ ...startup, ...changed }, fresh, output, 0), undefined);
+    }
+    assert.equal(debuggerRetrySeconds(startup, fresh, scratch({}), 0), undefined);
+    fs.writeFileSync(path.join(output, "trace.jsonl"), "{}\n");
+    assert.equal(debuggerRetrySeconds(startup, fresh, output, 0), undefined);
+    const screenshot = scratch({ "trace.jsonl": "", "screenshots/frame.png": "frame" });
+    assert.equal(debuggerRetrySeconds(startup, fresh, screenshot, 0), undefined);
     assert.deepEqual(explored(0, run, "", false), { kind: "held", actions: 2 });
     assert.deepEqual(explored(0, "", "", true), { kind: "held", actions: 0 });
     assert.match((explored(0, "Test finished after time limit!", "", false) as { why: string }).why, /^Bombadil took no action/);
