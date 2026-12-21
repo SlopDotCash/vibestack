@@ -43,11 +43,11 @@ const MAX_RETRY_AFTER_SECONDS = 60
 effect function deliverOne(chat: Chat.Shape, m: Message): boolean!! {
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     const failed = (chat.post(m.handle, m.text) |> as(%, undefined)) catch (e) => match (e) {
-      when Undelivered: e;
+      when Undelivered: ({ error: e });
     }
     if (failed === undefined) return true
     if (attempt < MAX_RETRIES) {
-      const rawSeconds = failed.retryAfterSeconds
+      const rawSeconds = failed.error.retryAfterSeconds
       const seconds = typeof rawSeconds === "number" && Number.isFinite(rawSeconds) && rawSeconds > 0
         ? Math.min(rawSeconds, MAX_RETRY_AFTER_SECONDS)
         : DEFAULT_RETRY_SECONDS
