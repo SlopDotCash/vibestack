@@ -1028,6 +1028,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     }
     const { version }: { version: string } = JSON.parse(read("packages/vibestack/package.json"));
     assert.equal(parseDocument(read("pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]), version);
+    assert.equal(parseDocument(read("template/pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]),
+      `https://github.com/lalalune/vibestack/releases/download/v${version}/vibestack-${version}.tgz`);
     for (const owner of ["app", "cli", "design-system", "ui"]) for (const task of ["build", "typecheck"]) {
       const id = `@repo/${owner}#${task}`;
       assert.ok(tasks.get(id)?.dependencies.includes("vibestack#build"), `${id} needs Vibestack ${version} exports`);
