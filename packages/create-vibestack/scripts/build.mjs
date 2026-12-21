@@ -107,27 +107,16 @@ if (!fs.existsSync(sourceTemplateDir)) {
   throw new Error(`Starter template directory not found: ${sourceTemplateDir}`);
 }
 
-await Promise.all([
-  Promise.resolve().then(bundleExamples),
-  compile(pkgDir).then((stage) => {
-    syncDirectory(stage, distDir, {}, new Set(["examples"]));
-    const cliOut = path.join(distDir, "cli.js");
-    if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) {
-      fs.chmodSync(cliOut, 0o755);
-    }
-  }),
-  Promise.resolve().then(() => {
-    syncDirectory(sourceTemplateDir, bundledTemplateDir, {
-      mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
-    });
-  }),
-  Promise.resolve().then(() => {
-    if (fs.existsSync(sourceTargetsDir) && fs.statSync(sourceTargetsDir).isDirectory()) {
-      syncDirectory(sourceTargetsDir, bundledTargetsDir, {
-        mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
-      });
-    } else {
-      fs.rmSync(bundledTargetsDir, { recursive: true, force: true });
-    }
-  }),
-]);
+await compile(pkgDir, (stage) => {
+  bundleExamples();
+  syncDirectory(stage, distDir, {}, new Set(["examples"]));
+  const cliOut = path.join(distDir, "cli.js");
+  if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) fs.chmodSync(cliOut, 0o755);
+  const options = { mapName: (name) => (name === ".gitignore" ? "_gitignore" : name) };
+  syncDirectory(sourceTemplateDir, bundledTemplateDir, options);
+  if (fs.existsSync(sourceTargetsDir) && fs.statSync(sourceTargetsDir).isDirectory()) {
+    syncDirectory(sourceTargetsDir, bundledTargetsDir, options);
+  } else {
+    fs.rmSync(bundledTargetsDir, { recursive: true, force: true });
+  }
+});

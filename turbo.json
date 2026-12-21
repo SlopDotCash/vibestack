@@ -283,6 +283,7 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/packages/vibestack/scripts/compile.mjs",
+        "$TURBO_ROOT$/packages/vibestack/src/remote/lock.ts",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/template/**",
         "!$TURBO_ROOT$/template/**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.studio,.lemmascript,_apalache-out,__traces__,generated,storybook-static,gen,.alchemy,.wrangler}/**",

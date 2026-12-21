@@ -124,16 +124,21 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     fs.mkdirSync(path.join(root, "src"));
     fs.writeFileSync(path.join(root, "tsconfig.build.json"), JSON.stringify({
       compilerOptions: { rootDir: "src", target: "es2023", module: "nodenext", declaration: true, types: [], skipLibCheck: true },
-      include: ["src"],
+      include: ["src/main.ts", "src/old.ts"],
     }));
-    fs.writeFileSync(path.join(root, "src/main.ts"), "export const ok = 42;");
+    const main = path.join(root, "src/main.ts");
+    fs.writeFileSync(main, 'export { extra } from "./extra.js"; export const ok = 42;');
+    fs.writeFileSync(path.join(root, "src/extra.ts"), "export const extra = 3;");
     fs.writeFileSync(path.join(root, "src/old.ts"), "export const old = 1;");
-    fs.copyFileSync(path.join(project, "packages/vibestack/scripts/compile.mjs"), path.join(root, "compile.mjs"));
+    for (const file of ["scripts/compile.mjs", "src/remote/lock.ts"]) {
+      fs.cpSync(path.join(project, "packages/vibestack", file), path.join(root, "tool", file));
+    }
     const compile = async () => {
-      const result = await exec(process.execPath, ["--input-type=module", "-e", 'import { compile } from "./compile.mjs"; await compile(process.cwd());'], root);
+      const result = await exec(process.execPath, ["--input-type=module", "-e", 'import fs from "node:fs"; import { compile } from "./tool/scripts/compile.mjs"; await compile(process.cwd(), (stage) => { fs.statSync(".cache/build.lock/owner"); fs.statSync(stage + "/main.js"); });'], root);
       assert.equal(result.status, 0, result.stdout + result.stderr);
     };
-    await compile();
+    await Promise.all([compile(), compile()]);
+    assert.ok(!fs.existsSync(path.join(root, ".cache/build.lock")));
     const stage = path.join(root, ".cache/dist-stage");
     const emit = path.join(stage, "main.js");
     const original = read("main.js", stage);
@@ -143,11 +148,21 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     await compile();
     assert.equal(fs.statSync(emit).mtimeMs, 10_000);
     fs.unlinkSync(emit);
+    const info = path.join(root, ".cache/build.tsbuildinfo");
+    const partial = [fs.readFileSync(path.join(root, "tsconfig.build.json")), fs.readFileSync(info)];
+    for (const file of fs.readdirSync(stage).sort()) {
+      const content = fs.readFileSync(path.join(stage, file));
+      partial.push(Buffer.from(JSON.stringify([file, content.length])), content);
+    }
+    fs.writeFileSync(info + ".sha256", hash("sha256", Buffer.concat(partial)));
     await compile();
     assert.equal(read("main.js", stage), original);
     fs.writeFileSync(path.join(stage, "main.d.ts"), declaration.replace("42", "43"));
     await compile();
     assert.equal(read("main.d.ts", stage), declaration);
+    fs.writeFileSync(main, "export const ok = 42;");
+    await compile();
+    assert.deepEqual(fs.readdirSync(stage).sort(), ["main.d.ts", "main.js", "old.d.ts", "old.js"]);
     fs.unlinkSync(path.join(root, "src/old.ts"));
     await compile();
     assert.deepEqual(fs.readdirSync(stage).sort(), ["main.d.ts", "main.js"]);

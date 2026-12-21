@@ -625,7 +625,7 @@ describe("offline example packages", () => {
 
   test("rebuilding from a source archive prunes stale examples and omits private files and build output", () => withTempDir(async (cwd) => {
     const build = path.join(cwd, "packages/create-vibestack");
-    for (const file of ["package.json", "src", "scripts/build.mjs", "tsconfig.build.json", "../vibestack/scripts/compile.mjs"]) {
+    for (const file of ["package.json", "src", "scripts/build.mjs", "tsconfig.build.json", "../vibestack/scripts/compile.mjs", "../vibestack/src/remote/lock.ts"]) {
       fs.cpSync(path.join(pkgDir, file), path.join(build, file), { recursive: true });
     }
     fs.symlinkSync(path.join(pkgDir, "node_modules"), path.join(build, "node_modules"), "junction");

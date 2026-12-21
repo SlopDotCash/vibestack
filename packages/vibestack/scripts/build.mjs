@@ -9,20 +9,22 @@ const srcDir = path.join(pkgRoot, "src");
 const distDir = path.join(pkgRoot, "dist");
 const assetsDir = path.join(pkgRoot, "assets");
 
-const stageDist = await compile(pkgRoot);
-const distFiles = collectFiles(stageDist);
-distFiles.set(path.join("proof", "lib.dfy"), path.join(srcDir, "proof/lib.dfy"));
-for (const source of ["conformance.ts", "machine.ts"]) distFiles.set(source, path.join(srcDir, source));
-for (const asset of ["bootstrap.sh", "shim.sh"]) distFiles.set(path.join("remote", asset), path.join(srcDir, "remote", asset));
-for (const [rel, srcPath] of collectFiles(path.join(srcDir, "std"))) {
-  distFiles.set(path.join("std", rel), srcPath);
-}
-syncTree(distFiles, distDir);
+await compile(pkgRoot, (stageDist) => {
+  const distFiles = collectFiles(stageDist);
+  distFiles.set(path.join("proof", "lib.dfy"), path.join(srcDir, "proof/lib.dfy"));
+  for (const source of ["conformance.ts", "machine.ts"]) distFiles.set(source, path.join(srcDir, source));
+  for (const asset of ["bootstrap.sh", "shim.sh"]) distFiles.set(path.join("remote", asset), path.join(srcDir, "remote", asset));
+  for (const [rel, srcPath] of collectFiles(path.join(srcDir, "std"))) {
+    distFiles.set(path.join("std", rel), srcPath);
+  }
+  syncTree(distFiles, distDir);
 
-const specOut = path.join(distDir, "spec.js");
-if ((fs.statSync(specOut).mode & 0o777) !== 0o755) {
-  fs.chmodSync(specOut, 0o755);
-}
+  const specOut = path.join(distDir, "spec.js");
+  if ((fs.statSync(specOut).mode & 0o777) !== 0o755) {
+    fs.chmodSync(specOut, 0o755);
+  }
+  syncFromRepo();
+});
 
 function syncFromRepo() {
   const canonicalSkills = path.join(repoRoot, ".agents/skills");
@@ -44,5 +46,3 @@ function syncFromRepo() {
     if (fs.existsSync(from)) syncFile(from, to);
   }
 }
-
-syncFromRepo();
