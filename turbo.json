@@ -1038,7 +1038,7 @@
     },
     "//#selftest:diff-fuzz": {
       "inputs": [
-        "packages/vibestack/src/{prove,gen/dafny}.ts",
+        "packages/vibestack/src/{prove,lsc-worker,gen/dafny}.ts",
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/{action,cache,config,gen,installed,machine,parse,formal-english,formal-action,formal-projection,preflight,run,scan,simulate,toolchain,util}.ts",
