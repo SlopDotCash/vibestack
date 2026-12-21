@@ -109,7 +109,8 @@ it("keeps QA current across ignored proof scratch changes and observes explicit 
   const proof = "gen/proof/pay";
   put(proof + "/pay.dfy", '"w-[130px]"');
   pass();
-  const scratch = ["audit/pay.dfy", "verify/pay.dfy", "gen/pay.ts", "check/lemmascript.json", "imported/tsconfig.json", "isolated/pay.isolated.dfy", "alone/pay.alone.dfy"];
+  const scratch = ["audit/pay.dfy", "verify/pay.dfy", "gen/pay.ts", "check/lemmascript.json", "imported/tsconfig.json", "isolated/pay.isolated.dfy", "alone/pay.alone.dfy",
+    ...["audit", "verify", "isolated", "alone"].map((stage) => stage + "/proof_lib.doo")];
   for (const file of scratch) put(proof + "/" + file, '"w-[131px]"');
   expect(current().status).toBe("cached");
   pass();
@@ -118,7 +119,7 @@ it("keeps QA current across ignored proof scratch changes and observes explicit 
   for (const dir of ["audit", "verify"]) fs.rmdirSync(path.join(root, proof, dir));
   expect(current()).toMatchObject({ status: "cached", fingerprint: cold });
   const audit = proof + "/audit/pay.dfy";
-  for (const file of [proof + "/pay.dfy", proof + "/audit/card.html", proof + "/audit/other.dfy"]) {
+  for (const file of [proof + "/pay.dfy", proof + "/audit/card.html", proof + "/audit/other.dfy", proof + "/audit/other.doo", proof + "/proof_lib.doo"]) {
     pass();
     put(file, '"w-[132px]"');
     expect(current().status).toBe("stale");
@@ -153,6 +154,10 @@ it("keeps QA current across ignored proof scratch changes and observes explicit 
   put("src/base.css", '@import "./theme/palette.css";\n@source "../gen/example.ts";');
   pass();
   put(audit, '"w-[137px]"');
+  expect(current().status).toBe("stale");
+  put("src/base.css", '@import "tailwindcss";\n@source "../gen/proof/**/proof_lib.doo";');
+  pass();
+  put(proof + "/verify/proof_lib.doo", '"w-[139px]"');
   expect(current().status).toBe("stale");
 });
 

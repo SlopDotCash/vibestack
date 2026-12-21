@@ -16,6 +16,7 @@ const ignoreControl = (name: string) => name === ".gitignore" || name === ".igno
 function transient(name: string) {
   return /^gen\/traces\/.+\.(?:json|qnt)$/.test(name)
     || /^gen\/proof\/[^/]+\.log$/.test(name)
+    || /^gen\/proof\/[^/]+\/(?:audit|verify|isolated|alone)\/proof_lib\.doo$/.test(name)
     || /^gen\/proof\/([^/]+)\/(?:audit|verify)\/\1\.dfy$/.test(name)
     || /^gen\/proof\/([^/]+)\/(isolated|alone)\/\1\.\2\.dfy$/.test(name)
     || /^gen\/proof\/([^/]+)\/(?:gen|check|imported)\/(?:\1\.(?:ts|dfy(?:\.gen)?)|(?:lemmascript|tsconfig)\.json)$/.test(name);

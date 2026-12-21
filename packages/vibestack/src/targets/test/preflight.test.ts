@@ -85,6 +85,16 @@ describe("preflight before writes", () => {
     ["scripted check", { "package.json": '{"scripts":{"check":"node scripts/check.mjs"}}', "scripts/check.mjs": 'process.exit(1); spawn("cargo", ["check"]);' }, "rust"],
     ["scripted child", { "package.json": '{"scripts":{"check":"node check.mjs"}}', "check.mjs": 'child.execFileSync("/opt/bin/pytest", ["-q"]);' }, "python"],
     ["shell command", { "package.json": '{"scripts":{"check":"bash checks.sh"}}', "checks.sh": 'echo "cargo"; env A=ok pnpm -C pkg exec ruff check' }, "python"],
+    ["owner literal login shell", { "vibestack.json": JSON.stringify({ spec: { owners: { worker: { dir: "packages/worker", lang: "ts", stages: { verify: "custom" }, verifyCommand: "bash -lc 'cargo check'" } } } }) }, "rust"],
+    ["owner literal evaluator", { "vibestack.json": JSON.stringify({ spec: { owners: { worker: { dir: "packages/worker", lang: "ts", stages: { tests: "custom" }, testCommand: "node --eval 'require(\"node:child_process\").execSync(\"uv run pytest\")'" } } } }) }, "python"],
+    ["inline lifecycle", { "package.json": JSON.stringify({ scripts: { postinstall: "sh -e -c 'cargo test'" } }) }, "rust"],
+    ["driver named secrets", { "vibestack.json": JSON.stringify({ drivers: { secrets: { command: "cargo check" } } }) }, "rust"],
+    ["owner named env", { "vibestack.json": JSON.stringify({ spec: { owners: { env: { dir: "packages/worker", lang: "ts", testCommand: "pytest" } } } }) }, "python"],
+    ["inline assigned eval", { "package.json": JSON.stringify({ scripts: { check: "node --eval='require(\"node:child_process\").execSync(\"cargo check\")'" } }) }, "rust"],
+    ["scoped manager", { "package.json": JSON.stringify({ scripts: { check: "pnpm dlx @tauri-apps/cli@2 build" } }) }, "tauri"],
+    ["versioned manager", { "package.json": JSON.stringify({ scripts: { check: "npx --yes @coral-xyz/anchor@0.30.0 test" } }) }, "solana"],
+    ["CI working directory and package directory", { ".github/workflows/check.yml": "steps:\n  - working-directory: tools\n    run: pnpm -C verify exec bash -lc 'bash checks.sh'", "tools/verify/checks.sh": "cargo check" }, "rust"],
+    ["same wrapper in two invocation directories", { "package.json": JSON.stringify({ scripts: { check: "bash tools/run.sh && pnpm -C tools exec bash run.sh" } }), "tools/run.sh": "bash checks.sh", "checks.sh": "echo cargo", "tools/checks.sh": "pytest -q" }, "python"],
     ["multiline CI", { ".github/workflows/ci.yml": "steps:\n  - run: |\n      echo ok\n      cargo check" }, "rust"],
     ["CLI selection", { "package.json": '{"scripts":{"check":"pnpm exec vibestack init --lang=python"}}' }, "python"],
     ["member ledger", { "apps/client/package.json": '{"vibestack":{"spec":{"dir":"requirements"}}}', "apps/client/requirements/lock.json": '{"version":1,"specs":{},"contracts":{"src/number.py":"hash"},"unproved":{}}' }, "python"],
@@ -94,6 +104,10 @@ describe("preflight before writes", () => {
     ["Solidity member sweep", { "vibestack.json": '{"spec":{"owners":{"evm":{"dir":"apps/vault","lang":"solidity"}}}}', "apps/vault/test/gen/legacy/Cargo.toml": "" }, "rust"],
     ["Solidity automatic audit", { "vibestack.json": '{"defaults":{"lang":"solidity"},"stages":{"audit":"auto"}}' }, "evm"],
     ["Solidity analyzer bundle", { "vibestack.json": '{"defaults":{"lang":"solidity"},"stages":{"verify":"audit"}}' }, "evm"],
+    ["owner-local verify wrapper", { "vibestack.json": JSON.stringify({ spec: { owners: { worker: { dir: "packages/worker", lang: "ts", stages: { verify: "custom" }, verifyCommand: "bash checks.sh" } } } }), "spec/worker/index.md": "# Worker", "packages/worker/checks.sh": "cargo check" }, "rust"],
+    ["manifest owner-local test wrapper", { "package.json": JSON.stringify({ specOwners: { worker: { dir: "packages/worker", lang: "ts", stages: { tests: "custom" }, testCommand: "node checks.mjs" } } }), "spec/worker/index.md": "# Worker", "packages/worker/checks.mjs": 'spawnSync("pytest", ["-q"])', "checks.mjs": 'console.log("pytest")' }, "python"],
+    ["owner driver working directory", { "vibestack.json": JSON.stringify({ spec: { owners: { worker: { dir: "packages/worker", lang: "ts", drivers: { Pay: { cwd: "tools", command: "bash run.sh" } } } } } }), "spec/worker/index.md": "# Worker", "packages/worker/tools/run.sh": "uv run pytest" }, "python"],
+    ["root driver working directory", { "vibestack.json": JSON.stringify({ drivers: { Pay: { cwd: "tools", command: "bash run.sh" } } }), "tools/run.sh": "cargo test" }, "rust"],
     ["inherited test command", { "vibestack.json": '{"spec":{"owners":{"worker":{"dir":"packages/worker","stages":{"tests":"custom"},"testCommand":"pytest -q"}}}}' }, "python"],
     ["invalid", { "vibestack.json": "{bad" }, "config"],
     ["broken package manifest", { "package.json": "{" }, "config"],
@@ -106,6 +120,8 @@ describe("preflight before writes", () => {
     const report = preflight(root);
     expect(report.compatible).toBe(false);
     expect(report.issues.map((i) => i.area)).toContain(area);
+    if (_label === "owner driver working directory") expect(report.issues.find((i) => i.area === area)?.affectedOutputs).toContain("packages/worker/gen");
+    if (_label === "root driver working directory") expect(report.issues.find((i) => i.area === area)?.affectedOutputs).toContain("gen");
     for (const file of Object.keys(files)) {
       const folder = file.match(/^((?:.*\/)?(?:src|test)\/gen)\//)?.[1];
       if (folder) expect(report.issues.find((i) => i.path === file)?.affectedOutputs).toContain(folder);
@@ -241,6 +257,18 @@ describe("preflight before writes", () => {
     await refusedWithoutWrites(root, outside);
   });
 
+  it("inspects the owner command without reading an unrelated root wrapper of the same name", () => {
+    const root = fixture({
+      "vibestack.json": JSON.stringify({ spec: { owners: { worker: { dir: "packages/worker", lang: "ts", stages: { verify: "custom" }, verifyCommand: "bash checks.sh" } } } }),
+      "spec/worker/index.md": "# Worker",
+      "packages/worker/checks.sh": "echo cargo && touch wrote",
+      "checks.sh": "cargo check",
+    });
+    const before = tree(root);
+    expect(requireSupportedProject(root).compatible).toBe(true);
+    expect(tree(root)).toEqual(before);
+  });
+
   it("allows local managed directory aliases, incidental text and custom scripts without running them", () => {
     const root = fixture({
       "package.json": JSON.stringify({ scripts: { check: 'echo "python && cargo run"; node scripts/anchor.js # uv', more: "bash scripts/cargo.sh" } }),
@@ -254,6 +282,25 @@ describe("preflight before writes", () => {
       "vibestack.json": '{"studio":{"check":"MODE=python node scripts/anchor.js"}}',
     });
     fs.symlinkSync("private", path.join(root, ".agents/skills/alias"), "dir");
+    const before = tree(root);
+    expect(requireSupportedProject(root).compatible).toBe(true);
+    expect(tree(root)).toEqual(before);
+  });
+
+  it("ignores inert arguments and follows the invocation directory without running its wrapper", () => {
+    const root = fixture({
+      "package.json": JSON.stringify({ scripts: {
+        check: "bash -lc 'echo cargo'",
+        other: "node --eval 'const text = \"cargo test\"'",
+        more: "npx --yes formatter --label @tauri-apps/cli@2",
+        additional: "pnpm dlx formatter@2 cargo",
+        quoted: "echo \"bash -lc 'cargo test'\""
+      } }),
+      ".github/workflows/check.yml": "steps:\n  - working-directory: tools\n    run: pnpm -C verify exec bash -lc 'bash checks.sh'",
+      "checks.sh": "cargo test",
+      "tools/checks.sh": "cargo check",
+      "tools/verify/checks.sh": "echo cargo && touch wrote",
+    });
     const before = tree(root);
     expect(requireSupportedProject(root).compatible).toBe(true);
     expect(tree(root)).toEqual(before);

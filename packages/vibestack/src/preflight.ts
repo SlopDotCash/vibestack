@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { codeDirs, isExcludedSpecPath, isRecord, loadConfig, OWNER_MANIFEST_FILES, ownerConfigsFor, specOwnerPathsFrom, workspaceGlobs, workspaceMemberDirs } from "./config.ts";
+import { codeDirs, isExcludedSpecPath, isRecord, loadConfig, normalizeDriverCwd, OWNER_MANIFEST_FILES, ownerConfigsFor, specOwnerPathsFrom, workspaceGlobs, workspaceMemberDirs } from "./config.ts";
 
 export const LAST_COMPATIBLE = "0.5.0";
 const pin = "https://github.com/lalalune/vibestack/releases/download/v" + LAST_COMPATIBLE + "/vibestack-" + LAST_COMPATIBLE + ".tgz";
@@ -55,6 +55,7 @@ interface PreflightOptions {
 
 function commandInspector(
   root: string,
+  safe: (rel: string) => fs.Stats | undefined,
   read: (file: string) => string | undefined,
   scan: (file: string, text: string, reason: string, dir: string) => void,
   add: (file: string, area: Area, reason: string, dir: string) => void,
@@ -64,17 +65,20 @@ function commandInspector(
   const inspectedScripts = new Set<string>();
   const command = (file: string, text: string | readonly string[], dir: string, workingDirectory = "") => {
     commands.add(file);
-    const inspectScript = (source: string, body: string) => {
+    const initial = posix(dir, workingDirectory);
+    const inspectScript = (source: string, body: string, base: string) => {
       for (const match of body.matchAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:spawn|execFile|exec|execa|execaCommand)(?:Sync)?\s*\(\s*(['"`])([^'"`\n]+)\1/g)) {
-        if (match[2]) shell(source, match[2]);
+        if (match[2]) shell(source, match[2], base);
       }
     };
-    const inspectCommand = (source: string, args: readonly string[]): void => {
+    const inspectCommand = (source: string, args: readonly string[], cwd = initial): void => {
       let index = 0;
-      let base = posix(dir, workingDirectory);
+      let base = cwd;
+      let runner = false;
       let manager = false;
       while (index < args.length) {
         const current = args[index];
+        if (/^(?:npx|pnpx|bunx|dlx)$/.test(current) || manager && current === "exec") runner = true;
         if (/^(?:npm|pnpm|pnpx|npx)$/.test(current)) manager = true;
         const flag = /^(?:-C|--dir|--prefix|--cwd)(?:=(.+))?$/.exec(current);
         if (flag) {
@@ -88,6 +92,10 @@ function commandInspector(
       }
       if (index >= args.length) return;
       const bin = path.posix.basename(args[index]).replace(/\.exe$/i, "");
+      if (runner) {
+        const spec = /^(@(?:tauri-apps|solana)\/[\w.-]+|@coral-xyz\/anchor)(?:@[^\s/]+)?$|^([\w-]+)@[^\s/]+$/.exec(args[index]);
+        if (spec) scan(source, spec[1] ?? spec[2], "command uses retired tooling", dir);
+      }
       if (/^[\w-]+(?:\.\d+)*$/.test(bin)) scan(source, bin, "command uses retired tooling", dir);
       if (/^(?:vibestack|create-vibestack)(?:@.+)?$/.test(bin)) {
         for (const [, value] of args.slice(index + 1).join(" ").matchAll(/--(?:lang|target|with|example|verify)(?:=| )(\S+)/g))
@@ -98,9 +106,14 @@ function commandInspector(
       const nodeBin = /^(?:node|tsx|ts-node|bun|deno)$/.test(bin);
       if (shellBin || nodeBin) {
         index++;
-        if (shellBin && args[index] === "-c" && args[index + 1]) return shell(source, args[index + 1]);
-        if (nodeBin && args[index] === "-e" && args[index + 1]) return inspectScript(source, args[index + 1]);
-        while (args[index]?.startsWith("-")) index += /^(?:--import|--require|-r|--loader)$/.test(args[index]) ? 2 : 1;
+        while (args[index]?.startsWith("-")) {
+          const flag = args[index++];
+          if (flag === "--") break;
+          if (shellBin && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(flag)) return shell(source, args[index] ?? "", base);
+          if (nodeBin && (flag === "-e" || flag === "--eval")) return inspectScript(source, args[index] ?? "", base);
+          if (nodeBin && flag.startsWith("--eval=")) return inspectScript(source, flag.slice(7).replace(/^([\x27"])(.*)\1$/, "$2"), base);
+          if (/^(?:--import|--require|-r|--loader|--input-type)$/.test(flag) || shellBin && /^-[a-zA-Z]*[oO]$/.test(flag)) index++;
+        }
       }
       const script = args[index];
       if (!script || !/\.(?:[cm]?[jt]s|sh|bash|py|rs)$/.test(script)) return;
@@ -113,25 +126,26 @@ function commandInspector(
       if (nodeBin && /^spec\.(?:js|ts)$/.test(path.basename(rel))) {
         const entry = path.resolve(root, rel);
         if (fs.existsSync(entry) && fs.realpathSync(entry) === path.join(import.meta.dirname, path.basename(rel)))
-          return inspectCommand(source, ["vibestack", ...args.slice(index + 1)]);
+          return inspectCommand(source, ["vibestack", ...args.slice(index + 1)], base);
       }
-      if (path.isAbsolute(script) || rel.split("/").includes("node_modules") || script.split("/").includes("..") || inspectedScripts.has(rel)) return;
-      inspectedScripts.add(rel);
+      const key = JSON.stringify([base, rel]);
+      if (path.isAbsolute(script) || rel.split("/").includes("node_modules") || script.split("/").includes("..") || inspectedScripts.has(key)) return;
+      inspectedScripts.add(key);
       const body = read(rel);
       if (body !== undefined) {
-        if (/\.(?:sh|bash)$/.test(script)) shell(rel, body);
-        else inspectScript(rel, body);
+        if (/\.(?:sh|bash)$/.test(script)) shell(rel, body, base);
+        else inspectScript(rel, body, base);
       }
     };
-    const shell = (source: string, script: string): void => {
+    const shell = (source: string, script: string, base = initial): void => {
       let args: string[] = [];
       for (const [token] of script.matchAll(/#[^\n]*|[;&|\n]|(?:[^\s;&|"'\\]|\\.|"(?:\\.|[^"\\])*"|'[^']*')+/g)) {
         if (/^[;&|\n]/.test(token)) {
-          inspectCommand(source, args);
+          inspectCommand(source, args, base);
           args = [];
         } else if (!token.startsWith("#")) args.push(token.replace(/^(['"])(.*)\1$/, "$2"));
       }
-      inspectCommand(source, args);
+      inspectCommand(source, args, base);
     };
     if (typeof text === "string") shell(file, text);
     else inspectCommand(file, text);
@@ -197,7 +211,43 @@ function commandInspector(
     }
     for (const { script, scopes } of runs) command(file, script, dir, scopes.findLast((s) => s.cwd !== undefined)?.cwd);
   };
-  return { commands, command, workflow };
+  const commandDir = (file: string, value: unknown, dir: string) => {
+    let relative: string;
+    try { relative = normalizeDriverCwd(value, "dir", file); }
+    catch { add(file, "config", "invalid command directory", dir); return; }
+    safe(posix(dir, relative));
+    return relative;
+  };
+  const inspect = (file: string, value: unknown, dir: string, field = "") => {
+    if (field === "declared" && typeof value === "string") { commandDir(file, value, dir); return; }
+    if (Array.isArray(value)) {
+      value.forEach((v, i) => inspect(file + "[" + i + "]", v, dir, field));
+    } else if (isRecord(value)) {
+      const subdir = field === "declared" ? commandDir(file + ".dir", value.dir, dir) : "";
+      if (subdir === undefined) return;
+      const owner = subdir ? posix(dir, subdir) : dir;
+      const declarations = field === "owners" || field === "specOwners";
+      for (const [k, v] of Object.entries(value)) {
+        if (!declarations && field !== "drivers" && (k === "env" || k === "secrets")) continue;
+        const here = file + "." + k;
+        if (field === "drivers" && isRecord(v)) {
+          const cwd = v.cwd === undefined ? "" : commandDir(here + ".cwd", v.cwd, owner);
+          if (cwd !== undefined && typeof v.command === "string") command(here + ".command", v.command, owner, cwd);
+          continue;
+        }
+        if (v === true && ["proptest", "uniffi", "hypothesis"].includes(k)) scan(here, k, "retired generated face", owner);
+        inspect(here, v, owner, declarations ? "declared" : ["drivers", "studio", "commands"].includes(field) ? "command" : k);
+      }
+    } else if (typeof value === "string") {
+      if ((field === "verify" && value === "audit") || (field === "audit" && value === "auto")) {
+        add(file, "evm", "audit requires retired analyzers", dir);
+      }
+      if (["lang", "targets", "types", "tests", "verify", "device", "mode", "preset", "presets", "modules", "template", "runtime"].includes(field))
+        scan(file, value, "retired target or stage", dir);
+      if (["command", "testCommand", "verifyCommand", "setup", "provision", "start"].includes(field)) command(file, value, dir);
+    }
+  };
+  return { commands, command, workflow, inspect };
 }
 
 function hasPythonContract(text: string): boolean {
@@ -282,33 +332,12 @@ export function preflight(directory: string, options: PreflightOptions = {}): Mi
   const scan = (file: string, text: string, reason: string, dir: string) => {
     for (const [area, re] of removed) if (re.test(text)) add(file, area, reason, dir);
   };
-  const { commands, command, workflow } = commandInspector(root, read, scan, add, (from, to) => {
+  const { commands, command, workflow, inspect } = commandInspector(root, safe, read, scan, add, (from, to) => {
     const dir = path.relative(root, path.resolve(root, from, to)).split(path.sep).join("/");
     if (!safe(dir)?.isDirectory()) return;
     inspectDir(dir, true);
     return dir;
   });
-  const inspect = (file: string, value: unknown, dir: string, field = "") => {
-    if (field === "declared" && typeof value === "string") { safe(posix(dir, value)); return; }
-    if (Array.isArray(value)) {
-      value.forEach((v, i) => inspect(file + "[" + i + "]", v, dir, field));
-    } else if (isRecord(value)) {
-      for (const [k, v] of Object.entries(value)) {
-        if (k === "env" || k === "secrets") continue;
-        const here = file + "." + k;
-        if (field === "declared" && k === "dir" && typeof v === "string") safe(posix(dir, v));
-        if (v === true && ["proptest", "uniffi", "hypothesis"].includes(k)) scan(here, k, "retired generated face", dir);
-        inspect(here, v, dir, ["owners", "specOwners"].includes(field) ? "declared" : ["drivers", "studio", "commands"].includes(field) ? "command" : k);
-      }
-    } else if (typeof value === "string") {
-      if ((field === "verify" && value === "audit") || (field === "audit" && value === "auto")) {
-        add(file, "evm", "audit requires retired analyzers", dir);
-      }
-      if (["lang", "targets", "types", "tests", "verify", "device", "mode", "preset", "presets", "modules", "template", "runtime"].includes(field))
-        scan(file, value, "retired target or stage", dir);
-      if (["command", "testCommand", "verifyCommand", "setup", "provision", "start"].includes(field)) command(file, value, dir);
-    }
-  };
   const files = projectFiles(root, safe, add);
   const inspectGenerated = (dir: string, output: string) => files(posix(dir, output), (file) => {
     if (file.startsWith(posix(dir, output + "/proof/")) && file.endsWith(".py.dfy")) add(file, "python", "generated proof at risk of cleanup", dir);

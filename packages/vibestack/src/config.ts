@@ -208,7 +208,7 @@ function normalizeRelativeDir(value: unknown, field: string, source: string): st
   return posix;
 }
 
-function normalizeDriverCwd(value: unknown, field: string, source: string): string {
+export function normalizeDriverCwd(value: unknown, field: string, source: string): string {
   if (typeof value !== "string" || !value.trim() || value.includes("\0")) {
     throw new Error(`${source}: ${field} must be a relative path`);
   }

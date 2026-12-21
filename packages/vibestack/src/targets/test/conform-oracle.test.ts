@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, ownerConfigFor, resolveExternalDrivers } from "../../config.ts";
 import { conformance, shelled, type Machine } from "../../conform.ts";
-import { check, type Driver, type Found, type Oracle } from "../../conformance.ts";
+import { check, replay, type Driver, type Found, type Oracle, type Trace } from "../../conformance.ts";
 import { generate } from "../../gen.ts";
 import { parseIrJson } from "../../gen/types.ts";
 import { publishGen } from "../../units.ts";
@@ -808,6 +808,39 @@ describe("effects at the completion of dispatch and receive", () => {
     delete driver.observeOutput;
     expect((await check(oracle, found, driver)).effects).toBe("not observed");
     await expect(check(oracle, found, driver, opts)).rejects.toThrow(/requires observed effects/);
+    const trace: Trace<Add> = [["a", event], ["a", event]];
+    await replay(oracle, found, driver, trace);
+    await replay(oracle, found, till(), trace, opts);
+    await expect(replay(oracle, found, driver, trace, opts)).rejects.toThrow(/requires observed effects/);
+    await expect(replay(oracle, found, till(), [], opts)).rejects.toThrow(/requires observed effects/);
+    const partial = () => {
+      const once = till();
+      once.observeOutput = () => {
+        delete once.observeOutput;
+        return ["first", "second", "second"];
+      };
+      return once;
+    };
+    expect(await check(oracle, found, partial())).toMatchObject({ effects: "not observed", effectChecks: 1 });
+    await expect(check(oracle, found, partial(), opts)).rejects.toThrow(/requires observed effects/);
+    await expect(replay(oracle, found, partial(), trace, opts)).rejects.toThrow(/requires observed effects/);
+    const droppedReceipts = () => {
+      const once = till();
+      const receipts = once.observeReceipts!;
+      once.observeReceipts = (key) => {
+        delete once.observeReceipts;
+        return receipts(key);
+      };
+      return once;
+    };
+    await expect(check(oracle, found, droppedReceipts(), opts)).rejects.toThrow(/needs a driver with observeReceipts/);
+    await expect(replay(oracle, found, droppedReceipts(), trace, opts)).rejects.toThrow(/needs a driver with observeReceipts/);
+    const error = new Error("observer unavailable");
+    const broken = { ...till(), observeOutput() { throw error; } };
+    await expect(check(oracle, found, broken, opts)).rejects.toBe(error);
+    await expect(replay(oracle, found, broken, trace, opts)).rejects.toBe(error);
+    await expect(check(oracle, found, till("dispatch"), opts)).rejects.toMatchObject({ name: "ConformanceError", trace: [["a", event]] });
+    await expect(replay(oracle, found, till("dispatch"), trace, opts)).rejects.toMatchObject({ name: "ConformanceError", origin: "replay", trace });
     await expect(check(oracle, { ...found, journeys: [] }, { ...till(), receive: undefined }, { ...opts, walks: 0, paths: false })).rejects.toThrow(/requires observed effects/);
   });
 

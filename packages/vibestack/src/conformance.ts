@@ -101,8 +101,8 @@ export interface Options<S, V, E = unknown> {
   paths?: PathStrategy | false;
   /** Optional state abstraction key for model path planning. */
   stateKey?: (state: S) => string;
-  /** For a transition, the effects whose receipts each event of it the spec accepts files, once each; needs `observeReceipts`. */
   effects?: "required";
+  /** For a transition, the effects whose receipts each event of it the spec accepts files, once each; needs `observeReceipts`. */
   receipts?: { readonly [Step in StepOf<E>]?: readonly string[] };
 }
 
@@ -897,7 +897,7 @@ function validateSent<S, E>(oracle: Oracle<S, E>, found: Found<E>, sent: Sent<E>
  * first probe that fails.
  */
 export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, options: Options<S, V, E> = {}) {
-  const { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, observeStep, keys, walks, steps, seed } = runner(oracle, found, driver, options);
+  const { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, effectStatus, observeStep, keys, walks, steps, seed } = runner(oracle, found, driver, options);
   const firstKey = keys[0]!; // runner refuses an empty list of keys
   const ranTraces = new Set<string>();
   const validatedCache = new Map<Sent<E>, { event: E; by: unknown } | string>();
@@ -988,8 +988,7 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     uncovered: knownTransitions.filter((t) => !acceptedTransitions.has(t)),
   };
 
-  const effects = !found.outputShape ? "none" : filed.checked ? "checked" : "not observed";
-  if (options.effects === "required" && effects !== "checked") throw new Error(`conformance requires observed effects, got ${effects}`);
+  const effects = effectStatus();
   return {
     plans: executedPlans,
     journeys: found.journeys.length,
@@ -1012,8 +1011,10 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
 export async function replay<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, trace: Trace<E>, options: Options<S, V, E> = {}, from = "a saved trace") {
   const gone = trace.find(([, { by, ...event }]) => oracle.parseEvent(event) === undefined || (found.sender ? oracle.parseSender?.(by) === undefined : by !== undefined));
   if (gone) throw new Error(`the spec has outgrown ${from}: ${show(gone[1])} is not one of its events now; bring the trace up to date, or delete it`);
-  const why = await runner(oracle, found, driver, options).differ(trace);
+  const { differ, effectStatus } = runner(oracle, found, driver, options);
+  const why = await differ(trace);
   if (why) throw new ConformanceError(`conformance to ${found.source}: ${from}, replayed, ${trace.length} events:\n${lines(trace)}\n${why}`, trace, options.seed ?? 1, "replay");
+  effectStatus();
 }
 
 /**
@@ -1078,7 +1079,12 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
   /** The effects each accepted event of the transition `step` files, by `options.receipts`; an own name alone, so a transition named as one of Object's members has none. */
   const filesOf = (step: string) => wanted && Object.hasOwn(wanted, step) ? wanted[step] : undefined;
   const seen = new Set<string>();
-  const filed = { count: 0, checked: 0 };
+  const filed = { count: 0, checked: 0, events: 0 };
+  const effectStatus = () => {
+    const status = !found.outputShape ? "none" : filed.checked > 0 && filed.checked === filed.events ? "checked" : "not observed";
+    if (options.effects === "required" && status !== "checked") throw new Error("conformance requires observed effects, got " + status);
+    return status;
+  };
   const outcomes = new Set<Outcome>();
   const acceptedTransitions = new Set<string>();
   const refusedTransitions = new Set<string>();
@@ -1094,6 +1100,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
       outcomes.add(did);
       (allowed ? acceptedTransitions : refusedTransitions).add(eventTypeOf(event));
     }
+    filed.events++;
     if (driver.observeOutput) {
       const actual = await driver.observeOutput(key);
       const shape = found.outputShape ?? { list: "scalar" };
@@ -1108,7 +1115,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
       if (problem) return problem;
       if (kind === "malformed" && receipts.length) return "malformed input filed receipts";
       filed.count += receipts.length;
-    }
+    } else if (wanted) throw new Error("conformance receipts needs a driver with observeReceipts");
     if (after !== before) {
       model.set(key, after);
       expectedCanonical.delete(key);
@@ -1165,7 +1172,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
     throw new ConformanceError(`conformance to ${found.source}: ${what}, shrunk to ${trace.length} events:\n${lines(trace)}\n${why ?? await differ(trace)}`, trace, seed, what);
   };
 
-  return { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, observeStep, keys, walks, steps, seed };
+  return { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, effectStatus, observeStep, keys, walks, steps, seed };
 }
 
 export type ComparisonShape = "scalar" | { set: ComparisonShape } | { list: ComparisonShape } | { map: ComparisonShape } | { fields: Record<string, ComparisonShape> } | { variants: Record<string, ComparisonShape> };
