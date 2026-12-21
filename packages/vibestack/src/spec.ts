@@ -289,9 +289,12 @@ if (!command) {
     if (files.length !== 1) await printUsageError();
     else try {
       const { englishSpec } = await import("./formal-rules.ts");
-      const { authoredSpecs } = await import("./projection.ts");
+      const { localText } = await import("./projection.ts");
+      const { specFiles } = await import("./parse.ts");
       const file = files[0];
-      process.stdout.write(englishSpec(file, authoredSpecs(fs.realpathSync("."), file)[file]));
+      const root = fs.realpathSync(".");
+      if (!specFiles(root).includes(file)) throw new Error("select a local spec file");
+      process.stdout.write(englishSpec(file, localText(root, file)));
     } catch (e) {
       console.error((e as Error).message);
       process.exitCode = 1;

@@ -97,10 +97,9 @@ export async function runModel<O extends Oracle<any, any>, Ctx>(
   if (!options.events.length) {
     throw new Error("Model test requires at least one event");
   }
-  const transitionNames = [...Object.keys(adapter.events), ...Object.keys(oracle.adapter_rules?.transitions ?? {})];
   const plan = planModel<S, E>(oracle as Oracle<S, E>, options.events as readonly Sent<E>[], options.shape ?? "scalar", {
     ...options,
-    transitions: options.transitions ?? transitionNames,
+    transitions: [...Object.keys(adapter.events), ...(options.transitions ?? [])],
   });
 
   const origin = (event: string) => transitionOrigin(oracle.adapter_rules, event);

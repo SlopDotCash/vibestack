@@ -243,6 +243,9 @@ describe("model-based testing", () => {
     expect(planModel(linked, [{ type: "open" }]).coverage.transitions.uncovered).toEqual(["close"]);
     await expect(runModel(linked, noopDoorAdapter, { events: [{ type: "open" }], assertCoverage: true }))
       .rejects.toThrow('close [spec/door.md, "Story: Doors / Close"]');
+    expect(planModel(linked, [{ type: "open" }], "scalar", { transitions: ["open"] }).coverage.transitions.uncovered).toEqual(["close"]);
+    await expect(runModel(linked, noopDoorAdapter, { events: [{ type: "open" }], transitions: ["open"], assertCoverage: true }))
+      .rejects.toThrow('close [spec/door.md, "Story: Doors / Close"], lock, unlock');
     await expect(runModel(linked, { ...noopDoorAdapter, events: {
       ...noopDoorAdapter.events, open: () => { throw new Error("stuck"); },
     } }, { events: doorEvents })).rejects.toThrow('[spec/door.md, "Story: Doors / Open"]');

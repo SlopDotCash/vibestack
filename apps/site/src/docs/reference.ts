@@ -341,13 +341,30 @@ function models(tree: Sources, dir: string, prefix: string, context?: ReferenceC
 
 type IndexedSymbols = Map<ts.Symbol, { entry: Declaration; nodes: ts.Node[] }>;
 
+function indexedSources(program: ts.Program, tree: Sources, outputs: Map<string, Emission>, files: ReferenceManifest["files"]) {
+  type Mapped = { file: ts.SourceFile; name: string; output?: Emission; scope?: string };
+  const names = new Map<ts.SourceFile, string>();
+  const sources: Mapped[] = [];
+  const nested: Mapped[] = [];
+  for (const file of program.getSourceFiles()) {
+    const key = relative(tree, file.fileName);
+    const output = outputs.get(key);
+    const name = output?.file ?? key;
+    names.set(file, name);
+    if (!files[name] || output && !key.endsWith(".d.ts")) continue;
+    if (output && key !== name + ".d.ts") nested.push({ file, name, output, scope: key.slice(name.length + 1, -5) });
+    else sources.push({ file, name, output });
+  }
+  return { sources: sources.concat(nested), originFile: (file: ts.SourceFile) => names.get(file) ?? relative(tree, file.fileName) };
+}
+
 function bindImplementations(root: string, program: ts.Program, outputs: Map<string, Emission>, items: IndexedSymbols) {
   const checker = program.getTypeChecker();
   const implementations = new Map<ts.Symbol, Declaration>();
   for (const [key, output] of outputs) {
-    if (key !== output.file + ".js") continue;
+    if (!key.endsWith(".js")) continue;
     const js = program.getSourceFile(path.join(root, key));
-    const types = program.getSourceFile(path.join(root, output.file + ".d.ts"));
+    const types = program.getSourceFile(path.join(root, key.slice(0, -3) + ".d.ts"));
     const module = js && checker.getSymbolAtLocation(js);
     const api = types && checker.getSymbolAtLocation(types);
     if (!module || !api) continue;
@@ -515,23 +532,15 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
   const checker = program.getTypeChecker();
   const items: IndexedSymbols = new Map();
   const aliases: { file: string; alias: ts.Symbol; target: ts.Symbol }[] = [];
-  const names = new Map(program.getSourceFiles().map((file) => {
-    const key = relative(tree, file.fileName);
-    return [file, outputs.get(key)?.file ?? key];
-  }));
-  const originFile = (file: ts.SourceFile) => names.get(file) ?? relative(tree, file.fileName);
+  const { sources, originFile } = indexedSources(program, tree, outputs, files);
   for (const diagnostic of program.getSyntacticDiagnostics()) {
     const file = diagnostic.file;
     if (file && !include(originFile(file))) continue;
     diagnostics.push({ file: file ? originFile(file) : ".", severity: "error", code: "TS" + diagnostic.code,
       text: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n") });
   }
-  for (const file of program.getSourceFiles()) {
-    const key = relative(tree, file.fileName);
-    const output = outputs.get(key);
-    if (output && key !== output.file + ".d.ts") continue;
-    const name = originFile(file);
-    if (!files[name] || !include(name)) continue;
+  for (const { file, name, output, scope } of sources) {
+    if (!include(name)) continue;
     for (const node of file.statements) {
       if (!ts.isExportDeclaration(node) || node.exportClause || !node.moduleSpecifier || checker.getSymbolAtLocation(node.moduleSpecifier)) continue;
       diagnostics.push({ file: name, line: span(node, output)?.line, severity: "warning", code: "alias",
@@ -545,7 +554,10 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
     for (const item of module ? checker.getExportsOfModule(module) : ambient) {
       const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
       const own = symbol.declarations?.filter((d) => originFile(d.getSourceFile()) === name) ?? [];
-      if (!own.length || items.has(symbol)) { aliases.push({ file: name, alias: item, target: symbol }); continue; }
+      if (!own.length || items.has(symbol)) {
+        if (!scope) aliases.push({ file: name, alias: item, target: symbol });
+        continue;
+      }
       const node = own[0];
       const at = span(node, outputs.get(relative(tree, node.getSourceFile().fileName)));
       if (!at) {
@@ -553,9 +565,10 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
         continue;
       }
       const sig = signature(node, checker);
-      const contracts = annotations(node).concat(bindings.get(name + "#" + item.name) ?? []);
       const ambientOwner = ts.findAncestor(node, ts.isModuleDeclaration);
-      const qualified = ambientOwner && ts.isStringLiteral(ambientOwner.name) ? ambientOwner.name.text + "." + item.name : item.name;
+      const prefix = scope ?? (ambientOwner && ts.isStringLiteral(ambientOwner.name) ? ambientOwner.name.text : "");
+      const qualified = prefix ? prefix + "." + item.name : item.name;
+      const contracts = annotations(node).concat(bindings.get(name + "#" + qualified) ?? []);
       const entry = declare(qualified, sig.startsWith("service ") ? "Service" : ts.SyntaxKind[node.kind], source(name, at.line, at.end), sig, contracts);
       if (isVibe.test(name) || name.endsWith(".tsx")) {
         const summary = ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim();

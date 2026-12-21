@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Alert, Button, Input, Textarea, cn, focusRing } from "@repo/ui";
 import type { Outline, Rule, Story } from "../../gen/outline.ts";
-import { itemsOf, nodeId, nodesOfOutline, ruleKey, storyKey, textBody } from "../markdown.ts";
+import { itemsOf, ruleItems, nodeId, nodesOfOutline, ruleKey, storyKey, textBody } from "../markdown.ts";
 import type { RuleMeta, RuleRole, SpecModelGraph, StoryMeta } from "../graph.ts";
 import type { Component } from "../../../vibestack/src/stories/emit.ts";
 import { ROLE_GLYPH_META } from "./componentsModel.ts";
@@ -347,15 +347,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
   const density = useStudioSelector(() => S.density);
   const activePeek = useStudioSelector(() => (S.peekComponent && ruleMeta?.components.some((c) => c.name === S.peekComponent) ? S.peekComponent : undefined));
   const [mark, label] = markOf(changed, fails, review);
-  const items = useMemo(() => {
-    const seen = new Map<string, number>();
-    return itemsOf(rule.body).map((item) => {
-      const base = `${item.language ?? (item.quint ? "q" : "p")}:${item.text}`;
-      const count = seen.get(base) ?? 0;
-      seen.set(base, count + 1);
-      return { ...item, key: count === 0 ? base : `${base}#${count}` };
-    });
-  }, [rule.body]);
+  const items = useMemo(() => ruleItems(rule.body), [rule.body]);
   const drag = useDrag(id, "rule", (k) => k === "rule");
   const unique = soleHeading(story.rules.map((x) => x.title.trim()), rule.title.trim());
   const visibleItems = showBody ? items : items.filter((i) => !i.quint && density === "prose");

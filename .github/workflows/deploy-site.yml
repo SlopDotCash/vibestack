@@ -62,6 +62,7 @@ jobs:
           for project in examples/assistant examples/dashboard examples/fullstack; do
             (cd "$project" && pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts)
           done
+          (cd examples/everything-dev && pnpm install --frozen-lockfile --ignore-scripts)
           pnpm --filter @repo/site reference
       - name: Build vibestack toolchain and marketing site
         run: pnpm turbo run build typecheck --filter=@repo/site...

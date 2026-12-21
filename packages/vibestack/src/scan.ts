@@ -2,7 +2,7 @@
 
 /** What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose. */
 export function englishFence(line: string): { language: "formal" | "rules"; extra: boolean } | undefined {
-  const match = /^\s*(?:`{3,}|~{3,})\s*(formal|rules)\b(.*)$/.exec(line);
+  const match = /^\s*(?:`{3,}|~{3,})\s*(formal|rules)(?=\s|$)(.*)$/.exec(line);
   if (!match) return undefined;
   return { language: match[1] === "formal" ? "formal" : "rules", extra: !!match[2].trim() };
 }

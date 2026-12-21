@@ -935,6 +935,10 @@ describe("qa CLI commands", () => {
     for (const send of [
       '{...send({ type: "ready" })}',
       'onClick={() => machine.dispatch({ type: "ready" } as const)}',
+      'onClick={() => send({ type: "ready" })} onFocus={() => focus()}',
+      'onClick={() => send({ type: "ready" })} {...{ title: "Create", onBlur: () => blur() }}',
+      '{...{ onClick: () => send({ type: "ready" }), ...{ onFocus: () => focus() } }}',
+      '{...attrs} onClick={() => send({ type: "ready" })}',
       'onClick={() => { void callRpc(role, { type: "ready" }); }}',
       'onSubmit={async () => await model.send({ type: "ready" })}',
     ]) {
@@ -952,6 +956,11 @@ describe("qa CLI commands", () => {
     expect(JSON.parse((await trace()).stdout).problems.join(" ")).toContain('dispatches "canCreate" but data-quint is missing');
     for (const dynamic of ['onClick={() => send({ type: "ready", ...data })}', 'onClick={() => send(payload)}',
       'onClick={() => send({ type: "ready", ...{ [key]: "canCreate" } })}', '{...send({ type: "ready" })} onClick={another}',
+      'onClick={() => send({ type: "ready" })} {...attrs}',
+      'onClick={() => send({ type: "ready" })} {...{ onClick: another }}',
+      'onClick={() => send({ type: "ready" })} {...{ [key]: another }}',
+      'onClick={() => send({ type: "ready" })} onFocus={() => send(payload)}',
+      'onClick={() => send({ type: "ready" })} onFocus={() => send({ type: "canCreate" })}',
       'onClick={() => log({ type: "ready" })}', 'onClick={() => { send({ type: "ready" }); send({ type: "canCreate" }); }}']) {
       link(dynamic);
       const unresolved = JSON.parse((await trace()).stdout);

@@ -60,6 +60,18 @@ it("pins compiler declarations, contracts and owner-specific test references wit
   expect(route.dependencies).toContain("packages/vibestack/src/std/kinds/endpoint.md#Method");
   expect(route.dependencies).toContain("packages/vibestack/src/std/machine.md#MachineRef");
   const balance = get(order + "src/ledger.ts#balance");
+  const memory = get(order + "src/app.vibe#OrderBookMemory");
+  for (const name of ["balance", "replay"]) {
+    const adapter = get(order + "src/app.vibe#ledger." + name);
+    const target = get(order + "src/ledger.ts#" + name);
+    expect(memory.dependencies).toContain(adapter.id);
+    expect(adapter.dependencies).toContain(target.id);
+    expect(target.consumers).toContain(adapter.id);
+    const lines = readFileSync(path.resolve(import.meta.dirname, "../../..", adapter.source.file), "utf8").split("\n");
+    expect(lines[adapter.source.line - 1]).toContain("export function " + name + "(");
+  }
+  expect(get("examples/fullstack/test/served.vibe#served").dependencies).toContain("examples/fullstack/test/served.vibe#node.makeControl");
+  expect(get("examples/fullstack/src/server.vibe#listening").name).toBe("listening");
   expect(balance.contracts).toContain("requires inv(order)");
   expect(balance.contracts.filter((clause) => clause.startsWith("ensures "))).toHaveLength(3);
   expect(get(order + "src/ledger.ts#replay").contracts).toContain("invariant inv(order)");

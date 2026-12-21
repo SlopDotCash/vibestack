@@ -113,6 +113,16 @@ export function itemsOf(body: string): Item[] {
   return items.map((i) => ({ ...i, text: i.quint ? i.text.replace(/\s+$/, "") : i.text.trim() })).filter((i) => i.text);
 }
 
+export function ruleItems(body: string) {
+  const seen = new Map<string, number>();
+  return itemsOf(body).map((item) => {
+    const base = `${item.language ?? (item.quint ? "q" : "p")}:${item.text}`;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    return { ...item, key: count === 0 ? base : `${base}#${count}` };
+  });
+}
+
 const fenceFor = (code: string) => "`".repeat(Math.max(3, ...(code.match(/`{3,}/g) ?? []).map((m) => m.length + 1)));
 /** A rule's body from its items: one blank line around each, prose trimmed, empty items dropped. */
 export const bodyOf = (items: Item[]) => items.filter((i) => i.text.trim()).map((i) => {

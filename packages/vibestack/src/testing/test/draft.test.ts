@@ -5,7 +5,7 @@ import { exec } from "../../run.ts";
 import { englishSpec, ruleTokens } from "../../formal-rules.ts";
 import { comparisonReferences, parseSpec } from "../../parse.ts";
 import { describe, expect, it } from "vitest";
-import { draftContext, draftRequest, reviewDraft, showDraft } from "../../draft.ts";
+import { draftContext, draftRequest, draftSource, reviewDraft, showDraft } from "../../draft.ts";
 import { offlineProposal } from "../../propose.ts";
 import { checkout, payment } from "./fixture/payment.ts";
 
@@ -39,6 +39,9 @@ const read = (proposal: unknown, ctx = context()) => {
 
 describe("drafting controlled English from a prose-only rule", () => {
   it("discloses only the submitted words and local types and binds the reply to the source and selection", () => {
+    const mixed = voting.replace("# Votes\r\n", "# Votes\n");
+    const inserted = draftSource(context("", mixed), vote().sentences);
+    expect(inserted).toBe(mixed.replace(words, words + "\r\n\r\n```formal\r\n" + vote().sentences.join("\r\n") + "\r\n```"));
     const ctx = context("Use this wording.");
     const request = draftRequest(ctx);
     expect(request.dictionary).toEqual({
@@ -171,8 +174,28 @@ describe("the English source of a machine", () => {
       expect(() => rule(bad)).toThrow(/index\.md:[56]:/);
     expect(() => rule("Value n equals 2.\n```\n```quint\npure val m = 1")).toThrow("one language");
     expect(() => englishSpec(file, voting.replace("votes: List", "votes:List"))).toThrow(/unsupported|preserve/);
+    for (const name of ["rules-example", "rules.json", "rules:sample"]) {
+      const text = "~~~" + name + "\nexample text\n~~~\n" + voting;
+      expect(parseSpec("", file, text).code).toBe(parseSpec("", file, voting).code);
+    }
+    expect(() => parseSpec("", file, "~~~rules extra\nValue n equals 1.\n~~~")).toThrow("bare rules");
     expect(englishSpec(file, "~~~text\n```quint\n~~~")).toBe("~~~text\n```quint\n~~~");
   });
+
+  it("converts one selected spec even when a rule tells users not to edit", async () => {
+    using dir = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "english-source-"));
+    fs.mkdirSync(path.join(dir.path, "spec"));
+    const text = voting.replace("type Ballot", 'pure val warning = "Do not edit"\ntype Ballot');
+    fs.writeFileSync(path.join(dir.path, file), text);
+    fs.writeFileSync(path.join(dir.path, "spec/other.md"), Buffer.from([255]));
+    const cli = path.resolve(import.meta.dirname, "../../spec.ts");
+    const run = (selected: string) => exec(process.execPath, [cli, "english", selected], dir.path, undefined, "");
+    const result = await run(file);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(englishSpec(file, text));
+    expect((await run("spec/../" + file)).status).toBe(1);
+    expect(fs.readFileSync(path.join(dir.path, file), "utf8")).toBe(text);
+  }, 30_000);
 
   it("writes only a checked draft for the exact saved words and leaves approval untouched", async () => {
     using dir = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "draft-source-"));

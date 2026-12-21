@@ -96,9 +96,12 @@ export function draftRequest(ctx: Context) {
 }
 
 export function draftSource(ctx: Context, sentences: string[]) {
-  const lines = plainText(ctx.file, ctx.source).split("\n");
-  lines.splice(ctx.end, 0, "", "```formal", ...sentences, "```");
-  return lines.join(ctx.source.includes("\r\n") ? "\r\n" : "\n");
+  const lines = ctx.source.split("\n");
+  const last = ctx.end - 1;
+  const newline = lines[last].endsWith("\r") || (ctx.end === lines.length && lines[last - 1]?.endsWith("\r")) ? "\r\n" : "\n";
+  const block = ["", "```formal", ...sentences, "```"].join(newline);
+  lines[last] = lines[last].replace(/\r?$/, (suffix) => newline + block + suffix);
+  return lines.join("\n");
 }
 
 export async function reviewDraft(ctx: Context, raw: string, origin: Origin) {

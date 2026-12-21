@@ -138,7 +138,7 @@ export function transitionOrigin(rules: Oracle<unknown, unknown>["adapter_rules"
 }
 
 function transitionNames<S, E>(oracle: Oracle<S, E>, explicit: readonly string[] | undefined, events: string[]) {
-  return [...new Set([...(explicit ?? Object.keys(oracle.adapter_rules?.transitions ?? {})), ...events])].sort(compareText);
+  return [...new Set([...Object.keys(oracle.adapter_rules?.transitions ?? {}), ...(explicit ?? []), ...events])].sort(compareText);
 }
 
 /**

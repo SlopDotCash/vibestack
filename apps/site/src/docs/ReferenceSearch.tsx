@@ -55,7 +55,7 @@ export function ReferenceSearch({ letters }: { readonly letters: readonly string
           {matches.slice(0, 12).map((item) => (
             <li key={item.path}>
               <a className={cn(focusRing, "block rounded-md px-3 py-2 hover:bg-accent")} href={item.path}>
-                <span className="font-medium">{item.label}</span>
+                <span className="font-medium">{item.label}</span>{" "}
                 <span className="ml-2 text-xs text-muted-foreground">{item.kind}</span>
                 <span className="block font-mono text-xs text-muted-foreground">{item.from}</span>
               </a>

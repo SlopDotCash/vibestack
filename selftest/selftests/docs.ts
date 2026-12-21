@@ -924,8 +924,17 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   test("the site deploys when a repository file it renders changes", () => {
     const inputs: string[] = JSON.parse(read("turbo.json")).tasks["@repo/site#repository"].inputs;
     const sources = inputs.filter((input) => !input.startsWith("!")).map((input) => input.replace("$TURBO_ROOT$/", ""));
-    const on = parseDocument(read(".github/workflows/deploy-site.yml")).toJS().on;
+    const { on, jobs } = parseDocument(read(".github/workflows/deploy-site.yml")).toJS();
     assert.deepEqual(["push", "pull_request"].map((event) => sources.filter((source) => !on[event].paths.includes(source))), [[], []]);
+    const reference = "pnpm --filter @repo/site reference";
+    const steps: { run?: string }[] = jobs.verify.steps;
+    const setup = steps.find(({ run }) => run?.includes(reference))?.run?.split(reference)[0];
+    assert.ok(setup);
+    const owners = exampleNames(project).filter((name) => name !== "order" && fs.existsSync(path.join(project, EXAMPLES, name, "pnpm-lock.yaml")));
+    assert.deepEqual([...setup.matchAll(/\bexamples\/([\w-]+)/g)].map(([, name]) => name).sort(), owners);
+    for (const name of owners) if (fs.existsSync(path.join(project, EXAMPLES, name, "pnpm-workspace.yaml"))) {
+      assert.ok(setup.includes(`(cd examples/${name} && pnpm install --frozen-lockfile --ignore-scripts)`), name + " needs its own workspace install before reference extraction");
+    }
   });
 
   test("closed PR verification retires on every CI target branch", () => {

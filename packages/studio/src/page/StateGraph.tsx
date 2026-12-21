@@ -2,7 +2,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Button, EmptyState, Input, Label, cn, focusRing } from "@repo/ui";
 import type { GraphEdge, GraphNode, SimResult, SpecModelGraph } from "../graph.ts";
-import { itemsOf, ruleKey } from "../markdown.ts";
+import { ruleItems, ruleKey } from "../markdown.ts";
 import { cap, formatStateValue, transitionNameFromGuard, useModelSim } from "./componentsModel.ts";
 import { S, addRuleFromGraph, clip, reveal, type Working } from "./studio.ts";
 import { CollapsibleSection, Icon, IconButton, InspectorToggle, Markdown, Reading, Tooltip } from "./text.tsx";
@@ -845,11 +845,11 @@ function evaluateGuardClause(
   return { status: "unknown", label: "" };
 }
 
-function ruleItems(spec: Working, key: string) {
+function itemsFor(spec: Working, key: string) {
   for (const story of spec.outline.stories) {
     for (const rule of story.rules) {
       if (ruleKey(story.title, rule.title) === key) {
-        return itemsOf(rule.body);
+        return ruleItems(rule.body);
       }
     }
   }
@@ -997,7 +997,7 @@ function ComposerShell({
 function EdgeInspector({ spec, graph, edge, sim }: { spec: Working; graph: SpecModelGraph; edge: GraphEdge; sim: SimState }) {
   const fromLabel = graph.nodes.find((n) => n.id === edge.from)?.label ?? edge.from;
   const toLabel = graph.nodes.find((n) => n.id === edge.to)?.label ?? edge.to;
-  const items = ruleItems(spec, edge.ruleKey);
+  const items = itemsFor(spec, edge.ruleKey);
   const prose = items.filter((i) => !i.quint).map((i) => i.text).join("\n\n");
   const simEv = sim.kind === "ready" ? sim.data.enabledEvents?.find((e) => e.name === edge.name) : undefined;
   const clauses = edge.guardExpr
@@ -1080,8 +1080,8 @@ function EdgeInspector({ spec, graph, edge, sim }: { spec: Working; graph: SpecM
       )}
 
       <InspectorSection label="Rule">
-        {items.filter((i) => i.quint).map((i, index) => (
-          <Reading key={index} source={i.text} legacy={!i.language} related={graph.rules[edge.ruleKey]?.related} />
+        {items.filter((i) => i.quint).map((i) => (
+          <Reading key={i.key} source={i.text} legacy={!i.language} related={graph.rules[edge.ruleKey]?.related} />
         ))}
       </InspectorSection>
 
