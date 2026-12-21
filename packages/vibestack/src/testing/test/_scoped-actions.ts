@@ -36,7 +36,7 @@ export const actions = [
 type Fixture = typeof actions[number];
 
 export function migrateAction(text: string, [, , guard, id, body]: Fixture) {
-  const start = text.indexOf("```quint\npure def " + guard + "(");
+  const start = text.indexOf("```rules\nCheck " + guard + "(");
   const end = text.indexOf("```", start + 8);
   if (start < 0 || end <= start) throw new Error("missing source for " + id);
   const block = ["```formal", "Rule " + id + " version 2.", ...body, "Emit nothing.", "On refusal keep all and emit nothing.", ""];

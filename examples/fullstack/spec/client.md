@@ -16,14 +16,14 @@ uses to recognise a retry. `made` counts the edits the client has numbered.
 The client also holds whether it is online, and `refusals` counts the
 refusals it was told of.
 
-```quint
-import todo.* from "./todo"
+```rules
+Use all of todo from "./todo".
 
-type Pending = { seq: int, op: Op }
-type Client = {
-  confirmed: List[Todo],
-  seen: int, pending: List[Pending], online: bool, made: int, refusals: int,
-}
+Record Pending has seq of integer, op of Op.
+Kind Client means {
+  confirmed of List[Todo],
+  seen of integer, pending of List[Pending], online of boolean, made of integer, refusals of integer,
+}.
 ```
 
 ### A new client is online, has seen version 0 and has nothing queued
@@ -31,9 +31,9 @@ type Client = {
 Its confirmed copy is empty, and it has numbered no edits and been told of no
 refusals.
 
-```quint
-pure val initial: Client =
-  { confirmed: List(), seen: 0, pending: List(), online: true, made: 0, refusals: 0 }
+```rules
+Value initial of Client equals
+  { confirmed set to List(), seen set to 0, pending set to List(), online set to true, made set to 0, refusals set to 0 }.
 ```
 
 ### What the simulator tries
@@ -42,23 +42,23 @@ Five edits, the first versions and sequence numbers, a few lists the server
 might send, a few queues, and for the laws a new client and one with an edit
 queued.
 
-```quint
-pure val opValues =
-  Set(Create({ id: "x", title: "milk" }))
-    .union(Set(Create({ id: "y", title: "" })))
-    .union(Set(SetDone({ id: "x", done: true })))
-    .union(Set(Rename({ id: "x", title: "eggs" })))
-    .union(Set(Remove({ id: "x" })))
-pure val cValues =
-  Set(initial).union(Set({ ...initial, made: 2, seen: 1, pending: List({ seq: 2, op: SetDone({ id: "x", done: true }) }) }))
-pure val seqValues = Set(1, 2, 3)
-pure val versionValues = Set(0, 1, 2, 3)
-pure val todosValues =
-  Set(List()).union(Set(List({ id: "x", title: "milk", done: false, deleted: false })))
-    .union(Set(List({ id: "x", title: "milk", done: true, deleted: false }, { id: "y", title: "eggs", done: false, deleted: true })))
-pure val psValues =
-  Set(List()).union(Set(List({ seq: 1, op: Create({ id: "x", title: "milk" }) })))
-    .union(Set(List({ seq: 1, op: Create({ id: "x", title: "milk" }) }, { seq: 2, op: Remove({ id: "x" }) })))
+```rules
+Value opValues equals
+  Set(Create({ id set to "x", title set to "milk" }))
+    .union(Set(Create({ id set to "y", title set to "" })))
+    .union(Set(SetDone({ id set to "x", done set to true })))
+    .union(Set(Rename({ id set to "x", title set to "eggs" })))
+    .union(Set(Remove({ id set to "x" }))).
+Value cValues equals
+  Set(initial).union(Set({ copy of initial, made set to 2, seen set to 1, pending set to List({ seq set to 2, op set to SetDone({ id set to "x", done set to true }) }) })).
+Value seqValues equals Set(1, 2, 3).
+Value versionValues equals Set(0, 1, 2, 3).
+Value todosValues equals
+  Set(List()).union(Set(List({ id set to "x", title set to "milk", done set to false, deleted set to false })))
+    .union(Set(List({ id set to "x", title set to "milk", done set to true, deleted set to false }, { id set to "y", title set to "eggs", done set to false, deleted set to true }))).
+Value psValues equals
+  Set(List()).union(Set(List({ seq set to 1, op set to Create({ id set to "x", title set to "milk" }) })))
+    .union(Set(List({ seq set to 1, op set to Create({ id set to "x", title set to "milk" }) }, { seq set to 2, op set to Remove({ id set to "x" }) }))).
 ```
 
 ## Story: Edit the list in the browser
@@ -77,27 +77,27 @@ server answers, even if the tab is offline.
 
 A removed to-do is not shown.
 
-```quint
-pure def view(c: Client): List[Todo] = c.pending.foldl(c.confirmed, (acc, p) => applyOp(acc, p.op))
-pure def visible(c: Client): List[Todo] = view(c).select(t => not(t.deleted))
+```rules
+Compute view(c of Client) returning List[Todo] using c.pending.foldl(c.confirmed, (acc, p) gives applyOp(acc, p.op)).
+Compute visible(c of Client) returning List[Todo] using view(c).select(t gives not(t.deleted)).
 ```
 
 ### An edit the user makes is checked against what they see, numbered and queued
 
-```quint
-pure def canQueue(c: Client, op: Op): bool = opAllowed(view(c), op)
-pure def queue(c: Client, op: Op): Client =
-  { ...c, made: c.made + 1, pending: c.pending.append({ seq: c.made + 1, op: op }) }
+```rules
+Check canQueue(c of Client, op of Op) when opAllowed(view(c), op).
+Compute queue(c of Client, op of Op) returning Client using
+  { copy of c, made set to c.made plus 1, pending set to c.pending.append({ seq set to c.made plus 1, op set to op }) }.
 ```
 
 ### Every queued edit was numbered here, and no two share a number
 
-```quint
-pure def alwaysEveryQueuedEditWasNumberedHere(c: Client): bool =
-  c.pending.every(p => p.seq >= 1 and p.seq <= c.made)
+```rules
+Check alwaysEveryQueuedEditWasNumberedHere(c of Client) when
+  c.pending.every(p gives p.seq is at least 1 and p.seq is at most c.made).
 
-pure def alwaysQueuedEditsHaveDistinctNumbers(c: Client): bool =
-  c.pending.every(p => c.pending.select(q => q.seq == p.seq).length() == 1)
+Check alwaysQueuedEditsHaveDistinctNumbers(c of Client) when
+  c.pending.every(p gives c.pending.select(q gives q.seq is p.seq).length() is 1).
 ```
 
 ### The count of numbered edits is never negative
@@ -105,8 +105,8 @@ pure def alwaysQueuedEditsHaveDistinctNumbers(c: Client): bool =
 Discovered by the proof: nothing said so, and a client whose count was
 negative would give its next edit a number below 1.
 
-```quint
-pure def alwaysTheEditCountIsNotNegative(c: Client): bool = c.made >= 0
+```rules
+Check alwaysTheEditCountIsNotNegative(c of Client) when c.made is at least 0.
 ```
 
 ### A tab can go offline and back online, and queue edits while offline
@@ -115,20 +115,20 @@ Whether an edit is allowed never depends on being online: offline, an edit
 is allowed exactly when it would be online, and it joins the queue of a
 client that stays offline.
 
-```quint
-pure def canGoOffline(c: Client): bool = c.online
-pure def goOffline(c: Client): Client = { ...c, online: false }
-pure def canGoOnline(c: Client): bool = not(c.online)
-pure def goOnline(c: Client): Client = { ...c, online: true }
+```rules
+Check canGoOffline(c of Client) when c.online.
+Compute goOffline(c of Client) returning Client using { copy of c, online set to false }.
+Check canGoOnline(c of Client) when not(c.online).
+Compute goOnline(c of Client) returning Client using { copy of c, online set to true }.
 
-pure def sometimesQueuedWhileOffline(c: Client): bool = not(c.online) and c.pending.length() >= 2
+Check sometimesQueuedWhileOffline(c of Client) when not(c.online) and c.pending.length() is at least 2.
 
-pure def lawAnEditIsAllowedOfflineExactlyWhenOnline(c: Client, op: Op): bool =
-  canQueue({ ...c, online: false }, op) iff canQueue({ ...c, online: true }, op)
+Check lawAnEditIsAllowedOfflineExactlyWhenOnline(c of Client, op of Op) when
+  canQueue({ copy of c, online set to false }, op) iff canQueue({ copy of c, online set to true }, op).
 
-pure def lawAnOfflineEditJoinsTheQueue(c: Client, op: Op): bool =
-  val after = queue({ ...c, online: false }, op)
-  not(after.online) and after.pending.length() == c.pending.length() + 1
+Check lawAnOfflineEditJoinsTheQueue(c of Client, op of Op) when
+  Let after be queue({ copy of c, online set to false }, op)
+  not(after.online) and after.pending.length() is c.pending.length() plus 1.
 ```
 
 ## Story: Hear back from the server
@@ -146,32 +146,32 @@ cannot raise the refusal count a second time.
 
 The server answers an edit, accepted or refused, with the list as it now is.
 
-```quint
-pure def without(ps: List[Pending], seq: int): List[Pending] = ps.select(p => p.seq != seq)
-pure def waiting(c: Client, seq: int): bool = c.pending.some(p => p.seq == seq)
+```rules
+Compute without(ps of List[Pending], seq of integer) returning List[Pending] using ps.select(p gives p.seq is not seq).
+Check waiting(c of Client, seq of integer) when c.pending.some(p gives p.seq is seq).
 
-pure def lawAnAnsweredEditLeavesTheQueue(ps: List[Pending], seq: int): bool =
-  not(without(ps, seq).some(p => p.seq == seq))
+Check lawAnAnsweredEditLeavesTheQueue(ps of List[Pending], seq of integer) when
+  not(without(ps, seq).some(p gives p.seq is seq)).
 ```
 
 ### A copy of the list replaces the confirmed copy only if it is newer
 
 Messages can arrive out of order; an older copy is ignored.
 
-```quint
-pure def catchUp(version: int, todos: List[Todo], c: Client): Client =
-  if (version > c.seen) { ...c, confirmed: todos, seen: version } else c
+```rules
+Compute catchUp(version of integer, todos of List[Todo], c of Client) returning Client using
+  if (version is greater than c.seen) { copy of c, confirmed set to todos, seen set to version } else c.
 
-pure def stepTheConfirmedVersionNeverGoesBack(before: Client, after: Client): bool =
-  after.seen >= before.seen
+Check stepTheConfirmedVersionNeverGoesBack(before of Client, after of Client) when
+  after.seen is at least before.seen.
 ```
 
 ### The confirmed version is never negative
 
 The server's versions start at 0.
 
-```quint
-pure def alwaysTheConfirmedVersionIsNotNegative(c: Client): bool = c.seen >= 0
+```rules
+Check alwaysTheConfirmedVersionIsNotNegative(c of Client) when c.seen is at least 0.
 ```
 
 ### The client hears answers and other people's changes only while online
@@ -179,19 +179,19 @@ pure def alwaysTheConfirmedVersionIsNotNegative(c: Client): bool = c.seen >= 0
 A refusal of an edit that is still queued is counted, so that the page can
 tell the user.
 
-```quint
-pure def canReceiveAck(c: Client, seq: int, version: int, todos: List[Todo]): bool = c.online
-pure def receiveAck(c: Client, seq: int, version: int, todos: List[Todo]): Client =
-  catchUp(version, todos, { ...c, pending: without(c.pending, seq) })
+```rules
+Check canReceiveAck(c of Client, seq of integer, version of integer, todos of List[Todo]) when c.online.
+Compute receiveAck(c of Client, seq of integer, version of integer, todos of List[Todo]) returning Client using
+  catchUp(version, todos, { copy of c, pending set to without(c.pending, seq) }).
 
-pure def canReceiveRefusal(c: Client, seq: int, version: int, todos: List[Todo]): bool = c.online
-pure def receiveRefusal(c: Client, seq: int, version: int, todos: List[Todo]): Client =
+Check canReceiveRefusal(c of Client, seq of integer, version of integer, todos of List[Todo]) when c.online.
+Compute receiveRefusal(c of Client, seq of integer, version of integer, todos of List[Todo]) returning Client using
   catchUp(version, todos, {
-    ...c, pending: without(c.pending, seq), refusals: c.refusals + (if (waiting(c, seq)) 1 else 0),
-  })
+    copy of c, pending set to without(c.pending, seq), refusals set to c.refusals plus (if (waiting(c, seq)) 1 else 0),
+  }).
 
-pure def canReceiveSnapshot(c: Client, version: int, todos: List[Todo]): bool = c.online
-pure def receiveSnapshot(c: Client, version: int, todos: List[Todo]): Client = catchUp(version, todos, c)
+Check canReceiveSnapshot(c of Client, version of integer, todos of List[Todo]) when c.online.
+Compute receiveSnapshot(c of Client, version of integer, todos of List[Todo]) returning Client using catchUp(version, todos, c).
 ```
 
 ### A copy of the list leaves the queue alone
@@ -199,16 +199,16 @@ pure def receiveSnapshot(c: Client, version: int, todos: List[Todo]): Client = c
 A copy of the list that arrives on its own, not as the answer to an edit,
 leaves the queue exactly as it was.
 
-```quint
-pure def stepASnapshotLeavesTheQueueAlone(before: Client, via: str, after: Client): bool =
-  via == "receiveSnapshot" implies after.pending == before.pending
+```rules
+Check stepASnapshotLeavesTheQueueAlone(before of Client, via of string, after of Client) when
+  via is "receiveSnapshot" implies after.pending is before.pending.
 ```
 
 ### A client can catch up after editing, and can be told of a refusal
 
-```quint
-pure def sometimesCaughtUpAfterEditing(c: Client): bool =
-  c.made >= 1 and c.pending.length() == 0 and c.seen >= 1
+```rules
+Check sometimesCaughtUpAfterEditing(c of Client) when
+  c.made is at least 1 and c.pending.length() is 0 and c.seen is at least 1.
 
-pure def sometimesRefused(c: Client): bool = c.refusals >= 1
+Check sometimesRefused(c of Client) when c.refusals is at least 1.
 ```

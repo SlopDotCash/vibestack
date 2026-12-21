@@ -1,3 +1,5 @@
+import { requireSupportedProject } from "./preflight.ts";
+import { writeWhole } from "./util.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -48,4 +50,21 @@ export async function compileProjection(texts: Record<string, string>, action: F
     if (clauses?.length !== action.clauses.length) throw new Error("incomplete clause projection");
     return { run, original, projected, matches: true, quint: quint.trim(), clauses };
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+}
+
+export function applySource(root: string, file: string, original: string, source: string, current: () => boolean) {
+  requireSupportedProject(root);
+  const target = path.join(root, file);
+  const lock = target + ".review-lock";
+  let fd: number;
+  try { fd = fs.openSync(lock, "wx", 0o600); }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw e;
+  }
+  try {
+    if (!current() || localText(root, file) !== original) return false;
+    writeWhole(target, source, { mode: fs.statSync(target).mode & 0o777 });
+    return true;
+  } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
 }

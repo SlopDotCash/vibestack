@@ -1,9 +1,8 @@
 import { Buffer } from "node:buffer";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-import process from "node:process";
+import { compile } from "../../vibestack/scripts/compile.mjs";
 import { excludedEntry } from "../src/excluded.ts";
 import { exampleDigest } from "../src/examples.ts";
 import { EXAMPLES } from "../src/plan.ts";
@@ -58,15 +57,11 @@ function syncDirectory(srcDir, destDir, options = {}, keep = new Set()) {
 }
 
 const pkgDir = path.resolve(import.meta.dirname, "..");
-const srcDir = path.join(pkgDir, "src");
 const distDir = path.join(pkgDir, "dist");
-const cacheDir = path.join(pkgDir, ".cache");
-const buildInfo = path.join(cacheDir, "build.tsbuildinfo");
 const bundledTemplateDir = path.join(pkgDir, "template");
 const sourceTemplateDir = path.resolve(pkgDir, "..", "..", "template");
 const bundledTargetsDir = path.join(pkgDir, "targets");
 const sourceTargetsDir = path.resolve(pkgDir, "..", "..", "targets");
-const tscBin = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 const bundledExamplesDir = path.join(distDir, "examples");
 
 function bundleExamples() {
@@ -105,72 +100,23 @@ function bundleExamples() {
   }
 }
 
-function removeOrphanedOutputs(dir, rootDir) {
-  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-    const abs = path.join(dir, item.name);
-    if (abs === bundledExamplesDir) continue;
-    if (item.isDirectory()) {
-      removeOrphanedOutputs(abs, rootDir);
-      if (fs.readdirSync(abs).length === 0) fs.rmdirSync(abs);
-      continue;
-    }
-    if (!/\.(?:js|d\.ts)$/.test(item.name)) continue;
-    const sourceRel = path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts");
-    if (!fs.existsSync(path.join(srcDir, sourceRel))) fs.rmSync(abs, { force: true });
-  }
-}
-
 if (fs.lstatSync(distDir, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Expected a regular dist directory.");
 fs.mkdirSync(distDir, { recursive: true });
-fs.mkdirSync(cacheDir, { recursive: true });
-removeOrphanedOutputs(distDir, distDir);
 
 if (!fs.existsSync(sourceTemplateDir)) {
   throw new Error(`Starter template directory not found: ${sourceTemplateDir}`);
 }
 
-const runTsc = () => new Promise((resolve, reject) => {
-  const child = spawn(
-    process.execPath,
-    [
-      tscBin,
-      "-p",
-      path.join(pkgDir, "tsconfig.build.json"),
-      "--outDir",
-      distDir,
-      "--incremental",
-      "--tsBuildInfoFile",
-      buildInfo,
-    ],
-    { cwd: pkgDir, stdio: "inherit" },
-  );
-  child.once("error", reject);
-  child.once("exit", (code, signal) => {
-    if (code === 0) resolve();
-    else reject(new Error(`tsc exited with ${code ?? signal}`));
-  });
+await compile(pkgDir, (stage) => {
+  bundleExamples();
+  syncDirectory(stage, distDir, {}, new Set(["examples"]));
+  const cliOut = path.join(distDir, "cli.js");
+  if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) fs.chmodSync(cliOut, 0o755);
+  const options = { mapName: (name) => (name === ".gitignore" ? "_gitignore" : name) };
+  syncDirectory(sourceTemplateDir, bundledTemplateDir, options);
+  if (fs.existsSync(sourceTargetsDir) && fs.statSync(sourceTargetsDir).isDirectory()) {
+    syncDirectory(sourceTargetsDir, bundledTargetsDir, options);
+  } else {
+    fs.rmSync(bundledTargetsDir, { recursive: true, force: true });
+  }
 });
-
-await Promise.all([
-  Promise.resolve().then(bundleExamples),
-  runTsc().then(() => {
-    const cliOut = path.join(distDir, "cli.js");
-    if ((fs.statSync(cliOut).mode & 0o777) !== 0o755) {
-      fs.chmodSync(cliOut, 0o755);
-    }
-  }),
-  Promise.resolve().then(() => {
-    syncDirectory(sourceTemplateDir, bundledTemplateDir, {
-      mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
-    });
-  }),
-  Promise.resolve().then(() => {
-    if (fs.existsSync(sourceTargetsDir) && fs.statSync(sourceTargetsDir).isDirectory()) {
-      syncDirectory(sourceTargetsDir, bundledTargetsDir, {
-        mapName: (name) => (name === ".gitignore" ? "_gitignore" : name),
-      });
-    } else {
-      fs.rmSync(bundledTargetsDir, { recursive: true, force: true });
-    }
-  }),
-]);

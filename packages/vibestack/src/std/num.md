@@ -12,55 +12,55 @@ Every type aliases Quint `int` so arithmetic works directly in simulation and
 proofs while code generators map each type to its exact target width and wire
 representation.
 
-```quint
-type SafeInt = int
-type I64 = int
-type U64 = int
-type I128 = int
-type U128 = int
-type I256 = int
-type U256 = int
-type BigInt = int
+```rules
+Kind SafeInt means integer.
+Kind I64 means integer.
+Kind U64 means integer.
+Kind I128 means integer.
+Kind U128 means integer.
+Kind I256 means integer.
+Kind U256 means integer.
+Kind BigInt means integer.
 ```
 
 ## Exact bounds
 
 ### Inclusive bounds for every fixed-width integer type
 
-```quint
-pure val MIN_SAFE_INT: SafeInt = -9007199254740991
-pure val MAX_SAFE_INT: SafeInt = 9007199254740991
-pure val MIN_I64: I64 = -9223372036854775808
-pure val MAX_I64: I64 = 9223372036854775807
-pure val MAX_U64: U64 = 18446744073709551615
-pure val MIN_I128: I128 = -170141183460469231731687303715884105728
-pure val MAX_I128: I128 = 170141183460469231731687303715884105727
-pure val MAX_U128: U128 = 340282366920938463463374607431768211455
-pure val MIN_I256: I256 = -57896044618658097711785492504343953926634992332820282019728792003956564819968
-pure val MAX_I256: I256 = 57896044618658097711785492504343953926634992332820282019728792003956564819967
-pure val MAX_U256: U256 = 115792089237316195423570985008687907853269984665640564039457584007913129639935
+```rules
+Value MIN_SAFE_INT of SafeInt equals -9007199254740991.
+Value MAX_SAFE_INT of SafeInt equals 9007199254740991.
+Value MIN_I64 of I64 equals -9223372036854775808.
+Value MAX_I64 of I64 equals 9223372036854775807.
+Value MAX_U64 of U64 equals 18446744073709551615.
+Value MIN_I128 of I128 equals -170141183460469231731687303715884105728.
+Value MAX_I128 of I128 equals 170141183460469231731687303715884105727.
+Value MAX_U128 of U128 equals 340282366920938463463374607431768211455.
+Value MIN_I256 of I256 equals -57896044618658097711785492504343953926634992332820282019728792003956564819968.
+Value MAX_I256 of I256 equals 57896044618658097711785492504343953926634992332820282019728792003956564819967.
+Value MAX_U256 of U256 equals 115792089237316195423570985008687907853269984665640564039457584007913129639935.
 ```
 
 ## Range predicates
 
 ### Checking whether an integer fits in a bounded type
 
-```quint
-pure def isSafeInt(x: BigInt): bool = MIN_SAFE_INT <= x and x <= MAX_SAFE_INT
-pure def isI64(x: BigInt): bool = MIN_I64 <= x and x <= MAX_I64
-pure def isU64(x: BigInt): bool = 0 <= x and x <= MAX_U64
-pure def isI128(x: BigInt): bool = MIN_I128 <= x and x <= MAX_I128
-pure def isU128(x: BigInt): bool = 0 <= x and x <= MAX_U128
-pure def isI256(x: BigInt): bool = MIN_I256 <= x and x <= MAX_I256
-pure def isU256(x: BigInt): bool = 0 <= x and x <= MAX_U256
+```rules
+Check isSafeInt(x of BigInt) when MIN_SAFE_INT is at most x and x is at most MAX_SAFE_INT.
+Check isI64(x of BigInt) when MIN_I64 is at most x and x is at most MAX_I64.
+Check isU64(x of BigInt) when 0 is at most x and x is at most MAX_U64.
+Check isI128(x of BigInt) when MIN_I128 is at most x and x is at most MAX_I128.
+Check isU128(x of BigInt) when 0 is at most x and x is at most MAX_U128.
+Check isI256(x of BigInt) when MIN_I256 is at most x and x is at most MAX_I256.
+Check isU256(x of BigInt) when 0 is at most x and x is at most MAX_U256.
 ```
 
 ## Monotonicity laws
 
 ### Wider integer types contain narrower ones
 
-```quint
-pure def lawSafeIntFitsInI64(x: BigInt): bool = isSafeInt(x) implies isI64(x)
-pure def lawU64FitsInU128(x: BigInt): bool = isU64(x) implies isU128(x)
-pure def lawU128FitsInU256(x: BigInt): bool = isU128(x) implies isU256(x)
+```rules
+Check lawSafeIntFitsInI64(x of BigInt) when isSafeInt(x) implies isI64(x).
+Check lawU64FitsInU128(x of BigInt) when isU64(x) implies isU128(x).
+Check lawU128FitsInU256(x of BigInt) when isU128(x) implies isU256(x).
 ```

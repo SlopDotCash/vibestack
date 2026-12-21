@@ -46,7 +46,7 @@ import {
 } from "./stories.ts";
 
 export const QA_SCHEMA_VERSION = 1 as const;
-export const QA_INDEX_VERSION = 10 as const;
+export const QA_INDEX_VERSION = 11 as const;
 export const QA_CACHE_DIR = ".cache/qa";
 export const QA_RECEIPTS_FILE = ".cache/qa/receipts.json";
 export const QA_INDEX_FILE = ".cache/qa/index.json";
@@ -2139,7 +2139,7 @@ export function scanQa(root: string, branch: string, options: QaPlanOptions = {}
         reuse?.retained.size, (identity) => writeDiskIndex(root, disk, identity));
     } catch { return; }
   };
-  return { stories, markup, rows, specs, fingerprints, publish };
+  return { stories, markup, rows, specs, requirements: disk.index.specIndex?.requirements, fingerprints, publish };
 }
 
 /**

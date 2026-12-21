@@ -11,37 +11,37 @@ Bounded-integer EVM vault contract verified against Foundry and Anvil conformanc
 
 ### A vault tracks balances with strictly bounded U256 amounts
 
-\`\`\`quint
-import num.* from "./num"
+\`\`\`rules
+Use all of num from "./num".
 
-type Address = str
-type Vault = { total: U256, owner: Address }
+Kind Address means string.
+Record Vault has total of U256, owner of Address.
 
-pure val initial: Vault = { total: 0, owner: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" }
-pure val amountValues = Set(1, 10)
-pure val byValues = Set(initial.owner, "", "a", "b")
+Value initial of Vault equals { total set to 0, owner set to "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" }.
+Value amountValues equals Set(1, 10).
+Value byValues equals Set(initial.owner, "", "a", "b").
 \`\`\`
 
 ### Anyone can deposit within U256 bounds and only the owner can withdraw
 
-\`\`\`quint
-pure def canDeposit(v: Vault, amount: U256, by: Address): bool =
-  amount > 0 and v.total + amount <= MAX_U256
+\`\`\`rules
+Check canDeposit(v of Vault, amount of U256, by of Address) when
+  amount is greater than 0 and v.total plus amount is at most MAX_U256.
 
-pure def deposit(v: Vault, amount: U256, by: Address): Vault =
-  { ...v, total: v.total + amount }
+Compute deposit(v of Vault, amount of U256, by of Address) returning Vault using
+  { copy of v, total set to v.total plus amount }.
 
-pure def canWithdraw(v: Vault, amount: U256, by: Address): bool =
-  by == v.owner and amount > 0 and amount <= v.total
+Check canWithdraw(v of Vault, amount of U256, by of Address) when
+  by is v.owner and amount is greater than 0 and amount is at most v.total.
 
-pure def withdraw(v: Vault, amount: U256, by: Address): Vault =
-  { ...v, total: v.total - amount }
+Compute withdraw(v of Vault, amount of U256, by of Address) returning Vault using
+  { copy of v, total set to v.total minus amount }.
 \`\`\`
 
 ### Vault total stays within U256 bounds
 
-\`\`\`quint
-pure def alwaysWithinU256(v: Vault): bool = isU256(v.total)
+\`\`\`rules
+Check alwaysWithinU256(v of Vault) when isU256(v.total).
 \`\`\`
 `;
 

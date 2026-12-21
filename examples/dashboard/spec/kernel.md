@@ -17,15 +17,15 @@ The caller must pass as `seen` every number in the spreadsheet and every
 number a link refers to, dangling links included, and as `stored` the highest
 number ever handed out, which survives row deletions.
 
-```quint
-pure def nextNumber(seen: List[int], stored: int): int =
-  seen.foldl(stored, (top, x) => if (x > top) x else top) + 1
+```rules
+Compute nextNumber(seen of List[integer], stored of integer) returning integer using
+  seen.foldl(stored, (top, x) gives if (x is greater than top) x else top) plus 1.
 
-pure def lawNextIsAboveTheCounter(seen: List[int], stored: int): bool =
-  nextNumber(seen, stored) > stored
+Check lawNextIsAboveTheCounter(seen of List[integer], stored of integer) when
+  nextNumber(seen, stored) is greater than stored.
 
-pure def lawNextIsAboveEverythingSeen(seen: List[int], stored: int): bool =
-  seen.every(x => nextNumber(seen, stored) > x)
+Check lawNextIsAboveEverythingSeen(seen of List[integer], stored of integer) when
+  seen.every(x gives nextNumber(seen, stored) is greater than x).
 ```
 
 ## Story: Owners hear about an edit once it has settled
@@ -35,15 +35,15 @@ pure def lawNextIsAboveEverythingSeen(seen: List[int], stored: int): bool =
 
 ### An edit is due when it is unannounced and has been quiet for the whole debounce period
 
-```quint
-pure def editIsDue(updatedAt: int, notifiedAt: int, at: int, debounce: int): bool =
-  updatedAt > notifiedAt and at - updatedAt >= debounce
+```rules
+Check editIsDue(updatedAt of integer, notifiedAt of integer, at of integer, debounce of integer) when
+  updatedAt is greater than notifiedAt and at minus updatedAt is at least debounce.
 
-pure def lawAnAnnouncedEditIsNeverDue(updatedAt: int, at: int, debounce: int): bool =
-  not(editIsDue(updatedAt, updatedAt, at, debounce))
+Check lawAnAnnouncedEditIsNeverDue(updatedAt of integer, at of integer, debounce of integer) when
+  not(editIsDue(updatedAt, updatedAt, at, debounce)).
 
-pure def lawAFreshEditIsNotDue(updatedAt: int, notifiedAt: int, debounce: int): bool =
-  debounce > 0 implies not(editIsDue(updatedAt, notifiedAt, updatedAt, debounce))
+Check lawAFreshEditIsNotDue(updatedAt of integer, notifiedAt of integer, debounce of integer) when
+  debounce is greater than 0 implies not(editIsDue(updatedAt, notifiedAt, updatedAt, debounce)).
 ```
 
 ## Story: A due date is reminded about once
@@ -57,23 +57,23 @@ pure def lawAFreshEditIsNotDue(updatedAt: int, notifiedAt: int, debounce: int): 
 reminder for the day itself that was missed still goes out up to `lateDays`
 days afterwards.
 
-```quint
-type Reminder = NoReminder | DueToday | DueSoon
+```rules
+Choice Reminder is one of NoReminder or DueToday or DueSoon.
 
-pure def reminderFor(left: int, lateDays: int, soonDays: int, toldDue: bool, toldSoon: bool): Reminder =
-  if (left <= 0 and left >= 0 - lateDays and not(toldDue)) DueToday
-  else if (left >= 1 and left <= soonDays and not(toldSoon)) DueSoon
-  else NoReminder
+Compute reminderFor(left of integer, lateDays of integer, soonDays of integer, toldDue of boolean, toldSoon of boolean) returning Reminder using
+  if (left is at most 0 and left is at least 0 minus lateDays and not(toldDue)) DueToday
+  else if (left is at least 1 and left is at most soonDays and not(toldSoon)) DueSoon
+  else NoReminder.
 
-pure def lawNothingIsRepeated(left: int, lateDays: int, soonDays: int, toldDue: bool, toldSoon: bool): bool =
-  (toldDue implies reminderFor(left, lateDays, soonDays, toldDue, toldSoon) != DueToday)
-    and (toldSoon implies reminderFor(left, lateDays, soonDays, toldDue, toldSoon) != DueSoon)
+Check lawNothingIsRepeated(left of integer, lateDays of integer, soonDays of integer, toldDue of boolean, toldSoon of boolean) when
+  (toldDue implies reminderFor(left, lateDays, soonDays, toldDue, toldSoon) is not DueToday)
+    and (toldSoon implies reminderFor(left, lateDays, soonDays, toldDue, toldSoon) is not DueSoon).
 
-pure def lawDueTodayMeansOnOrAfterTheDay(left: int, lateDays: int, soonDays: int, toldDue: bool, toldSoon: bool): bool =
-  reminderFor(left, lateDays, soonDays, toldDue, toldSoon) == DueToday implies (left <= 0 and left >= 0 - lateDays)
+Check lawDueTodayMeansOnOrAfterTheDay(left of integer, lateDays of integer, soonDays of integer, toldDue of boolean, toldSoon of boolean) when
+  reminderFor(left, lateDays, soonDays, toldDue, toldSoon) is DueToday implies (left is at most 0 and left is at least 0 minus lateDays).
 
-pure def lawDueSoonMeansAhead(left: int, lateDays: int, soonDays: int, toldDue: bool, toldSoon: bool): bool =
-  reminderFor(left, lateDays, soonDays, toldDue, toldSoon) == DueSoon implies (left >= 1 and left <= soonDays)
+Check lawDueSoonMeansAhead(left of integer, lateDays of integer, soonDays of integer, toldDue of boolean, toldSoon of boolean) when
+  reminderFor(left, lateDays, soonDays, toldDue, toldSoon) is DueSoon implies (left is at least 1 and left is at most soonDays).
 ```
 
 ## Story: A list page never comes up empty
@@ -87,21 +87,21 @@ A page number beyond the end, because the list got shorter after the button
 was shown, falls back to the final page. A page number of 0 or below gives the
 first page.
 
-```quint
-pure def pageStart(total: int, page: int, pageSize: int): int =
-  if (total <= 0 or page <= 0 or pageSize <= 0) 0
-  else if (page * pageSize < total) page * pageSize
-  else ((total - 1) / pageSize) * pageSize
+```rules
+Compute pageStart(total of integer, page of integer, pageSize of integer) returning integer using
+  if (total is at most 0 or page is at most 0 or pageSize is at most 0) 0
+  else if (page times pageSize is less than total) page times pageSize
+  else ((total minus 1) divided by pageSize) times pageSize.
 
-pure def lawAPageStartsInsideTheList(total: int, page: int, pageSize: int): bool =
-  (total > 0 and pageSize >= 1) implies (pageStart(total, page, pageSize) >= 0 and pageStart(total, page, pageSize) < total)
+Check lawAPageStartsInsideTheList(total of integer, page of integer, pageSize of integer) when
+  (total is greater than 0 and pageSize is at least 1) implies (pageStart(total, page, pageSize) is at least 0 and pageStart(total, page, pageSize) is less than total).
 
-pure def lawAnExistingPageIsNotMoved(total: int, page: int, pageSize: int): bool =
-  (page >= 0 and pageSize >= 1 and page * pageSize < total) implies pageStart(total, page, pageSize) == page * pageSize
+Check lawAnExistingPageIsNotMoved(total of integer, page of integer, pageSize of integer) when
+  (page is at least 0 and pageSize is at least 1 and page times pageSize is less than total) implies pageStart(total, page, pageSize) is page times pageSize.
 
-pure def lawAPageBeyondTheEndIsTheFinalPage(total: int, page: int, pageSize: int): bool =
-  (total > 0 and pageSize >= 1 and page * pageSize >= total)
-    implies (pageStart(total, page, pageSize) + pageSize >= total and pageStart(total, page, pageSize) % pageSize == 0)
+Check lawAPageBeyondTheEndIsTheFinalPage(total of integer, page of integer, pageSize of integer) when
+  (total is greater than 0 and pageSize is at least 1 and page times pageSize is at least total)
+    implies (pageStart(total, page, pageSize) plus pageSize is at least total and pageStart(total, page, pageSize) modulo pageSize is 0).
 ```
 
 ## Story: Only recent requests are accepted
@@ -112,10 +112,10 @@ pure def lawAPageBeyondTheEndIsTheFinalPage(total: int, page: int, pageSize: int
 
 ### A request is fresh within the window, either way
 
-```quint
-pure def isFresh(at: int, stamp: int, window: int): bool =
-  at - stamp <= window and stamp - at <= window
+```rules
+Check isFresh(at of integer, stamp of integer, window of integer) when
+  at minus stamp is at most window and stamp minus at is at most window.
 
-pure def lawAnOldRequestIsRefused(at: int, stamp: int, window: int): bool =
-  at - stamp > window implies not(isFresh(at, stamp, window))
+Check lawAnOldRequestIsRefused(at of integer, stamp of integer, window of integer) when
+  at minus stamp is greater than window implies not(isFresh(at, stamp, window)).
 ```

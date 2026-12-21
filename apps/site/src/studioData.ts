@@ -1,4 +1,4 @@
-import { ORDER_QUINT_RULES } from "virtual:order-quint";
+import { ORDER_QUINT_RULES, type ExtractedQuintRule } from "virtual:order-quint";
 import { SKILL_URL } from "./links.ts";
 
 export const UNIT_PRICE = 5;
@@ -12,7 +12,7 @@ export type RuleId = "r-add" | "r-submit" | "r-hold" | "r-pay" | "r-paid-off" | 
 export type StoryId = "fill-draft" | "checkout" | "hold-order";
 export type PromptModeId = "new" | "existing";
 export type AgentLauncherId = "chatgpt" | "claude" | "grok" | "cursor" | "muse";
-export type DensityMode = "prose" | "quint";
+export type DensityMode = "prose" | "rules";
 export type ActorRole = "Shopper" | "Staff";
 
 export interface ModelSnapshot {
@@ -52,7 +52,8 @@ export interface RuleSpec {
   readonly storyId: StoryId;
   readonly kind: "transition" | "always" | "sometimes";
   readonly heading: string;
-  readonly quint: string;
+  readonly name: string;
+  readonly tokens: ExtractedQuintRule["tokens"];
   readonly states: readonly StateId[];
   readonly transitions: readonly TransitionId[];
   readonly check?: (snapshot: ModelSnapshot) => boolean;
@@ -200,20 +201,15 @@ export const AGENT_LAUNCHERS: readonly AgentLauncher[] = [
 export const PIPELINE_STEPS = ["Edit", "Publish", "Sync", "Check", "Sign off"] as const;
 export const CHECK_STAGES = ["model", "replay", "proof", "tests"] as const;
 
-const STORY_TITLES: Readonly<Record<StoryId, string>> = {
-  "fill-draft": "Story: Fill a draft",
-  checkout: "Story: Check out",
-  "hold-order": "Story: Put an order on hold",
-};
-
 function story(id: StoryId, rules: readonly RuleId[]): StorySpec {
-  return { id, title: STORY_TITLES[id], rules };
+  const title = ORDER_QUINT_RULES[rules[0]]?.story;
+  if (!title || rules.some((key) => ORDER_QUINT_RULES[key]?.story !== title)) throw new Error("Inconsistent order story " + id);
+  return { id, title, rules };
 }
 
-function rule(id: RuleId, storyId: StoryId, heading: string, shown: Pick<RuleSpec, "states" | "transitions" | "check">): RuleSpec {
-  const extracted = ORDER_QUINT_RULES[id];
-  if (!extracted) throw new Error(`Missing extracted Quint rule "${id}"`);
-  return { id, storyId, kind: extracted.kind, heading, quint: extracted.quint, ...shown };
+function rule(id: RuleId, storyId: StoryId, shown: Pick<RuleSpec, "states" | "transitions" | "check">): RuleSpec {
+  const { kind, heading, tokens, name } = ORDER_QUINT_RULES[id];
+  return { id, storyId, kind, heading, tokens, name, ...shown };
 }
 
 const INITIAL_SNAPSHOT: ModelSnapshot = {
@@ -362,26 +358,26 @@ export const ORDER_SPEC: SpecRegistry = {
   },
   ruleOrder: ["r-add", "r-due", "r-submit", "r-pay", "r-paid", "r-pending", "r-paid-off", "r-hold"],
   rules: {
-    "r-add": rule("r-add", "fill-draft", "Items can only be added to a draft", { states: ["Draft"], transitions: ["addItem"] }),
-    "r-due": rule("r-due", "fill-draft", "The amount due is always the price of the units", {
+    "r-add": rule("r-add", "fill-draft", { states: ["Draft"], transitions: ["addItem"] }),
+    "r-due": rule("r-due", "fill-draft", {
       states: ["Draft", "Pending", "OnHold", "Paid"],
       transitions: ["addItem"],
       check: (s) => s.due === s.units * UNIT_PRICE,
     }),
-    "r-submit": rule("r-submit", "checkout", "Only a non-empty draft can be submitted", { states: ["Draft", "Pending"], transitions: ["submit"] }),
-    "r-pay": rule("r-pay", "checkout", "A payment never exceeds the balance", { states: ["Pending", "Paid"], transitions: ["pay"] }),
-    "r-paid": rule("r-paid", "checkout", "The amount paid is never negative and never more than is due", {
+    "r-submit": rule("r-submit", "checkout", { states: ["Draft", "Pending"], transitions: ["submit"] }),
+    "r-pay": rule("r-pay", "checkout", { states: ["Pending", "Paid"], transitions: ["pay"] }),
+    "r-paid": rule("r-paid", "checkout", {
       states: ["Draft", "Pending", "OnHold", "Paid"],
       transitions: ["pay"],
       check: (s) => s.paid >= 0 && s.paid <= s.due,
     }),
-    "r-pending": rule("r-pending", "checkout", "A pending order still has a balance", {
+    "r-pending": rule("r-pending", "checkout", {
       states: ["Pending"],
       transitions: ["submit", "pay"],
       check: (s) => s.status !== "Pending" || s.paid < s.due,
     }),
-    "r-paid-off": rule("r-paid-off", "checkout", "An order can be paid off", { states: ["Paid"], transitions: ["pay"] }),
-    "r-hold": rule("r-hold", "hold-order", "Staff can put a pending order on hold and release it again", {
+    "r-paid-off": rule("r-paid-off", "checkout", { states: ["Paid"], transitions: ["pay"] }),
+    "r-hold": rule("r-hold", "hold-order", {
       states: ["Pending", "OnHold"],
       transitions: ["hold", "release"],
     }),

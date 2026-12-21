@@ -1270,7 +1270,7 @@ function scriptReads(file: string, bytes: Buffer) {
     if (ts.isNamespaceImport(bindings)) receivers.add(bindings.name.text);
     else for (const item of bindings.elements) {
       const name = (item.propertyName ?? item.name).text;
-      if (name === "env" || readers.has(name) && item.name.text !== name) dynamic = true;
+      if (name === "env" || name === "loadEnvFile" || readers.has(name) && item.name.text !== name) dynamic = true;
       if (name === "promises" || name === "default") receivers.add(item.name.text);
     }
   }
@@ -1293,7 +1293,7 @@ function scriptReads(file: string, bytes: Buffer) {
         const name = member(outer(receiver.parent));
         if (name) environment.add(name);
         else dynamic = true;
-      } else if (!key || key === "default" || key === "promises" && !member(outer(receiver.parent))) dynamic = true;
+      } else if (!key || key === "loadEnvFile" || key === "default" || key === "promises" && !member(outer(receiver.parent))) dynamic = true;
     } else if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
       const name = member(outer(node));
       if (!name || name === "env") dynamic = true;
@@ -1366,11 +1366,16 @@ function trackedTestCommand(command: string, files: Set<string>, root: string) {
   });
 }
 
-function trackedScripts(root: string, files: Set<string>, pending: Set<string>, declared: Set<string>, generated: Set<string>, enclosing: Set<string>): boolean {
+function trackedScripts(root: string, files: Set<string>, pending: Set<string>, declared: Set<string>, generated: Set<string>, enclosing: Set<string>, typedDriver: boolean): boolean {
   for (const file of pending) {
     const reads = cachedFileData(file, "scriptInputs", (bytes) => scriptReads(file, bytes));
-    if (reads.dynamic || [...reads.environment].some((name) => !declared.has(name))) return false;
+    if (reads.dynamic) return false;
+    for (const name of reads.environment) {
+      if (declared.has(name)) continue;
+      if (!typedDriver || name === "NODE_COMPILE_CACHE" || process.env[name] !== undefined || process.env.NODE_OPTIONS) return false;
+    }
     for (const name of reads.paths) {
+      if (typedDriver && /^(?:dotenv|dotenv-flow|@dotenvx\/dotenvx)(?:\/|$)/.test(name)) return false;
       const local = name.startsWith("cwd:");
       const ref = local ? name.slice(4) : name;
       if (ref.startsWith("file:") || path.isAbsolute(ref)) return false;
@@ -1407,10 +1412,14 @@ export function nodeTestEnvironment(nodePath = process.env.NODE_PATH ?? ""): str
  */
 export function testInputs(root: string, mode: TestProfile = "normal", read: Inputs = "tests", options?: { fresh?: boolean }): string | undefined {
   const environment = read === "types" ? "" : nodeTestEnvironment(read === "tests" ? testNodePath(root) : undefined);
-  return packageInputs(root, mode, read, environment, options?.fresh);
+  return packageInputs(root, mode, read, environment, options);
 }
 
-function packageInputs(root: string, mode: TestProfile, read: Inputs, environment: string, fresh?: boolean): string | undefined {
+export function typedDriverInputs(root: string, mode: TestProfile) {
+  return packageInputs(root, mode, "driver", nodeTestEnvironment(), { fresh: true, typedDriver: true });
+}
+
+function packageInputs(root: string, mode: TestProfile, read: Inputs, environment: string, { fresh = false, typedDriver = false }: { fresh?: boolean; typedDriver?: boolean } = {}): string | undefined {
   if (fs.lstatSync(path.join(root, "package.json"), { throwIfNoEntry: false })?.isSymbolicLink()) return undefined;
   const { lock } = packageManager(root);
   if (lock && !fs.lstatSync(lock).isFile()) return undefined;
@@ -1440,12 +1449,12 @@ function packageInputs(root: string, mode: TestProfile, read: Inputs, environmen
     && packageRunsFormalTools(root, read === "driver" ? "traces" : "tests", workspaces);
   const evaluator = needsEvaluator ? evaluatorIdentity(root) : undefined;
   if (needsEvaluator && !evaluator) return undefined;
-  const hash = createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
+  const hash = createHash("sha256").update(JSON.stringify(["tests-v8", typedDriver ? "typed-driver" : read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
   hash.update(environment);
   if (parent && path.resolve(root) !== path.resolve(parent)) {
     hash.update(JSON.stringify(["workspace", fileDigestIfExists(path.join(parent, "vibestack.json")), fileDigestIfExists(path.join(parent, "tsconfig.json"))]));
     if (read === "tests" && packageScripts(parent).test === `pnpm --filter ${manifest(root).name} test`) {
-      const shared = packageInputs(parent, mode, read, environment, fresh);
+      const shared = packageInputs(parent, mode, read, environment, { fresh });
       if (!shared) return undefined;
       hash.update(shared);
     }
@@ -1500,7 +1509,7 @@ function packageInputs(root: string, mode: TestProfile, read: Inputs, environmen
     const command = own && read === "tests" ? String(pkg.scripts?.test ?? "") : "";
     for (const file of selected) {
       if (read !== "types" && SCRIPT.test(file) && (!own || /^tests?\//.test(file) || isTestFile(file)
-        || /^(?:vitest|vite)\.config\.|\.(?:schema|contract)\./.test(file) || command.includes(file))) pending.add(path.join(from, file));
+        || (!typedDriver && /^(?:vitest|vite)\.config\./.test(file)) || /\.(?:schema|contract)\./.test(file) || command.includes(file))) pending.add(path.join(from, file));
       const checkGen = !gen && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file);
       if (update(from, file, checkGen)) gen = true;
     }
@@ -1537,7 +1546,7 @@ function packageInputs(root: string, mode: TestProfile, read: Inputs, environmen
       if (fs.existsSync(path.join(dir, "vibestack.json"))) break;
     }
   }
-  if (!trackedScripts(real, files, pending, tracked, externalGen, enclosing)) return undefined;
+  if (!trackedScripts(real, files, pending, tracked, externalGen, enclosing, typedDriver)) return undefined;
   if (lock) hash.update(lockSliceDigest(lock, workspaces.map((w) => w.directory)));
   const result = hash.digest("hex");
   if (memoKey) memo!.testInputs.set(memoKey, result);
@@ -1792,7 +1801,8 @@ export const citations = (root: string, dirs = codeDirs(root)): Citation[] => {
     .flatMap((f) => cachedFileCitations(dir + f, path.join(root, dir, f), specDir)));
 };
 
-export function citationTargets(specs: readonly Pick<Spec, "file" | "stories" | "rules">[]) {
+type CitationSpec = { file: string; stories: readonly { title: string }[]; rules: readonly { story: string; key: string }[] };
+export function citationTargets(specs: readonly CitationSpec[]) {
   const valid = new Map<string, string[]>();
   const add = (spec: string, title: string, key: string) => {
     const target = spec + "\0" + title;
@@ -1810,8 +1820,7 @@ export function citationTargets(specs: readonly Pick<Spec, "file" | "stories" | 
   return valid;
 }
 
-export function missingCitations(specs: Spec[], found: Citation[]): string[] {
-  const valid = citationTargets(specs);
+export function missingCitations(specs: readonly CitationSpec[], found: Citation[], valid = citationTargets(specs)): string[] {
   const issues: string[] = [];
   for (const c of found) {
     const title = citationHeading(c, valid);

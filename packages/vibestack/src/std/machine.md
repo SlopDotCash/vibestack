@@ -15,8 +15,8 @@ pairs a step with each sender that its guard's conditions on the sender alone
 do not refuse. A spec whose transitions take no sender, or one that is not a
 plain sum, has no senders and admits no pair.
 
-```quint
-type MachineRef = { spec: str, steps: Set[str], senders: Set[str], admits: Set[(str, str)] }
+```rules
+Record MachineRef has spec of string, steps of Set[string], senders of Set[string], admits of Set[(string, string)].
 ```
 
 ### What an instance does is a step of its machine, or something the spec does not model
@@ -24,6 +24,6 @@ type MachineRef = { spec: str, steps: Set[str], senders: Set[str], admits: Set[(
 `Step` names a transition. `Unmodeled` says why there is none: a debt the
 spec owes, which a rule can list and a program must file as one.
 
-```quint
-type Binding = Step(str) | Unmodeled(str)
+```rules
+Choice Binding is one of Step(string) or Unmodeled(string).
 ```

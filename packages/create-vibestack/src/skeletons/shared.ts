@@ -178,32 +178,32 @@ A minimal verified counter machine.
 
 ### A counter starts at zero and cannot go negative
 
-\`\`\`quint
-type Counter = { value: int }
-pure val initial: Counter = { value: 0 }
-pure val amountValues = Set(1, 2)
+\`\`\`rules
+Record Counter has value of integer.
+Value initial of Counter equals { value set to 0 }.
+Value amountValues equals Set(1, 2).
 \`\`\`
 
 ### Increment adds a positive amount only when the total stays at or below 9,007,199,254,740,991 and reset returns to zero
 
-\`\`\`quint
-pure def canIncrement(c: Counter, amount: int): bool = amount > 0 and c.value <= 9007199254740991 - amount
-pure def increment(c: Counter, amount: int): Counter = { value: c.value + amount }
+\`\`\`rules
+Check canIncrement(c of Counter, amount of integer) when amount is greater than 0 and c.value is at most 9007199254740991 minus amount.
+Compute increment(c of Counter, amount of integer) returning Counter using { value set to c.value plus amount }.
 
-pure def canReset(c: Counter): bool = c.value > 0
-pure def reset(c: Counter): Counter = { value: 0 }
+Check canReset(c of Counter) when c.value is greater than 0.
+Compute reset(c of Counter) returning Counter using { value set to 0 }.
 \`\`\`
 
 ### The counter is never negative
 
-\`\`\`quint
-pure def alwaysNonNegative(c: Counter): bool = c.value >= 0
+\`\`\`rules
+Check alwaysNonNegative(c of Counter) when c.value is at least 0.
 \`\`\`
 
 ### The counter can reach at least two
 
-\`\`\`quint
-pure def sometimesReachedTwo(c: Counter): bool = c.value >= 2
+\`\`\`rules
+Check sometimesReachedTwo(c of Counter) when c.value is at least 2.
 \`\`\`
 `;
 

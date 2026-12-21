@@ -15,12 +15,12 @@ instances").
 drives (empty for read-only queries), and `auth` states the Better Auth policy
 required to call it. `EveryMount` binds a UI route to a plugin and its machine.
 
-```quint
-import machine.* from "../machine"
+```rules
+Use all of machine from "../machine".
 
-type AuthPolicy = Public | Authenticated | Role(str) | OrgRole(str)
-type EveryEndpoint = { procedure: str, does: str, auth: AuthPolicy, machine: MachineRef }
-type EveryMount = { route: str, plugin: str, auth: AuthPolicy, machine: MachineRef }
+Choice AuthPolicy is one of Public or Authenticated or Role(string) or OrgRole(string).
+Record EveryEndpoint has procedure of string, does of string, auth of AuthPolicy, machine of MachineRef.
+Record EveryMount has route of string, plugin of string, auth of AuthPolicy, machine of MachineRef.
 ```
 
 ### Every mutating endpoint drives a step of its machine
@@ -28,11 +28,11 @@ type EveryMount = { route: str, plugin: str, auth: AuthPolicy, machine: MachineR
 Read-only queries leave `does` empty; any non-empty `does` must name an existing
 step of `machine`.
 
-```quint
-pure def wfEndpointDrives(e: EveryEndpoint): Set[str] =
-  if (e.does == "") Set()
+```rules
+Compute wfEndpointDrives(e of EveryEndpoint) returning Set[string] using
+  if (e.does is "") Set()
   else if (e.machine.steps.contains(e.does)) Set()
-  else Set(e.does)
+  else Set(e.does).
 ```
 
 ### An endpoint's authorization policy admits the step it drives
@@ -42,35 +42,35 @@ pure def wfEndpointDrives(e: EveryEndpoint): Set[str] =
 non-`"Anonymous"` admitted sender. `Role(r)` and `OrgRole(r)` require `r` to be
 admitted on `does`.
 
-```quint
-pure def wfEndpointAuthAdmitted(e: EveryEndpoint): Set[(str, str)] =
-  if (e.does == "") Set()
+```rules
+Compute wfEndpointAuthAdmitted(e of EveryEndpoint) returning Set[(string, string)] using
+  if (e.does is "") Set()
   else match e.auth {
-    | Public =>
-      if (e.machine.senders.size() == 0 or e.machine.admits.contains((e.does, "Anonymous"))) Set()
+    case Public gives
+      if (e.machine.senders.size() is 0 or e.machine.admits.contains((e.does, "Anonymous"))) Set()
       else Set((e.does, "Public"))
-    | Authenticated =>
-      if (e.machine.senders.size() == 0 or e.machine.senders.exists(s => s != "Anonymous" and e.machine.admits.contains((e.does, s)))) Set()
+    case Authenticated gives
+      if (e.machine.senders.size() is 0 or e.machine.senders.exists(s gives s is not "Anonymous" and e.machine.admits.contains((e.does, s)))) Set()
       else Set((e.does, "Authenticated"))
-    | Role(r) =>
+    case Role(r) gives
       if (e.machine.admits.contains((e.does, r))) Set()
       else Set((e.does, r))
-    | OrgRole(r) =>
+    case OrgRole(r) gives
       if (e.machine.admits.contains((e.does, r))) Set()
       else Set((e.does, r))
-  }
+  }.
 ```
 
 ### No two endpoints share a procedure path
 
-```quint
-pure def wfAllProceduresDistinct(es: List[EveryEndpoint]): Set[str] =
-  es.indices().filter(i => es.indices().exists(j => i != j and es.nth(i).procedure == es.nth(j).procedure)).map(i => es.nth(i).procedure)
+```rules
+Compute wfAllProceduresDistinct(es of List[EveryEndpoint]) returning Set[string] using
+  es.indices().filter(i gives es.indices().exists(j gives i is not j and es.nth(i).procedure is es.nth(j).procedure)).map(i gives es.nth(i).procedure).
 ```
 
 ### No two UI mounts share a route
 
-```quint
-pure def wfAllRoutesDistinct(ms: List[EveryMount]): Set[str] =
-  ms.indices().filter(i => ms.indices().exists(j => i != j and ms.nth(i).route == ms.nth(j).route)).map(i => ms.nth(i).route)
+```rules
+Compute wfAllRoutesDistinct(ms of List[EveryMount]) returning Set[string] using
+  ms.indices().filter(i gives ms.indices().exists(j gives i is not j and ms.nth(i).route is ms.nth(j).route)).map(i gives ms.nth(i).route).
 ```

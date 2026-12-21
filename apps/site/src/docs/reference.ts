@@ -4,7 +4,7 @@ import ts from "typescript";
 import { contractBindings, readSpecs } from "vibestack/formal";
 import { indexedRequirements } from "vibestack/qa";
 import { GITHUB_URL } from "../links.ts";
-import { codeFile, compileVibe, fixtureFile, hash, isVibe, sourceInputs, testFile, type Diagnostic, type Emission, type Sources } from "./reference-inputs.ts";
+import { codeFile, compileVibe, fixtureFile, hash, isVibe, routeOf, ruleText, testFile, type Diagnostic, type Emission, type Sources } from "./reference-inputs.ts";
 
 export interface Origin {
   file: string;
@@ -21,13 +21,15 @@ export interface Declaration {
   owner: string;
   kind: string;
   signature: string;
+  summary?: string;
   hash: string;
   contracts: string[];
   proof?: Origin;
   dependencies: string[];
+  consumers?: string[];
   unknown: string[];
   tests: Origin[];
-  rule?: { id: string; hash: string; assumptions: string[] };
+  rule?: { id: string; hash: string; assumptions: string[]; heading: string; story: string };
   generated?: string[];
   evidence: "unknown";
 }
@@ -61,10 +63,7 @@ export interface ReferenceManifest {
 const dictionary = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
 const normalized = (file: string) => file.replaceAll("\\", "/");
 const relative = (tree: Sources, file: string) => normalized(path.relative(tree.root, file));
-const describe = (key: string) => key.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-export function routeOf(id: string) {
-  return "/docs/reference/" + (describe(id).slice(0, 118) || "declaration") + "--" + hash(id).slice(0, 16);
-}
+export { routeOf };
 
 export function referenceRoutes(items: Declaration[], history?: ReferenceHistory) {
   const routes = dictionary<string>();
@@ -277,6 +276,7 @@ function hasOpenType({ kind, signature }: Declaration) {
 }
 
 interface Projection {
+  schema: 2;
   key: string;
   reads: string[];
   fingerprint: string;
@@ -284,15 +284,15 @@ interface Projection {
   data: ReferenceManifest;
 }
 
-export function buildReference(directory: string, history?: ReferenceHistory, context?: ReferenceContext): ReferenceManifest {
-  const base = sourceInputs(directory);
+export function buildReference(base: Sources, history?: ReferenceHistory, context?: ReferenceContext): ReferenceManifest {
   if (!context) return extract(base, history);
   const tree = withGenerated(base, context);
   context.stats.compiled = 0;
   context.stats.hit = false;
-  const key = projectKey(tree, context, history);
+  const snapshot = environment(tree);
+  const key = projectKey(snapshot, context, history);
   const prior = readCache<Projection>(tree.root, "projection");
-  const current = prior?.graph && prior.fingerprint === dependencyKey(prior.reads) ? prior : undefined;
+  const current = prior?.schema === 2 && prior.fingerprint === dependencyKey(prior.reads) ? prior : undefined;
   if (current) {
     const data = validateReference(current.data, current.data.revision);
     if (data.revision !== tree.revision) {
@@ -307,14 +307,14 @@ export function buildReference(directory: string, history?: ReferenceHistory, co
     tree.check();
     if (current.key === key) {
       context.stats.hit = true;
-      return validateReference(data, tree.revision);
+      return data;
     }
   }
-  const graph: Graph = { environment: environment(tree), files: {}, global: [], linked: [], diagnostics: [] };
+  const graph: Graph = { environment: snapshot, files: {}, global: [], linked: [], diagnostics: [] };
   const data = extract(tree, history, context, graph, current);
   const reads = [...tree.reads].sort();
-  if (key !== projectKey(tree, context, history)) throw new Error("Reference dependencies changed");
-  saveCache(tree.root, "projection", { key, data, graph, reads, fingerprint: dependencyKey(reads) });
+  if (key !== projectKey(environment(tree), context, history)) throw new Error("Reference dependencies changed");
+  saveCache(tree.root, "projection", { schema: 2, key, data, graph, reads, fingerprint: dependencyKey(reads) } satisfies Projection);
   return data;
 }
 
@@ -324,17 +324,85 @@ function models(tree: Sources, dir: string, prefix: string, context?: ReferenceC
     const texts = Object.fromEntries([...tree.inputs.keys()].filter((f) => f.startsWith(prefix) && f.endsWith(".md"))
       .map((f) => [f.slice(dir.length + 1), tree.source(f)]));
     const specs = readSpecs(base, texts);
-    return { requirements: indexedRequirements(base, specs), specs: specs.map(({ file, tangled, held }) => ({ file, tangled, held })),
+    return { requirements: indexedRequirements(base, specs), specs: specs.map(({ file, tangled, held, rules }) => ({ file, tangled, held,
+      summaries: Object.fromEntries(rules.map((rule) => [rule.key, ruleText(rule)])) })),
       bindings: contractBindings(specs).map(({ file, declaration, mode, rule, selector }) => ({ file, declaration, mode, rule: rule.id, selector })) };
   };
   if (!context) return read();
-  const key = hash(JSON.stringify([context.generator, tree.inputs.get("apps/site/src/docs/reference.ts"), projectInputs(tree, dir)]));
+  const key = hash(JSON.stringify([context.generator, tree.inputs.get("apps/site/src/docs/reference.ts"),
+    tree.inputs.get("apps/site/src/docs/reference-inputs.ts"), projectInputs(tree, dir)]));
   const name = "models-" + hash(dir);
   const previous = readCache<{ key: string; data: ReturnType<typeof read> }>(tree.root, name);
   if (previous?.key === key) return previous.data;
   const data = read();
   saveCache(tree.root, name, { key, data });
   return data;
+}
+
+type IndexedSymbols = Map<ts.Symbol, { entry: Declaration; nodes: ts.Node[] }>;
+
+function indexedSources(program: ts.Program, tree: Sources, outputs: Map<string, Emission>, files: ReferenceManifest["files"]) {
+  type Mapped = { file: ts.SourceFile; name: string; output?: Emission; scope?: string };
+  const names = new Map<ts.SourceFile, string>();
+  const sources: Mapped[] = [];
+  const nested: Mapped[] = [];
+  for (const file of program.getSourceFiles()) {
+    const key = relative(tree, file.fileName);
+    const output = outputs.get(key);
+    const name = output?.file ?? key;
+    names.set(file, name);
+    if (!files[name] || output && !key.endsWith(".d.ts")) continue;
+    if (output && key !== name + ".d.ts") nested.push({ file, name, output, scope: key.slice(name.length + 1, -5) });
+    else sources.push({ file, name, output });
+  }
+  return { sources: sources.concat(nested), originFile: (file: ts.SourceFile) => names.get(file) ?? relative(tree, file.fileName) };
+}
+
+function bindImplementations(root: string, program: ts.Program, outputs: Map<string, Emission>, items: IndexedSymbols) {
+  const checker = program.getTypeChecker();
+  const implementations = new Map<ts.Symbol, Declaration>();
+  for (const [key, output] of outputs) {
+    if (!key.endsWith(".js")) continue;
+    const js = program.getSourceFile(path.join(root, key));
+    const types = program.getSourceFile(path.join(root, key.slice(0, -3) + ".d.ts"));
+    const module = js && checker.getSymbolAtLocation(js);
+    const api = types && checker.getSymbolAtLocation(types);
+    if (!module || !api) continue;
+    const exported = new Map(checker.getExportsOfModule(api).map((symbol) => [symbol.name, items.get(symbol)]));
+    for (const symbol of checker.getExportsOfModule(module)) {
+      const item = exported.get(symbol.name);
+      if (!item) continue;
+      for (const node of symbol.declarations ?? []) {
+        if (node.getSourceFile() !== js) continue;
+        const at = span(node, output);
+        if (!at || at.line < item.entry.source.line || at.line > item.entry.source.end) continue;
+        item.nodes.push(node);
+        implementations.set(symbol, item.entry);
+      }
+    }
+  }
+  return implementations;
+}
+
+function withConsumers(declarations: Record<string, Declaration>) {
+  const ordered = Object.fromEntries(Object.keys(declarations).sort().map((id) => [id, declarations[id]]));
+  for (const item of Object.values(ordered)) delete item.consumers;
+  for (const item of Object.values(ordered)) {
+    for (const id of item.dependencies) (ordered[id].consumers ??= []).push(item.id);
+  }
+  return ordered;
+}
+
+function citations(tree: Sources) {
+  const { inputs, revision } = tree;
+  const lineCounts = new Map<string, number>();
+  return (file: string, line: number, end = line): Origin => {
+    if (!inputs.has(file) || line < 1 || end < line) throw new Error("Invalid reference span " + file);
+    const count = lineCounts.get(file) ?? tree.source(file).split("\n").length;
+    if (end > count) throw new Error("Invalid reference span " + file);
+    lineCounts.set(file, count);
+    return { file, line, end, url: GITHUB_URL + "/blob/" + revision + "/" + file.split("/").map(encodeURIComponent).join("/") + "#L" + line + (end > line ? "-L" + end : "") };
+  };
 }
 
 function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceContext,
@@ -351,14 +419,7 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
     while (dir !== "." && !inputs.has(dir + "/package.json")) dir = path.posix.dirname(dir);
     return dir;
   };
-  const lineCounts = new Map<string, number>();
-  const source = (file: string, line: number, end = line): Origin => {
-    if (!inputs.has(file) || line < 1 || end < line) throw new Error("Invalid reference span " + file);
-    const count = lineCounts.get(file) ?? tree.source(file).split("\n").length;
-    if (end > count) throw new Error("Invalid reference span " + file);
-    lineCounts.set(file, count);
-    return { file, line, end, url: GITHUB_URL + "/blob/" + revision + "/" + file.split("/").map(encodeURIComponent).join("/") + "#L" + line + (end > line ? "-L" + end : "") };
-  };
+  const source = citations(tree);
   const register = (file: string, kind: ReferenceFile["kind"]) => {
     files[file] = { kind, hash: hash(tree.source(file)), owner: owner(file), emissions: {}, exports: dictionary<string>(), diagnostics: [] };
   };
@@ -404,7 +465,8 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
           /^\s*(?:pure\s+)?(?:def|val|type|const)\s+(\w+)/.exec(line)?.[1] === name);
         const origin = source(file, rule.line + Math.max(0, match));
         const item = declare(name, "Quint", origin, rule.quint);
-        item.rule = { id: rule.id, hash: rule.hash, assumptions: rule.assumptions };
+        item.rule = { id: rule.id, hash: rule.hash, assumptions: rule.assumptions, heading: rule.heading, story: rule.story };
+        if (module.summaries[rule.key]) item.summary = module.summaries[rule.key];
         for (const dep of rule.dependencies) {
           const originRule = requirements.find((s) => s.file === dep.file)?.rules.find((r) => r.key === dep.key);
           for (const member of dep.names) {
@@ -468,25 +530,17 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
   }
   if (!program) return finish();
   const checker = program.getTypeChecker();
-  const items = new Map<ts.Symbol, { entry: Declaration; nodes: ts.Node[] }>();
+  const items: IndexedSymbols = new Map();
   const aliases: { file: string; alias: ts.Symbol; target: ts.Symbol }[] = [];
-  const names = new Map(program.getSourceFiles().map((file) => {
-    const key = relative(tree, file.fileName);
-    return [file, outputs.get(key)?.file ?? key];
-  }));
-  const originFile = (file: ts.SourceFile) => names.get(file) ?? relative(tree, file.fileName);
+  const { sources, originFile } = indexedSources(program, tree, outputs, files);
   for (const diagnostic of program.getSyntacticDiagnostics()) {
     const file = diagnostic.file;
     if (file && !include(originFile(file))) continue;
     diagnostics.push({ file: file ? originFile(file) : ".", severity: "error", code: "TS" + diagnostic.code,
       text: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n") });
   }
-  for (const file of program.getSourceFiles()) {
-    const key = relative(tree, file.fileName);
-    const output = outputs.get(key);
-    if (output && key !== output.file + ".d.ts") continue;
-    const name = originFile(file);
-    if (!files[name] || !include(name)) continue;
+  for (const { file, name, output, scope } of sources) {
+    if (!include(name)) continue;
     for (const node of file.statements) {
       if (!ts.isExportDeclaration(node) || node.exportClause || !node.moduleSpecifier || checker.getSymbolAtLocation(node.moduleSpecifier)) continue;
       diagnostics.push({ file: name, line: span(node, output)?.line, severity: "warning", code: "alias",
@@ -500,7 +554,10 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
     for (const item of module ? checker.getExportsOfModule(module) : ambient) {
       const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
       const own = symbol.declarations?.filter((d) => originFile(d.getSourceFile()) === name) ?? [];
-      if (!own.length || items.has(symbol)) { aliases.push({ file: name, alias: item, target: symbol }); continue; }
+      if (!own.length || items.has(symbol)) {
+        if (!scope) aliases.push({ file: name, alias: item, target: symbol });
+        continue;
+      }
       const node = own[0];
       const at = span(node, outputs.get(relative(tree, node.getSourceFile().fileName)));
       if (!at) {
@@ -508,14 +565,20 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
         continue;
       }
       const sig = signature(node, checker);
-      const contracts = annotations(node).concat(bindings.get(name + "#" + item.name) ?? []);
       const ambientOwner = ts.findAncestor(node, ts.isModuleDeclaration);
-      const qualified = ambientOwner && ts.isStringLiteral(ambientOwner.name) ? ambientOwner.name.text + "." + item.name : item.name;
+      const prefix = scope ?? (ambientOwner && ts.isStringLiteral(ambientOwner.name) ? ambientOwner.name.text : "");
+      const qualified = prefix ? prefix + "." + item.name : item.name;
+      const contracts = annotations(node).concat(bindings.get(name + "#" + qualified) ?? []);
       const entry = declare(qualified, sig.startsWith("service ") ? "Service" : ts.SyntaxKind[node.kind], source(name, at.line, at.end), sig, contracts);
+      if (isVibe.test(name) || name.endsWith(".tsx")) {
+        const summary = ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim();
+        if (summary) entry.summary = summary;
+      }
       items.set(symbol, { entry, nodes: entry.kind === "Service" ? file.statements.filter((s) => ts.isTypeAliasDeclaration(s) && s.name.text === item.name + "_shape") : own });
       if (hasOpenType(entry)) entry.unknown.push("Signature contains any or unknown");
     }
   }
+  const implementations = bindImplementations(root, program, outputs, items);
   for (const { file, alias, target } of aliases) {
     const item = items.get(target);
     if (item) { files[file].exports[alias.name] = item.entry.id; continue; }
@@ -539,7 +602,7 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
       const local = checker.getSymbolAtLocation(node);
       if (local) {
         const resolved = local.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(local) : local;
-        const target = items.get(resolved)?.entry;
+        const target = items.get(resolved)?.entry ?? implementations.get(resolved);
         if (target && consumer && target !== consumer) consumer.dependencies.push(target.id);
         const imp = local.declarations?.find(ts.isImportSpecifier);
         if (target && !consumer && files[file]?.kind === "test" && target.source.file !== file) {
@@ -575,7 +638,7 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
 
   function finish() {
     graph.diagnostics = diagnostics.slice(typedStart);
-    const ordered = Object.fromEntries(Object.keys(declarations).sort().map((id) => [id, declarations[id]]));
+    const ordered = withConsumers(declarations);
     const { routes, redirects } = referenceRoutes(Object.values(ordered), history);
     tree.check();
     diagnostics.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), "en"));
@@ -583,6 +646,7 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
     const tools = { typescript: ts.version, vibelang: version };
     const generation = context && { generator: context.generator, inputs: context.inputs, outputs: context.outputs };
     const manifest = { revision, tools, files, declarations: ordered, routes, redirects, diagnostics, generation };
+    validateLinks(manifest);
     return { ...manifest, digest: hash(JSON.stringify(manifest)) };
   }
 }
@@ -590,10 +654,26 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
 export function validateReference(data: ReferenceManifest, revision: string) {
   const { digest, ...manifest } = data;
   if (manifest.revision !== revision || hash(JSON.stringify(manifest)) !== digest) throw new Error("Stale reference manifest");
+  validateLinks(manifest);
+  return data;
+}
+
+function validateLinks(manifest: Omit<ReferenceManifest, "digest">) {
+  const { files, routes, declarations } = manifest;
+  for (const [file, record] of Object.entries(files)) {
+    if (isVibe.test(file) && (!record.emissions[file + ".d.ts"] || !record.emissions[file + ".js"])) {
+      throw new Error("Missing mapped VibeLang output for " + file);
+    }
+    if (Object.values(record.exports).some((id) => !declarations[id])) throw new Error("Broken reference export in " + file);
+  }
+  const missing = manifest.diagnostics.find((item) => item.code === "source-map" && isVibe.test(item.file));
+  if (missing) throw new Error(missing.file + ": " + missing.text);
+  if (Object.keys(routes).length !== Object.keys(declarations).length) throw new Error("Unexpected reference route count");
   for (const item of Object.values(manifest.declarations)) {
-    if (item.generated?.some((file) => !manifest.generation?.outputs[file]) || item.evidence !== "unknown" || manifest.routes[item.route] !== item.id || item.dependencies.some((id) => !manifest.declarations[id])) {
+    if (item.generated?.some((file) => !manifest.generation?.outputs[file]) || item.evidence !== "unknown" || routes[item.route] !== item.id ||
+      files[item.source.file]?.exports[item.name] !== item.id || item.dependencies.some((id) => !declarations[id]?.consumers?.includes(item.id)) ||
+      item.consumers?.some((id) => !declarations[id]?.dependencies.includes(item.id))) {
       throw new Error("Invalid reference evidence or dependency for " + item.id);
     }
   }
-  return data;
 }

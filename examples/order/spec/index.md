@@ -13,10 +13,10 @@ staff, whom the shop knows from how they signed in. Only the shopper adds,
 removes and empties items, submits, pays, takes money back, cancels and
 reopens; only staff hold an order and release it.
 
-```quint
-type Status = Draft | Pending | OnHold | Paid | Cancelled
-type Order = { status: Status, units: int, due: int, paid: int }
-type Role = Shopper | Staff
+```rules
+Choice Status is one of Draft or Pending or OnHold or Paid or Cancelled.
+Record Order has status of Status, units of integer, due of integer, paid of integer.
+Choice Role is one of Shopper or Staff.
 ```
 
 ### Unit price and order size
@@ -24,15 +24,15 @@ type Role = Shopper | Staff
 Every unit costs the same, and one order holds a limited number of units. In
 this example a unit costs 5 cents and an order holds at most 60 units.
 
-```quint
-pure val unitPrice = 5
-pure val maxUnits = 60
+```rules
+Value unitPrice equals 5.
+Value maxUnits equals 60.
 ```
 
 ### An order holds between no units and the most it may hold
 
-```quint
-pure def alwaysWithinOrderSize(o: Order): bool = 0 <= o.units and o.units <= maxUnits
+```rules
+Check alwaysWithinOrderSize(o of Order) when 0 is at most o.units and o.units is at most maxUnits.
 ```
 
 ## Story: Fill a draft
@@ -42,8 +42,8 @@ pure def alwaysWithinOrderSize(o: Order): bool = 0 <= o.units and o.units <= max
 
 ### A new order is an empty draft
 
-```quint
-pure val initial: Order = { status: Draft, units: 0, due: 0, paid: 0 }
+```rules
+Value initial of Order equals { status set to Draft, units set to 0, due set to 0, paid set to 0 }.
 ```
 
 ### Items can only be added to a draft
@@ -52,19 +52,19 @@ The shopper may add a positive quantity up to the remaining capacity of the
 draft. Check that capacity before adding any units or charging for them. Each
 unit adds the unit price to the amount due.
 
-```quint
-pure def canAddItem(o: Order, qty: int, by: Role): bool =
-  by == Shopper and o.status == Draft and qty > 0 and qty <= maxUnits - o.units
+```rules
+Check canAddItem(o of Order, qty of integer, by of Role) when
+  by is Shopper and o.status is Draft and qty is greater than 0 and qty is at most maxUnits minus o.units.
 
-pure def addItem(o: Order, qty: int, by: Role): Order =
-  { ...o, units: o.units + qty, due: o.due + qty * unitPrice }
+Compute addItem(o of Order, qty of integer, by of Role) returning Order using
+  { copy of o, units set to o.units plus qty, due set to o.due plus qty times unitPrice }.
 ```
 
 ### The amount due is always the price of the units
 
-```quint
-pure def alwaysDueMatchesUnits(o: Order): bool =
-  o.due == o.units * unitPrice
+```rules
+Check alwaysDueMatchesUnits(o of Order) when
+  o.due is o.units times unitPrice.
 ```
 
 ## Story: Check out
@@ -76,17 +76,17 @@ pure def alwaysDueMatchesUnits(o: Order): bool =
 
 Submitting freezes the order: it becomes pending and waits for payment.
 
-```quint
-pure def canSubmit(o: Order, by: Role): bool = by == Shopper and o.status == Draft and o.units > 0
+```rules
+Check canSubmit(o of Order, by of Role) when by is Shopper and o.status is Draft and o.units is greater than 0.
 
-pure def submit(o: Order, by: Role): Order = { ...o, status: Pending }
+Compute submit(o of Order, by of Role) returning Order using { copy of o, status set to Pending }.
 ```
 
 ### A submitted order keeps its units and its amount due until it is a draft again
 
-```quint
-pure def stepSubmittedKeepsItsItems(before: Order, after: Order): bool =
-  before.status != Draft implies (after.units == before.units and after.due == before.due)
+```rules
+Check stepSubmittedKeepsItsItems(before of Order, after of Order) when
+  before.status is not Draft implies (after.units is before.units and after.due is before.due).
 ```
 
 ### A payment never exceeds the balance
@@ -123,42 +123,42 @@ and an order revision. Identities and tickets are private. Each attempt
 gets a fresh ticket. A retry keeps the original payment identity. When
 the signed-in person changes, discard the old form and fetch the order.
 
-```quint
-type PaymentPhase = Editing | Sending | Uncertain | Confirmed | Declined
-type PaymentReply = Acknowledged | Denied | Lost
-type PaymentAccess = { available: bool, authenticated: bool, role: Role, principal: int }
-type PaymentForm = { phase: PaymentPhase, principal: int, ticket: int, amount: int, revision: int }
+```rules
+Choice PaymentPhase is one of Editing or Sending or Uncertain or Confirmed or Declined.
+Choice PaymentReply is one of Acknowledged or Denied or Lost.
+Record PaymentAccess has available of boolean, authenticated of boolean, role of Role, principal of integer.
+Record PaymentForm has phase of PaymentPhase, principal of integer, ticket of integer, amount of integer, revision of integer.
 
-pure val emptyPaymentForm: PaymentForm =
-  { phase: Editing, principal: 0, ticket: 0, amount: 0, revision: 0 }
+Value emptyPaymentForm of PaymentForm equals
+  { phase set to Editing, principal set to 0, ticket set to 0, amount set to 0, revision set to 0 }.
 
-pure def paymentAccessAllowed(access: PaymentAccess): bool =
-  access.available and access.authenticated and access.role == Shopper and access.principal > 0
+Check paymentAccessAllowed(access of PaymentAccess) when
+  access.available and access.authenticated and access.role is Shopper and access.principal is greater than 0.
 
-pure def paymentReady(form: PaymentForm, o: Order, access: PaymentAccess, amount: int): bool =
-  paymentAccessAllowed(access) and form.phase != Sending and form.phase != Uncertain and
-    canPay(o, amount, access.role)
+Check paymentReady(form of PaymentForm, o of Order, access of PaymentAccess, amount of integer) when
+  paymentAccessAllowed(access) and form.phase is not Sending and form.phase is not Uncertain and
+    canPay(o, amount, access.role).
 
-pure def retryReady(form: PaymentForm, access: PaymentAccess): bool =
-  paymentAccessAllowed(access) and form.phase == Uncertain and access.principal == form.principal
+Check retryReady(form of PaymentForm, access of PaymentAccess) when
+  paymentAccessAllowed(access) and form.phase is Uncertain and access.principal is form.principal.
 
-pure def beginPayment(form: PaymentForm, o: Order, access: PaymentAccess, amount: int, ticket: int): PaymentForm =
-  if (ticket > form.ticket and (paymentReady(form, o, access, amount) or
-    (retryReady(form, access) and amount == form.amount)))
-    { ...form, phase: Sending, principal: access.principal, ticket: ticket, amount: amount }
-  else form
+Compute beginPayment(form of PaymentForm, o of Order, access of PaymentAccess, amount of integer, ticket of integer) returning PaymentForm using
+  if (ticket is greater than form.ticket and (paymentReady(form, o, access, amount) or
+    (retryReady(form, access) and amount is form.amount)))
+    { copy of form, phase set to Sending, principal set to access.principal, ticket set to ticket, amount set to amount }
+  else form.
 
-pure val accessValues = Set(
-  { available: true, authenticated: true, role: Shopper, principal: 1 },
-  { available: true, authenticated: true, role: Staff, principal: 2 },
-  { available: true, authenticated: false, role: Shopper, principal: 0 },
-  { available: false, authenticated: true, role: Shopper, principal: 1 }
-)
-pure val formValues = Set(
+Value accessValues equals Set(
+  { available set to true, authenticated set to true, role set to Shopper, principal set to 1 },
+  { available set to true, authenticated set to true, role set to Staff, principal set to 2 },
+  { available set to true, authenticated set to false, role set to Shopper, principal set to 0 },
+  { available set to false, authenticated set to true, role set to Shopper, principal set to 1 }
+).
+Value formValues equals Set(
   emptyPaymentForm,
-  { ...emptyPaymentForm, phase: Sending, principal: 1, ticket: 1, amount: 2 },
-  { ...emptyPaymentForm, phase: Uncertain, principal: 1, ticket: 1, amount: 2 }
-)
+  { copy of emptyPaymentForm, phase set to Sending, principal set to 1, ticket set to 1, amount set to 2 },
+  { copy of emptyPaymentForm, phase set to Uncertain, principal set to 1, ticket set to 1, amount set to 2 }
+).
 ```
 
 ### Late replies never roll the order back
@@ -168,60 +168,60 @@ the current form alone. If the reply is older than the displayed order,
 keep the newer order. Fetch the current public snapshot after an uncertain
 outcome. Do not assume the payment failed just because the reply was lost.
 
-```quint
-pure def currentPayment(form: PaymentForm, principal: int, ticket: int): bool =
-  form.phase == Sending and form.ticket == ticket and form.principal == principal
+```rules
+Check currentPayment(form of PaymentForm, principal of integer, ticket of integer) when
+  form.phase is Sending and form.ticket is ticket and form.principal is principal.
 
-pure def usePaymentSnapshot(form: PaymentForm, principal: int, ticket: int, revision: int): bool =
-  currentPayment(form, principal, ticket) and revision >= form.revision
+Check usePaymentSnapshot(form of PaymentForm, principal of integer, ticket of integer, revision of integer) when
+  currentPayment(form, principal, ticket) and revision is at least form.revision.
 
-pure def finishPayment(form: PaymentForm, principal: int, ticket: int, revision: int, reply: PaymentReply): PaymentForm =
+Compute finishPayment(form of PaymentForm, principal of integer, ticket of integer, revision of integer, reply of PaymentReply) returning PaymentForm using
   if (not(currentPayment(form, principal, ticket))) form
-  else if (reply == Lost) { ...form, phase: Uncertain }
+  else if (reply is Lost) { copy of form, phase set to Uncertain }
   else {
-    ...form,
-    phase: if (reply == Acknowledged) Confirmed else Declined,
-    revision: if (revision > form.revision) revision else form.revision
-  }
+    copy of form,
+    phase set to if (reply is Acknowledged) Confirmed else Declined,
+    revision set to if (revision is greater than form.revision) revision else form.revision
+  }.
 
-pure def lawPaymentVersionNeverRegresses(form: PaymentForm, principal: int, ticket: int, revision: int, reply: PaymentReply): bool =
-  finishPayment(form, principal, ticket, revision, reply).revision >= form.revision
+Check lawPaymentVersionNeverRegresses(form of PaymentForm, principal of integer, ticket of integer, revision of integer, reply of PaymentReply) when
+  finishPayment(form, principal, ticket, revision, reply).revision is at least form.revision.
 
-pure def lawStaleRepliesAreIgnored(form: PaymentForm, principal: int, ticket: int, revision: int, reply: PaymentReply): bool =
+Check lawStaleRepliesAreIgnored(form of PaymentForm, principal of integer, ticket of integer, revision of integer, reply of PaymentReply) when
   not(currentPayment(form, principal, ticket)) implies
-    finishPayment(form, principal, ticket, revision, reply) == form
+    finishPayment(form, principal, ticket, revision, reply) is form.
 ```
 
 ### The amount paid is never negative and never more than is due
 
-```quint
-pure def alwaysPaidWithinDue(o: Order): bool = 0 <= o.paid and o.paid <= o.due
+```rules
+Check alwaysPaidWithinDue(o of Order) when 0 is at most o.paid and o.paid is at most o.due.
 ```
 
 ### A pending order still has a balance
 
-```quint
-pure def alwaysPendingHasBalance(o: Order): bool =
-  o.status == Pending implies o.paid < o.due
+```rules
+Check alwaysPendingHasBalance(o of Order) when
+  o.status is Pending implies o.paid is less than o.due.
 ```
 
 ### A paid order is paid in full, and something was owed on it
 
-```quint
-pure def alwaysPaidInFull(o: Order): bool =
-  o.status == Paid implies (o.paid == o.due and o.due > 0)
+```rules
+Check alwaysPaidInFull(o of Order) when
+  o.status is Paid implies (o.paid is o.due and o.due is greater than 0).
 ```
 
 ### An order can be paid off
 
-```quint
-pure def sometimesPaid(o: Order): bool = o.status == Paid
+```rules
+Check sometimesPaid(o of Order) when o.status is Paid.
 ```
 
 ### An order can be partly paid
 
-```quint
-pure def sometimesPartlyPaid(o: Order): bool = o.status == Pending and o.paid > 0
+```rules
+Check sometimesPartlyPaid(o of Order) when o.status is Pending and o.paid is greater than 0.
 ```
 
 ## Story: Cancel
@@ -233,10 +233,10 @@ pure def sometimesPartlyPaid(o: Order): bool = o.status == Pending and o.paid > 
 
 An order on hold cannot be cancelled until it is released.
 
-```quint
-pure def canCancel(o: Order, by: Role): bool = by == Shopper and o.status == Pending
+```rules
+Check canCancel(o of Order, by of Role) when by is Shopper and o.status is Pending.
 
-pure def cancel(o: Order, by: Role): Order = { ...o, status: Cancelled, paid: 0 }
+Compute cancel(o of Order, by of Role) returning Order using { copy of o, status set to Cancelled, paid set to 0 }.
 ```
 
 ### Drafts and cancelled orders hold no money
@@ -244,15 +244,15 @@ pure def cancel(o: Order, by: Role): Order = { ...o, status: Cancelled, paid: 0 
 Discovered by the proof: without it, submitting could not be shown to leave a
 pending order with a balance.
 
-```quint
-pure def alwaysNoMoneyHeldOutsideCheckout(o: Order): bool =
-  (o.status == Draft or o.status == Cancelled) implies o.paid == 0
+```rules
+Check alwaysNoMoneyHeldOutsideCheckout(o of Order) when
+  (o.status is Draft or o.status is Cancelled) implies o.paid is 0.
 ```
 
 ### An order can be cancelled
 
-```quint
-pure def sometimesCancelled(o: Order): bool = o.status == Cancelled
+```rules
+Check sometimesCancelled(o of Order) when o.status is Cancelled.
 ```
 
 ## Story: Change my mind
@@ -265,12 +265,12 @@ pure def sometimesCancelled(o: Order): bool = o.status == Cancelled
 The shopper removes a positive number of the units in the order. Each unit
 removed takes the unit price off the amount due.
 
-```quint
-pure def canRemoveItem(o: Order, qty: int, by: Role): bool =
-  by == Shopper and o.status == Draft and qty > 0 and holdsAtLeast(o, qty)
+```rules
+Check canRemoveItem(o of Order, qty of integer, by of Role) when
+  by is Shopper and o.status is Draft and qty is greater than 0 and holdsAtLeast(o, qty).
 
-pure def removeItem(o: Order, qty: int, by: Role): Order =
-  { ...o, units: o.units - qty, due: o.due - qty * unitPrice }
+Compute removeItem(o of Order, qty of integer, by of Role) returning Order using
+  { copy of o, units set to o.units minus qty, due set to o.due minus qty times unitPrice }.
 ```
 
 ### No more can be removed than the order holds
@@ -278,8 +278,8 @@ pure def removeItem(o: Order, qty: int, by: Role): Order =
 Discovered by simulation: without this, removing items from an empty draft
 left a negative number of units and a negative amount due.
 
-```quint
-pure def holdsAtLeast(o: Order, qty: int): bool = qty <= o.units
+```rules
+Check holdsAtLeast(o of Order, qty of integer) when qty is at most o.units.
 ```
 
 ## Story: Reopen a cancelled order
@@ -292,9 +292,9 @@ pure def holdsAtLeast(o: Order, qty: int): bool = qty <= o.units
 Its items stay in it. Nothing is paid on it, because cancelling refunded every
 payment.
 
-```quint
-pure def canReopen(o: Order, by: Role): bool = by == Shopper and o.status == Cancelled
-pure def reopen(o: Order, by: Role): Order = { ...o, status: Draft }
+```rules
+Check canReopen(o of Order, by of Role) when by is Shopper and o.status is Cancelled.
+Compute reopen(o of Order, by of Role) returning Order using { copy of o, status set to Draft }.
 ```
 
 ## Story: Take back a payment
@@ -306,11 +306,11 @@ pure def reopen(o: Order, by: Role): Order = { ...o, status: Draft }
 
 The shopper takes back a positive amount. The order stays pending.
 
-```quint
-pure def canTakeBack(o: Order, amount: int, by: Role): bool =
-  by == Shopper and o.status == Pending and amount > 0 and neverMoreThanPaid(o, amount)
+```rules
+Check canTakeBack(o of Order, amount of integer, by of Role) when
+  by is Shopper and o.status is Pending and amount is greater than 0 and neverMoreThanPaid(o, amount).
 
-pure def takeBack(o: Order, amount: int, by: Role): Order = { ...o, paid: o.paid - amount }
+Compute takeBack(o of Order, amount of integer, by of Role) returning Order using { copy of o, paid set to o.paid minus amount }.
 ```
 
 ### A small partial payment can be taken back in full
@@ -318,12 +318,12 @@ pure def takeBack(o: Order, amount: int, by: Role): Order = { ...o, paid: o.paid
 The button returns up to one unit price. A 1–4¢ partial returns only what
 was paid. With nothing paid the button is disabled.
 
-```quint
-pure def suggestedTakeBack(o: Order): int =
-  if (o.paid < unitPrice) o.paid else unitPrice
+```rules
+Compute suggestedTakeBack(o of Order) returning integer using
+  if (o.paid is less than unitPrice) o.paid else unitPrice.
 
-pure def lawSmallReversalIsBounded(paid: int): bool =
-  (0 <= paid and paid <= unitPrice) implies suggestedTakeBack({ ...initial, paid: paid }) == paid
+Check lawSmallReversalIsBounded(paid of integer) when
+  (0 is at most paid and paid is at most unitPrice) implies suggestedTakeBack({ copy of initial, paid set to paid }) is paid.
 ```
 
 ### No more can be taken back than was paid
@@ -331,8 +331,8 @@ pure def lawSmallReversalIsBounded(paid: int): bool =
 Discovered by simulation: the first version of this story let a shopper take
 back more than they had paid, which left a negative amount paid.
 
-```quint
-pure def neverMoreThanPaid(o: Order, amount: int): bool = amount <= o.paid
+```rules
+Check neverMoreThanPaid(o of Order, amount of integer) when amount is at most o.paid.
 ```
 
 ## Story: Start over
@@ -344,9 +344,9 @@ pure def neverMoreThanPaid(o: Order, amount: int): bool = amount <= o.paid
 
 Emptying removes every unit the order holds.
 
-```quint
-pure def canEmpty(o: Order, by: Role): bool = by == Shopper and o.status == Draft and o.units > 0
-pure def empty(o: Order, by: Role): Order = removeItem(o, o.units, by)
+```rules
+Check canEmpty(o of Order, by of Role) when by is Shopper and o.status is Draft and o.units is greater than 0.
+Compute empty(o of Order, by of Role) returning Order using removeItem(o, o.units, by).
 ```
 
 ## Story: Put an order on hold
@@ -360,32 +360,32 @@ pure def empty(o: Order, by: Role): Order = removeItem(o, o.units, by)
 
 Only staff can do either. A released order is pending, exactly as it was.
 
-```quint
-pure def canHold(o: Order, by: Role): bool = by == Staff and o.status == Pending
-pure def hold(o: Order, by: Role): Order = { ...o, status: OnHold }
+```rules
+Check canHold(o of Order, by of Role) when by is Staff and o.status is Pending.
+Compute hold(o of Order, by of Role) returning Order using { copy of o, status set to OnHold }.
 
-pure def canRelease(o: Order, by: Role): bool = by == Staff and o.status == OnHold
-pure def release(o: Order, by: Role): Order = { ...o, status: Pending }
+Check canRelease(o of Order, by of Role) when by is Staff and o.status is OnHold.
+Compute release(o of Order, by of Role) returning Order using { copy of o, status set to Pending }.
 ```
 
 ### An order can be put on hold
 
-```quint
-pure def sometimesOnHold(o: Order): bool = o.status == OnHold
+```rules
+Check sometimesOnHold(o of Order) when o.status is OnHold.
 ```
 
 ### Nothing paid on an order on hold changes: no payment is taken and none is given back
 
-```quint
-pure def stepNothingIsPaidOnHold(before: Order, after: Order): bool =
-  before.status == OnHold implies after.paid == before.paid
+```rules
+Check stepNothingIsPaidOnHold(before of Order, after of Order) when
+  before.status is OnHold implies after.paid is before.paid.
 ```
 
 ### An order on hold is not cancelled
 
-```quint
-pure def stepOnHoldIsNotCancelled(before: Order, after: Order): bool =
-  before.status == OnHold implies after.status != Cancelled
+```rules
+Check stepOnHoldIsNotCancelled(before of Order, after of Order) when
+  before.status is OnHold implies after.status is not Cancelled.
 ```
 
 ### An order on hold is released
@@ -393,12 +393,12 @@ pure def stepOnHoldIsNotCancelled(before: Order, after: Order): bool =
 Staff do not leave an order on hold for ever: the next thing that happens to it
 is its release.
 
-```quint
-pure def leadsToReleased(o: Order, later: Order): bool =
-  o.status == OnHold implies later.status != OnHold
+```rules
+Check leadsToReleased(o of Order, later of Order) when
+  o.status is OnHold implies later.status is not OnHold.
 
-pure val fair_release = "weak"
-pure val within_leadsToReleased = 1
+Value fair_release equals "weak".
+Value within_leadsToReleased equals 1.
 ```
 
 ### An order on hold still has a balance
@@ -406,9 +406,9 @@ pure val within_leadsToReleased = 1
 Discovered by the proof: nothing said that an order on hold is unpaid, so
 releasing one could not be shown to leave a pending order with a balance.
 
-```quint
-pure def alwaysOnHoldHasBalance(o: Order): bool =
-  o.status == OnHold implies o.paid < o.due
+```rules
+Check alwaysOnHoldHasBalance(o of Order) when
+  o.status is OnHold implies o.paid is less than o.due.
 ```
 
 ## Story: Reach the shop over HTTP
@@ -418,22 +418,22 @@ pure def alwaysOnHoldHasBalance(o: Order): bool =
 
 ### An order can be read by anyone who has its address
 
-```quint
-import endpoint.* from "./kinds/endpoint"
-pure val readRoute: Endpoint = { method: Get, path: "/api/orders/:id", does: "", as: "", machine: reflected }
+```rules
+Use all of endpoint from "./kinds/endpoint".
+Value readRoute of Endpoint equals { method set to Get, path set to "/api/orders/:id", does set to "", as set to "", machine set to reflected }.
 ```
 
 ### Each thing a shopper does to an order has a route of its own, sent as the shopper
 
-```quint
-pure val addItemRoute: Endpoint = { method: Post, path: "/api/orders/:id/addItem", does: "addItem", as: senderName(Shopper), machine: reflected }
-pure val removeItemRoute: Endpoint = { method: Post, path: "/api/orders/:id/removeItem", does: "removeItem", as: senderName(Shopper), machine: reflected }
-pure val emptyRoute: Endpoint = { method: Post, path: "/api/orders/:id/empty", does: "empty", as: senderName(Shopper), machine: reflected }
-pure val submitRoute: Endpoint = { method: Post, path: "/api/orders/:id/submit", does: "submit", as: senderName(Shopper), machine: reflected }
-pure val payRoute: Endpoint = { method: Post, path: "/api/orders/:id/pay", does: "pay", as: senderName(Shopper), machine: reflected }
-pure val takeBackRoute: Endpoint = { method: Post, path: "/api/orders/:id/takeBack", does: "takeBack", as: senderName(Shopper), machine: reflected }
-pure val cancelRoute: Endpoint = { method: Post, path: "/api/orders/:id/cancel", does: "cancel", as: senderName(Shopper), machine: reflected }
-pure val reopenRoute: Endpoint = { method: Post, path: "/api/orders/:id/reopen", does: "reopen", as: senderName(Shopper), machine: reflected }
+```rules
+Value addItemRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/addItem", does set to "addItem", as set to senderName(Shopper), machine set to reflected }.
+Value removeItemRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/removeItem", does set to "removeItem", as set to senderName(Shopper), machine set to reflected }.
+Value emptyRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/empty", does set to "empty", as set to senderName(Shopper), machine set to reflected }.
+Value submitRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/submit", does set to "submit", as set to senderName(Shopper), machine set to reflected }.
+Value payRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/pay", does set to "pay", as set to senderName(Shopper), machine set to reflected }.
+Value takeBackRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/takeBack", does set to "takeBack", as set to senderName(Shopper), machine set to reflected }.
+Value cancelRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/cancel", does set to "cancel", as set to senderName(Shopper), machine set to reflected }.
+Value reopenRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/reopen", does set to "reopen", as set to senderName(Shopper), machine set to reflected }.
 ```
 
 ### A private request key identifies a single payment
@@ -474,22 +474,22 @@ Neither public reads nor payment replies include request keys, tokens or
 principal identifiers. Diagnostics may record the action, decision,
 revision and timing. Never log bodies, credentials or request identifiers.
 
-```quint
-type PaymentDecision = FirstPayment | ReplayPayment | PaymentConflict
-pure def paymentDecision(known: bool, original: int, amount: int): PaymentDecision =
+```rules
+Choice PaymentDecision is one of FirstPayment or ReplayPayment or PaymentConflict.
+Compute paymentDecision(known of boolean, original of integer, amount of integer) returning PaymentDecision using
   if (not(known)) FirstPayment
-  else if (amount == original) ReplayPayment else PaymentConflict
+  else if (amount is original) ReplayPayment else PaymentConflict.
 
-pure def paymentResponse(decision: PaymentDecision, accepted: bool): int =
-  if (decision == PaymentConflict or not(accepted)) 409 else 200
+Compute paymentResponse(decision of PaymentDecision, accepted of boolean) returning integer using
+  if (decision is PaymentConflict or not(accepted)) 409 else 200.
 
-pure def lawOneDecisionPerPayment(original: int, amount: int): bool =
-  paymentDecision(true, original, amount) != FirstPayment
+Check lawOneDecisionPerPayment(original of integer, amount of integer) when
+  paymentDecision(true, original, amount) is not FirstPayment.
 ```
 
 ### Holding an order and releasing it each have a route of their own, sent as staff
 
-```quint
-pure val holdRoute: Endpoint = { method: Post, path: "/api/orders/:id/hold", does: "hold", as: senderName(Staff), machine: reflected }
-pure val releaseRoute: Endpoint = { method: Post, path: "/api/orders/:id/release", does: "release", as: senderName(Staff), machine: reflected }
+```rules
+Value holdRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/hold", does set to "hold", as set to senderName(Staff), machine set to reflected }.
+Value releaseRoute of Endpoint equals { method set to Post, path set to "/api/orders/:id/release", does set to "release", as set to senderName(Staff), machine set to reflected }.
 ```

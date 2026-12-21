@@ -2,15 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { isExcludedSpecPath, loadConfig } from "./config.ts";
 import { BUILTINS, LIST_HELPERS } from "./gen/print.ts";
+import { lowerRules } from "./formal-rules.ts";
 import { formalSymbols, uniqueFormal } from "./formal-english.ts";
 import { lowerAction, printAction, readAction, type FormalAction } from "./formal-action.ts";
-import { plainText, scanSpec } from "./scan.ts";
+import { englishFence, plainText, scanSpec } from "./scan.ts";
 import type { Input } from "./action.ts";
 
 /** `defs` are the rule's top-level definitions and types; `locals` the names it binds inside a definition (`val x = …` in a body). */
-export interface Rule { key: string; story: string; line: number; prose: string; code: string; defs: string[]; locals: string[]; formal?: FormalAction }
+export interface Rule { key: string; story: string; line: number; prose: string; code: string; defs: string[]; locals: string[]; formal?: FormalAction; sentences?: string[] }
 /** A rule's own heading, without its story. */
-export const heading = (rule: Rule) => rule.key.slice(rule.story.length + 3);
+export const heading = (rule: Pick<Rule, "story" | "key">) => rule.key.slice(rule.story.length + 3);
 /** A `##` heading: a story or another group of rules. Its prose is the text between the heading and its first rule. */
 export interface Story { title: string; line: number; prose: string }
 /**
@@ -29,7 +30,13 @@ const importSources = new WeakMap<Spec, SpecImport[]>();
 
 export function comparisonReferences(text: string) {
   const spec = parseSpecInternal("", "spec/index.md", text, "spec", true);
-  return { imports: importSources.get(spec)!, identities: spec.rules.flatMap((r) => r.formal ? [r.formal.clauses[0].span.line] : []) };
+  const lines = plainText("spec/index.md", text).split("\n");
+  const imports = importSources.get(spec)!.map((use) => {
+    if (!use.pathLine || !use.target) return use;
+    const source = lines[use.pathLine - 1];
+    return /^Use /.test(source) ? { ...use, pathColumn: source.indexOf('"') } : use;
+  });
+  return { imports, identities: spec.rules.flatMap((r) => r.formal ? [r.formal.clauses[0].span.line] : []) };
 }
 /**
  * `tangled` is `qnt` before the list helpers were expanded, to map Quint's columns back. `code` is `qnt` as Quint reads
@@ -146,20 +153,35 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
   };
   // Quint and Markdown may not agree on where a line ends at an odd line break, and prose could then end a comment early.
   const lines = scanSpec(plainText(file, text));
+  const sentences = new Map<number, string[]>();
   const formalByLine = new Map<number, FormalAction>();
-  let symbols: ReturnType<typeof formalSymbols> | undefined;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].kind !== "open" || !/^\s*(?:`{3,}|~{3,})\s*formal\b/.test(lines[i].text)) continue;
-    if (!/^\s*(?:`{3,}|~{3,})\s*formal\s*$/.test(lines[i].text)) throw new Error(file + ":" + (i + 1) + ": use a bare formal fence");
-    symbols ??= formalSymbols(bareQuint(lines.map((l) => l.kind === "quint" ? l.text : "").join("\n")));
-    const start = i++;
-    while (i < lines.length && lines[i].kind === "fenced") i++;
-    if (lines[i]?.kind !== "close") throw new Error(file + ":" + (start + 1) + ": close the formal block");
-    const r = readAction(lines.slice(start + 1, i).map((l) => l.text).join("\n"), file, start + 2, name, symbols);
-    formalByLine.set(start, r);
+  const actions = new Map<number, string[]>();
+  const lower = (start: number, size: number, code: string[]) => {
     lines[start].kind = "open quint";
-    const code = lowerAction(r);
-    for (let j = start + 1; j < i; j++) lines[j] = { kind: "quint", text: code[j - start - 1] ?? "" };
+    for (let j = 0; j < size; j++) lines[start + j + 1] = { kind: "quint", text: code[j] ?? "" };
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].kind !== "open") continue;
+    const match = englishFence(lines[i].text);
+    if (!match) continue;
+    if (match.extra) throw new Error(file + ":" + (i + 1) + ": use a bare " + match.language + " fence");
+    const start = i++;
+    while (lines[i]?.kind === "fenced") i++;
+    if (lines[i]?.kind !== "close") throw new Error(file + ":" + (start + 1) + ": close the " + match.language + " block");
+    const source = lines.slice(start + 1, i).map((l) => l.text);
+    if (match.language === "formal") actions.set(start, source);
+    else {
+      sentences.set(start, source);
+      lower(start, source.length, lowerRules(source, file, start + 2));
+    }
+  }
+  if (actions.size) {
+    const symbols = formalSymbols(bareQuint(lines.map((l) => l.kind === "quint" ? l.text : "").join("\n")));
+    for (const [start, source] of actions) {
+      const action = readAction(source.join("\n"), file, start + 2, name, symbols);
+      formalByLine.set(start, action);
+      lower(start, source.length, lowerAction(action));
+    }
   }
   lines.forEach(({ text, kind }, i) => {
     if (!story && !rule && kind !== "story" && kind !== "rule") preamble += text + "\n";
@@ -181,6 +203,10 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
       if (!rule) throw new Error(`${file}:${i + 1}: a quint block must sit under a ### rule`);
       const formal = formalByLine.get(i);
       if (rule.formal || formal && (rule.code || depth)) throw new Error(file + ":" + (i + 1) + ": use exactly one formal or hand-authored Quint owner per rule");
+      const source = sentences.get(i);
+      if ((source && rule.code && !rule.sentences) || (!source && rule.sentences))
+        throw new Error(file + ":" + (i + 1) + ": keep one language per rule");
+      if (source) (rule.sentences ??= []).push(...source);
       if (formal) {
         rule.formal = formal;
         rule.prose += printAction(formal) + "\n";

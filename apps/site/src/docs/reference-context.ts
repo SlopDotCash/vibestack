@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "
 import path from "node:path";
 import { writeTextIfChanged } from "vibestack/design/project";
 import { fingerprint, manifest, order } from "./checkout-context.ts";
-import { codeFile, hash, packageLinks, referenceCompiler, sourceInputs, type Sources, type Compilation } from "./reference-inputs.ts";
+import { codeFile, hash, packageLinks, referenceCompiler, type Sources, type Compilation } from "./reference-inputs.ts";
 
 export interface GeneratedInput {
   project: string;
@@ -113,8 +113,7 @@ function capture(tree: Sources, skip?: Set<string>) {
   return { generation: { ...identity(tree), outputs }, contents };
 }
 
-export function prepareReferenceContext(repo: string): ReferenceContext {
-  const tree = sourceInputs(repo);
+export function prepareReferenceContext(tree: Sources): ReferenceContext {
   const previous = readCache<Generation & { keys: Record<string, string> }>(tree.root, "generation");
   const stats = { generated: 0, compiled: 0, hit: false };
   const { generator } = identity(tree);
@@ -186,8 +185,8 @@ export function environment(tree: Sources) {
   return hash(JSON.stringify([packages, settings, toolKey()]));
 }
 
-export function projectKey(tree: Sources, context: ReferenceContext, history: unknown) {
-  return hash(JSON.stringify([context.inputs, context.generator, context.outputs, environment(tree), history]));
+export function projectKey(snapshot: string, context: ReferenceContext, history: unknown) {
+  return hash(JSON.stringify([context.inputs, context.generator, context.outputs, snapshot, history]));
 }
 
 export function dependencyKey(files: string[]) {

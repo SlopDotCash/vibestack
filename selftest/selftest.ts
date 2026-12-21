@@ -49,6 +49,7 @@ import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetD
 import { checkAlchemy, checkLint, checkPnpm, checkSkillLinks, checkStack, installDafnyArchive, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
+import { lowerRules, englishSpec } from "../packages/vibestack/src/formal-rules.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
 
 process.env.PATH = [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter);
@@ -265,6 +266,11 @@ function ensurePristine(): Promise<void> {
       recursive: true, mode: fs.constants.COPYFILE_FICLONE,
       filter: (source) => source !== path.join(EXAMPLE, "src/web"),
     });
+    const source = read("spec/index.md", dir);
+    const legacy = source.replace(/^```rules\n([^]*?)\n```$/gm, (_, text: string) =>
+      [F + "quint", ...lowerRules(text.split("\n"), "spec/index.md", 1), F].join("\n"));
+    assert.equal(englishSpec("spec/index.md", legacy), source);
+    fs.writeFileSync(path.join(dir, "spec/index.md"), legacy);
     for (const [file, text] of Object.entries(PACKAGE)) fs.writeFileSync(path.join(dir, file), text);
     fs.symlinkSync(nodeModules, path.join(dir, "node_modules"), "dir");
     for (const spec of readSpecs(dir)) if (!isStd(spec.file)) acceptReviews(dir, spec);
@@ -3911,7 +3917,7 @@ pure val amountValues = Set(0, 1)`;
     const root = await copyOfProject();
     const edit = (file: string, change: (s: string) => string) => fs.writeFileSync(path.join(root, file), change(fs.readFileSync(path.join(root, file), "utf8")));
     assert.deepEqual(pendingItems(root), []);
-    const original = read("spec/index.md", EXAMPLE);
+    const original = read("spec/index.md", root);
     edit("spec/index.md", (s) => s.replace("so that I can buy\n> several things in one go.", "so that I can buy\n> many things at once."));
     assert.deepEqual(pendingItems(root), ["Story: Fill a draft: story changed"]);
     edit("spec/index.md", () => original.replace("pure val unitPrice = 5", "pure val unitPrice = 7"));
@@ -4076,7 +4082,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.deepEqual([story.failed, proof.failed], [["review"], ["proof", "review"]], story.text + proof.text);
     assert.deepEqual([ledger(unformalized), ledger(unproved)], [before, before]);
     const storyFrozen = await run(unformalized, "frozen");
-    assert.deepEqual([storyFrozen.failed, storyFrozen.said("review", /^spec\/index\.md: \d+ item\(s\) to reconcile, every story needs rules and every rule a quint block before anything can be recorded\n/)?.ok,
+    assert.deepEqual([storyFrozen.failed, storyFrozen.said("review", /^spec\/index\.md: \d+ item\(s\) to reconcile, every story needs rules and every rule a formal definition before anything can be recorded\n/)?.ok,
       storyFrozen.said("review", /a check would rewrite it|which a check with --frozen does not record/), ledger(unformalized)], [["review"], false, undefined, before], storyFrozen.text);
   });
 
@@ -4757,6 +4763,15 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
       assert.match(broken.said("prototype", /broken story link/)?.detail ?? "", why);
       assert.match(broken.next, /vibestack qa trace/);
     }
+    fs.writeFileSync(page, button(id, "pay"));
+    for (const event of ["pay", "cancel"]) {
+      const handler = 'onClick={() => send({ type: "' + event + '" })}';
+      fs.writeFileSync(path.join(root, "src/Pay.tsx"), "export const Pay = () => " + button(id, "pay").replace("<button", "<button " + handler) + ";");
+      const result = await check(root, false, undefined, "normal", { only: ["prototype"] });
+      const stage = result.results.find((r) => r.stage === "prototype");
+      assert.equal(stage?.ok, event === "pay", result.results.map(show).join("\n"));
+      if (event !== "pay") assert.match(stage!.detail ?? "", /dispatches "cancel".*data-quint names "pay"/);
+    }
   });
 
   test("check fails while notes a person left on the prototype in Studio wait in prototype/.notes.json, says to apply and remove them, and names a notes file Studio cannot read", async () => {
@@ -5311,7 +5326,7 @@ function eachCheckC() {
     assert.equal(sameProfile.status, 0, sameProfile.stdout + sameProfile.stderr);
     assert.match(sameProfile.stdout, /\n  manifest\s+/, "a repeated frozen check reuses the frozen manifest");
 
-    const validateLookup = async (hit: boolean) => {
+    const validateLookup = async (hit: boolean, extra = "") => {
       const lookup = await exec(process.execPath, ["--input-type=module", "--eval", `
         import assert from "node:assert/strict";
         import fs from "node:fs";
@@ -5319,6 +5334,7 @@ function eachCheckC() {
         import { absoluteEntries } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(specCli), "path-entries.ts")).href)};
         import { tryFastCheck } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(specCli), "gen-fast.ts")).href)};
         process.env.PATH = absoluteEntries(process.env.PATH);
+        ${extra}
         let inventories = 0;
         const read = fs.readFileSync;
         fs.readFileSync = (file, ...args) => {
@@ -5331,6 +5347,7 @@ function eachCheckC() {
       assert.equal(lookup.status, 0, lookup.stderr);
     };
     await validateLookup(true);
+    await validateLookup(false, 'process.env.NEW_DRIVER_ENDPOINT = "";');
 
     fs.writeFileSync(path.join(root, "spec/index.md"), counterSpec.replace("n <= 2", "n <= 1"));
     await pause();
@@ -6441,8 +6458,9 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     const home = scratch({});
     const repo = path.join(scratch({}), "repo");
     const remote = path.join(path.dirname(repo), "origin.git");
-    const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|CODEX_|GEMINI|AI_AGENT|GIT_)|^npm_config_store[-_]dir$/i.test(name)));
-    Object.assign(env, { HOME: home, COREPACK_HOME, npm_config_store_dir: path.join(home, "pnpm-store"), CODEX_THREAD_ID: "thread-1", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" });
+    const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|CODEX_|GEMINI|AI_AGENT|GIT_)|^p?npm_config_store[-_]dir$/i.test(name)));
+    const store = path.join(home, "pnpm-store");
+    Object.assign(env, { HOME: home, COREPACK_HOME, npm_config_store_dir: store, pnpm_config_store_dir: store, CODEX_THREAD_ID: "thread-1", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" });
     const git = (cwd: string, ...args: string[]) => {
       const r = spawnSync("git", args, { cwd, env, encoding: "utf8" });
       assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
@@ -6546,7 +6564,10 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     assert.equal(git(repo, "worktree", "list", "--porcelain"), listed, "a dry run changes nothing");
     const simulators = ["Library/Developer/CoreSimulator/Devices", "Library/Developer/Xcode/DerivedData"];
     for (const dir of simulators) fs.mkdirSync(path.join(home, dir, "x"), { recursive: true });
-    const machine = JSON.parse(await vibestack(at("here"), "clean", "--machine", "--json")).machine.map((m: { path: string }) => m.path);
+    for (const version of ["v10", "v11"]) fs.mkdirSync(path.join(store, version), { recursive: true });
+    const items: { label: string; path: string }[] = JSON.parse(await vibestack(at("here"), "clean", "--machine", "--json")).machine;
+    for (const item of items) if (item.label === "pnpm store") assert.equal(path.dirname(item.path), store);
+    const machine = items.map((m) => m.path);
     assert.deepEqual(simulators.filter((dir) => machine.includes(path.join(home, dir))), process.platform === "darwin" ? simulators : [], "--machine sizes the iOS Simulator's devices and Xcode's DerivedData on a Mac");
     fs.mkdirSync(path.join(env.XDG_CACHE_HOME || path.join(home, ".cache"), "vibestack"), { recursive: true });
     assert.match(await vibestack(at("here"), "clean", "--machine"), /^Vibestack cache .* pnpm exec vibestack clean --machine --apply \(removes stale/m, "the cache's row says what frees it as a command a project has");
@@ -7705,7 +7726,7 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
 
   test("a change to any rule of a kind reopens the review of every instance of it", async () => {
     // A project's own kind of a name wins over the one the tools ship, as a project's own spec does.
-    const root = await copyOfProject("spec/kinds/endpoint.md", () => read("packages/vibestack/src/std/kinds/endpoint.md").replace('if (e.does == "") Set() else Set(e.does)', "Set()"));
+    const root = await copyOfProject("spec/kinds/endpoint.md", () => read("packages/vibestack/src/std/kinds/endpoint.md").replace('if (e.does is "") Set() else Set(e.does)', "Set()"));
     const reopened = pendingItems(root);
     assert.ok(reopened.includes("An endpoint / A POST, PUT, PATCH or DELETE drives a step of its machine, and a GET drives none: new"), reopened.join("\n"));
     for (const instance of ["An order can be read by anyone who has its address", "Holding an order and releasing it each have a route of their own, sent as staff"])

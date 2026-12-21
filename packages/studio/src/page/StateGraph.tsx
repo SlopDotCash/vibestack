@@ -2,10 +2,10 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Button, EmptyState, Input, Label, cn, focusRing } from "@repo/ui";
 import type { GraphEdge, GraphNode, SimResult, SpecModelGraph } from "../graph.ts";
-import { itemsOf, ruleKey } from "../markdown.ts";
+import { ruleItems, ruleKey } from "../markdown.ts";
 import { cap, formatStateValue, transitionNameFromGuard, useModelSim } from "./componentsModel.ts";
 import { S, addRuleFromGraph, clip, reveal, type Working } from "./studio.ts";
-import { CollapsibleSection, Icon, IconButton, InspectorToggle, Markdown, Quint, Tooltip } from "./text.tsx";
+import { CollapsibleSection, Icon, IconButton, InspectorToggle, Markdown, Reading, Tooltip } from "./text.tsx";
 
 interface GraphOverlays {
   guards?: boolean;
@@ -845,15 +845,15 @@ function evaluateGuardClause(
   return { status: "unknown", label: "" };
 }
 
-function ruleProseFor(spec: Working, key: string): string {
+function itemsFor(spec: Working, key: string) {
   for (const story of spec.outline.stories) {
     for (const rule of story.rules) {
       if (ruleKey(story.title, rule.title) === key) {
-        return itemsOf(rule.body).filter((i) => !i.quint).map((i) => i.text).join("\n\n");
+        return ruleItems(rule.body);
       }
     }
   }
-  return "";
+  return [];
 }
 
 function uniqueRuleHeading(spec: Working, base: string): string {
@@ -997,7 +997,8 @@ function ComposerShell({
 function EdgeInspector({ spec, graph, edge, sim }: { spec: Working; graph: SpecModelGraph; edge: GraphEdge; sim: SimState }) {
   const fromLabel = graph.nodes.find((n) => n.id === edge.from)?.label ?? edge.from;
   const toLabel = graph.nodes.find((n) => n.id === edge.to)?.label ?? edge.to;
-  const prose = ruleProseFor(spec, edge.ruleKey);
+  const items = itemsFor(spec, edge.ruleKey);
+  const prose = items.filter((i) => !i.quint).map((i) => i.text).join("\n\n");
   const simEv = sim.kind === "ready" ? sim.data.enabledEvents?.find((e) => e.name === edge.name) : undefined;
   const clauses = edge.guardExpr
     ? [...new Set(edge.guardExpr.split(/\s+and\s+/).map((c) => c.trim()).filter(Boolean))]
@@ -1078,8 +1079,10 @@ function EdgeInspector({ spec, graph, edge, sim }: { spec: Working; graph: SpecM
         </InspectorSection>
       )}
 
-      <InspectorSection label="Quint">
-        <Quint code={edge.quint} />
+      <InspectorSection label="Rule">
+        {items.filter((i) => i.quint).map((i) => (
+          <Reading key={i.key} source={i.text} legacy={!i.language} related={graph.rules[edge.ruleKey]?.related} />
+        ))}
       </InspectorSection>
 
       {preservedCount > 0 && (
@@ -1115,23 +1118,25 @@ function NodeInspector({
   const stateType = graph.stateType ?? "State";
   const defaultStory = spec.outline.stories.find((s) => s.title.startsWith("Story:"))?.title ?? spec.outline.stories[0]?.title ?? "Story: State rules";
   const stateCond = graph.statusField
-    ? `${stateParam}.${graph.statusField} == ${node.id}`
-    : node.predicate?.replace(/&&/g, "and").replace(/!/g, "not ") ?? "true";
+    ? `${stateParam}.${graph.statusField} is ${node.id}`
+    : graph.projectionKind === "projected" ? node.predicate : undefined;
 
   const scaffoldInvariant = () => {
+    if (!stateCond) return;
     const clean = node.id.replace(/[^A-Za-z0-9]/g, "");
     const heading = uniqueRuleHeading(spec, `${node.label} satisfies its invariant`);
     const defName = `always${cap(clean)}Holds`;
-    const quint = `pure def ${defName}(${stateParam}: ${stateType}): bool =\n  (${stateCond}) implies true`;
-    addRuleFromGraph(spec, defaultStory, heading, quint);
+    const rules = `Check ${defName}(${stateParam} of ${stateType}) when\n  (${stateCond}) implies true.`;
+    addRuleFromGraph(spec, defaultStory, heading, rules);
   };
 
   const scaffoldGoal = () => {
+    if (!stateCond) return;
     const clean = node.id.replace(/[^A-Za-z0-9]/g, "");
     const heading = uniqueRuleHeading(spec, `The machine can reach ${node.label}`);
     const defName = `sometimes${cap(clean)}`;
-    const quint = `pure def ${defName}(${stateParam}: ${stateType}): bool =\n  ${stateCond}`;
-    addRuleFromGraph(spec, defaultStory, heading, quint);
+    const rules = `Check ${defName}(${stateParam} of ${stateType}) when\n  ${stateCond}.`;
+    addRuleFromGraph(spec, defaultStory, heading, rules);
   };
 
   return (
@@ -1149,10 +1154,10 @@ function NodeInspector({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={scaffoldInvariant}>
+        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={!stateCond} onClick={scaffoldInvariant}>
           <Icon name="plus" className="size-3.5" /> Invariant
         </Button>
-        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={scaffoldGoal}>
+        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={!stateCond} onClick={scaffoldGoal}>
           <Icon name="plus" className="size-3.5" /> Goal
         </Button>
         <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => onStartTransition(node.id)}>
@@ -1229,35 +1234,35 @@ function TransitionComposer({
   const cleanName = name.trim().replace(/[^A-Za-z0-9_]/g, "") || "transition";
   const capName = cap(cleanName);
   const hasRoles = graph.roles.length > 0;
-  const senderParam = hasRoles ? `, by: ${graph.roleType ?? "Role"}` : "";
+  const senderParam = hasRoles ? `, by of ${graph.roleType ?? "Role"}` : "";
 
   const defaultHeading = sender
     ? `${sender} can ${cleanName} from ${from} to ${to}`
     : `${capName} moves from ${from} to ${to}`;
   const defaultGuard = [
-    ...(hasRoles && sender.trim() ? [`by == ${sender.trim()}`] : []),
-    ...(graph.statusField && from.trim() ? [`${stateParam}.${graph.statusField} == ${from.trim()}`] : []),
+    ...(hasRoles && sender.trim() ? [`by is ${sender.trim()}`] : []),
+    ...(graph.statusField && from.trim() ? [`${stateParam}.${graph.statusField} is ${from.trim()}`] : []),
   ].join(" and ") || "true";
   const defaultUpdate = graph.statusField && to.trim()
-    ? `{ ...${stateParam}, ${graph.statusField}: ${to.trim()} }`
+    ? `{ copy of ${stateParam}, ${graph.statusField} set to ${to.trim()} }`
     : stateParam;
 
   const heading = headingOverride ?? defaultHeading;
   const guardExpr = guardOverride ?? defaultGuard;
   const updateExpr = updateOverride ?? defaultUpdate;
 
-  const quint = [
-    `pure def can${capName}(${stateParam}: ${stateType}${senderParam}): bool =`,
-    `  ${guardExpr}`,
-    `pure def ${cleanName}(${stateParam}: ${stateType}${senderParam}): ${stateType} =`,
-    `  ${updateExpr}`,
+  const rules = [
+    `Check can${capName}(${stateParam} of ${stateType}${senderParam}) when`,
+    `  ${guardExpr}.`,
+    `Compute ${cleanName}(${stateParam} of ${stateType}${senderParam}) returning ${stateType} using`,
+    `  ${updateExpr}.`,
   ].join("\n");
 
   const diffPreview = [
     `+ ### ${heading}`,
     "+",
-    "+ ```quint",
-    ...quint.split("\n").map((l) => `+ ${l}`),
+    "+ ```rules",
+    ...rules.split("\n").map((l) => `+ ${l}`),
     "+ ```",
   ].join("\n");
 
@@ -1267,7 +1272,7 @@ function TransitionComposer({
 
   const handleApply = () => {
     if (!heading.trim() || !cleanName) return;
-    const ok = addRuleFromGraph(spec, story, heading, quint);
+    const ok = addRuleFromGraph(spec, story, heading, rules);
     if (ok) onClose();
   };
 
@@ -1376,14 +1381,14 @@ function StateComposer({ spec, graph, onClose }: { spec: Working; graph: SpecMod
   const stateParam = stateType[0].toLowerCase();
   const field = graph.statusField ?? "status";
   const heading = headingOverride ?? `A ${stateType.toLowerCase()} can be ${cleanState.toLowerCase()}`;
-  const invExpr = invOverride ?? `${stateParam}.${field} == ${cleanState}`;
-  const quint = `pure def sometimes${cleanState}(${stateParam}: ${stateType}): bool =\n  ${invExpr}`;
-  const diffPreview = [`+ ### ${heading}`, "+", "+ ```quint", ...quint.split("\n").map((l) => `+ ${l}`), "+ ```"].join("\n");
+  const invExpr = invOverride ?? `${stateParam}.${field} is ${cleanState}`;
+  const rules = `Check sometimes${cleanState}(${stateParam} of ${stateType}) when\n  ${invExpr}.`;
+  const diffPreview = [`+ ### ${heading}`, "+", "+ ```rules", ...rules.split("\n").map((l) => `+ ${l}`), "+ ```"].join("\n");
 
   const handleApply = () => {
     if (!heading.trim()) return;
     const prose = `Introduces the \`${cleanState}\` state in \`${field}\`.`;
-    const ok = addRuleFromGraph(spec, story, heading, quint, prose);
+    const ok = addRuleFromGraph(spec, story, heading, rules, prose);
     if (ok) onClose();
   };
 

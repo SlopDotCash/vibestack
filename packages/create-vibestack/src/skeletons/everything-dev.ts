@@ -35,10 +35,10 @@ numbers, one counter per ${projectName}.
 A counter holds a **count**. Every event arrives through the API; the
 service applies it only when the rules allow.
 
-\`\`\`quint
-pure val maxCount = 10
+\`\`\`rules
+Value maxCount equals 10.
 
-type Counter = { count: int }
+Record Counter has count of integer.
 \`\`\`
 
 ### A counter starts at zero and moves one step at a time
@@ -46,26 +46,26 @@ type Counter = { count: int }
 The service starts fresh at zero. Increment, decrement and reset each move
 the count by one step; nothing else changes it.
 
-\`\`\`quint
-pure val initial: Counter = { count: 0 }
+\`\`\`rules
+Value initial of Counter equals { count set to 0 }.
 
-pure def increment(c: Counter): Counter = { count: c.count + 1 }
-pure def decrement(c: Counter): Counter = { count: c.count - 1 }
-pure def reset(c: Counter): Counter = { count: 0 }
+Compute increment(c of Counter) returning Counter using { count set to c.count plus 1 }.
+Compute decrement(c of Counter) returning Counter using { count set to c.count minus 1 }.
+Compute reset(c of Counter) returning Counter using { count set to 0 }.
 \`\`\`
 
 ### Only a counter below its maximum can be incremented, only a positive one decremented, and only a nonzero one reset
 
-\`\`\`quint
-pure def canIncrement(c: Counter): bool = c.count < maxCount
-pure def canDecrement(c: Counter): bool = c.count > 0
-pure def canReset(c: Counter): bool = c.count > 0
+\`\`\`rules
+Check canIncrement(c of Counter) when c.count is less than maxCount.
+Check canDecrement(c of Counter) when c.count is greater than 0.
+Check canReset(c of Counter) when c.count is greater than 0.
 \`\`\`
 
 ### A count stays between zero and its maximum
 
-\`\`\`quint
-pure def inRange(c: Counter): bool = c.count >= 0 and c.count <= maxCount
+\`\`\`rules
+Check inRange(c of Counter) when c.count is at least 0 and c.count is at most maxCount.
 \`\`\`
 `;
 }

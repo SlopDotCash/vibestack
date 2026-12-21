@@ -837,7 +837,12 @@ describe("qa CLI commands", () => {
     const row = JSON.parse(result.stdout).stories[0];
     expect(row.bindings.map((mark: { file: string }) => mark.file)).toEqual([page, "src/App.tsx"]);
     expect(row.rules[0].definitions).toEqual(["canCreate"]);
+    expect(row.rules[0]).toMatchObject({ id: "index::canCreate", references: [], assumptions: [] });
+    for (const mark of row.bindings) expect(mark.requirement).toBe(row.rules[0].id);
     expect(row.citations).toContainEqual({ at: "src/create.ts:1", heading: "Story: Create item" });
+    const remove = JSON.parse((await invoke(["trace", "--story", "Delete item", "--json"], root)).stdout).stories[0];
+    expect(remove.citations).toContainEqual({ at: "src/delete.ts:1", heading: "Deleted items are removed", requirement: "index::canDelete" });
+    expect(remove.rules[0].references).toContain("index::Count");
     writeFile(root, "src/App.tsx", "// " + id + "\nexport const App = () => <button>Create</button>;");
     expect(JSON.parse((await trace()).stdout).problems.join(" ")).toContain("rendered interface");
     writeFile(root, "src/App.tsx", "export const App = () => " + html + ";");
@@ -925,6 +930,43 @@ describe("qa CLI commands", () => {
     expect(broken.summary.passing).toBe(0);
     writeFile(root, "prototype/create.html", action("canCreate") + action("ready"));
     expect((await trace()).code).toBe(0);
+    const link = (handler: string) => writeFile(root, "src/App.tsx", "export const App = () => <>" +
+      action("canCreate").replace("<button", "<button " + handler) + action("ready") + "</>;");
+    for (const send of [
+      '{...send({ type: "ready" })}',
+      'onClick={() => machine.dispatch({ type: "ready" } as const)}',
+      'onClick={() => send({ type: "ready" })} onFocus={() => focus()}',
+      'onClick={() => send({ type: "ready" })} {...{ title: "Create", onBlur: () => blur() }}',
+      '{...{ onClick: () => send({ type: "ready" }), ...{ onFocus: () => focus() } }}',
+      '{...attrs} onClick={() => send({ type: "ready" })}',
+      'onClick={() => { void callRpc(role, { type: "ready" }); }}',
+      'onSubmit={async () => await model.send({ type: "ready" })}',
+    ]) {
+      link(send);
+      const broken = JSON.parse((await trace()).stdout);
+      expect(broken.problems.join(" ")).toMatch(/dispatches "ready".*data-quint names "canCreate"/);
+      expect(broken.stories[0].links).toBe("incomplete");
+      link(send.replace('"ready"', '"canCreate"'));
+      const matched = JSON.parse((await trace()).stdout);
+      expect(matched.ok).toBe(true);
+      expect(matched.stories[0].bindings.find((mark: { dispatch?: string }) => mark.dispatch)?.dispatch).toBe("canCreate");
+    }
+    writeFile(root, "src/App.tsx", "export const App = () => <>" +
+      action("canCreate").replace("data-quint='canCreate'", 'onClick={() => send({ type: "canCreate" })}') + action("ready") + "</>;");
+    expect(JSON.parse((await trace()).stdout).problems.join(" ")).toContain('dispatches "canCreate" but data-quint is missing');
+    for (const dynamic of ['onClick={() => send({ type: "ready", ...data })}', 'onClick={() => send(payload)}',
+      'onClick={() => send({ type: "ready", ...{ [key]: "canCreate" } })}', '{...send({ type: "ready" })} onClick={another}',
+      'onClick={() => send({ type: "ready" })} {...attrs}',
+      'onClick={() => send({ type: "ready" })} {...{ onClick: another }}',
+      'onClick={() => send({ type: "ready" })} {...{ [key]: another }}',
+      'onClick={() => send({ type: "ready" })} onFocus={() => send(payload)}',
+      'onClick={() => send({ type: "ready" })} onFocus={() => send({ type: "canCreate" })}',
+      'onClick={() => log({ type: "ready" })}', 'onClick={() => { send({ type: "ready" }); send({ type: "canCreate" }); }}']) {
+      link(dynamic);
+      const unresolved = JSON.parse((await trace()).stdout);
+      expect(unresolved.ok).toBe(true);
+      expect(unresolved.stories[0].bindings.some((mark: { dispatch?: string }) => mark.dispatch)).toBe(false);
+    }
   });
 
   it("requires a rendered binding on a configured page and refuses an all-uncovered automated run", async () => {

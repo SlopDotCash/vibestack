@@ -10,6 +10,7 @@ import { DOC_PAGES } from "../src/docs/pages.ts";
 import { home, type ReferenceDoc } from "../src/docs/reference-shared.ts";
 import { prerenderDocs, prerenderHome, prerenderNotFound, prerenderReference, renderReference } from "../src/docs/prerender.tsx";
 import { repositoryFileUrl } from "../src/links.ts";
+import { ORDER_SPEC } from "../src/studioData.ts";
 
 const template = readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
 const rendered = new Map(prerenderDocs(template).map((page) => [page.path, page.html]));
@@ -21,6 +22,18 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
     expect(payment).toContain("pure def canPay(");
     expect(payment).toContain("pure def pay(");
     expect(PIPELINE.find((step) => step.id === "model")?.text).toBe(payment);
+    const { tokens, heading, story } = ORDER_QUINT_RULES["r-pay"];
+    const english = tokens.map((token) => token.text).join("");
+    expect(story).toBe("Story: Check out");
+    expect(english).toContain("Rule checkout.payment version 1.\nAction pay");
+    expect(tokens).toContainEqual(expect.objectContaining({ text: "Action", kind: "verb" }));
+    expect(tokens).toContainEqual(expect.objectContaining({ text: "Order", kind: "noun" }));
+    expect(PIPELINE.find((step) => step.id === "rule")?.text).toBe("### " + heading + "\n\n" + english);
+    for (const transition of Object.values(ORDER_SPEC.transitions)) {
+      const compiled = ORDER_QUINT_RULES[transition.ruleId];
+      expect(compiled.story).toBe(ORDER_SPEC.stories[transition.storyId].title);
+      expect(compiled.definitions).toContain(transition.id);
+    }
   });
 
   it("prerenders the home page into index.html", () => {
@@ -29,6 +42,7 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
     expect(home.html).toContain('data-route="home"');
     expect(home.html).toContain("Ship apps. Not slop.");
     expect(home.html).toContain("Vibestack Studio");
+    expect(home.html).not.toContain("+ Quint");
   });
 
   it("reads a generated link target only at its own reference route", () => {

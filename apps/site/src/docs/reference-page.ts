@@ -21,19 +21,27 @@ export function referencePage(data: ReferenceManifest, route: string, revision =
     sections.push({ label, slug });
     blocks.push({ kind: "heading", depth: 3, slug, children: [text(label)] });
   };
-  blocks.push(paragraph(text(item.kind + " · "), citation(item.source)), lines(item.signature, item.kind === "Quint" ? "quint" : "ts"));
+  const source = item.source.file;
+  const language = /\.vibex?$/.test(source) ? "VibeLang · " : source.endsWith(".tsx") ? "TSX · " : "";
+  blocks.push(paragraph(text(language + item.kind + " · "), citation(item.source)));
+  if (item.rule) blocks.push(paragraph(text(item.rule.story + " · " + item.rule.heading)));
+  if (item.summary) blocks.push(paragraph(text(item.summary)));
+  blocks.push(lines(item.signature, item.kind === "Quint" ? "quint" : "ts"));
   if (item.contracts.length) {
     heading("contracts", "Contracts");
     blocks.push(lines(item.contracts.join("\n"), "ts"));
   }
-  if (item.dependencies.length) {
-    heading("references", "References");
-    blocks.push(table(["Declaration", "Source"], item.dependencies.map((target) => {
+  const related = (slug: string, label: string, ids?: string[]) => {
+    if (!ids?.length) return;
+    heading(slug, label);
+    blocks.push(table(["Declaration", "Source"], ids.map((target) => {
       const dep = data.declarations[target];
       if (!dep || data.routes[dep.route] !== dep.id) throw new Error("Unresolved reference " + target);
       return [[link(dep.name, dep.route)], [citation(dep.source)]];
     })));
-  }
+  };
+  related("references", "References", item.dependencies);
+  related("consumers", "Referenced by", item.consumers);
   const problems = file.diagnostics.map((index) => data.diagnostics[index]).filter((d) => d.severity === "error");
   if (item.unknown.length || problems.length) {
     heading("unresolved", "Unresolved inputs");

@@ -108,12 +108,37 @@ export interface Options<S, V, E = unknown> {
 
 /** What the generated `gen/<name>.ts` gives the check. */
 export interface Oracle<S, E> {
+  readonly adapter_rules?: {
+    readonly source: string;
+    readonly transitions: Readonly<Record<string, string>>;
+    readonly guards: Readonly<Record<string, string>>;
+  };
   initial: S;
   enabled(state: S, event: E, by?: any): boolean;
   step(state: S, event: E, by?: any): S | { state: S; out: unknown };
   parseState(raw: unknown): S | undefined;
   parseEvent(raw: unknown): E | undefined;
   parseSender?(raw: unknown): unknown;
+}
+
+export function transitionRules<S, E>(oracle: Oracle<S, E>, coverage: TransitionCoverage) {
+  const rules = oracle.adapter_rules;
+  if (!rules) return [];
+  const accepted = new Set(coverage.accepted);
+  const refused = new Set(coverage.refused);
+  return Object.entries(rules.transitions).map(([event, rule]) => ({
+    event, source: rules.source, rule,
+    ...(Object.hasOwn(rules.guards, event) ? { guard: rules.guards[event] } : {}),
+    accepted: accepted.has(event), refused: refused.has(event),
+  }));
+}
+
+export function transitionOrigin(rules: Oracle<unknown, unknown>["adapter_rules"], event: string) {
+  return rules && Object.hasOwn(rules.transitions, event) ? " [" + rules.source + ", " + JSON.stringify(rules.transitions[event]) + "]" : "";
+}
+
+function transitionNames<S, E>(oracle: Oracle<S, E>, explicit: readonly string[] | undefined, events: string[]) {
+  return [...new Set([...Object.keys(oracle.adapter_rules?.transitions ?? {}), ...(explicit ?? []), ...events])].sort(compareText);
 }
 
 /**
@@ -623,7 +648,7 @@ export function planModel<S, E>(
     if (!Number.isSafeInteger(count) || count < 0) throw new Error(`model plan ${name} must be a nonnegative safe integer`);
   }
   const ordered = orderEventsDiverse(events);
-  const allTransitions = [...new Set([...(options.transitions ?? []), ...ordered.map((item) => item.type)])].sort(compareText);
+  const allTransitions = transitionNames(oracle, options.transitions, ordered.map((item) => item.type));
   if (!ordered.length || maxStates === 0 || maxPaths === 0) {
     return {
       strategy,
@@ -950,7 +975,7 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     if (why) await fail(`walk ${w + 1} of seed ${seed}`, trace, why);
   }
 
-  const knownTransitions = [...new Set([...(found.transitions ?? []), ...found.events.map(eventTypeOf)])].sort(compareText);
+  const knownTransitions = transitionNames(oracle, found.transitions, found.events.map(eventTypeOf));
   const accepted = [...acceptedTransitions].sort(compareText);
   const refused = [...refusedTransitions].sort(compareText);
   const coverage: TransitionCoverage = {
@@ -970,6 +995,7 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     observed: seen.size,
     outcomes: [...outcomes],
     coverage,
+    rules: transitionRules(oracle, coverage),
     effects,
     effectChecks: filed.checked,
     receipts: driver.observeReceipts ? filed.count : undefined,
@@ -1121,7 +1147,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
       if (typeof applied === "string") return `${at}: ${applied}`;
       const did = await driver.dispatch(key, applied.event, by);
       const problem = await observeStep(key, applied, did, model, "dispatch", expectedCanonical);
-      if (problem) return `${at}: ${problem}`;
+      if (problem) return `${at}${transitionOrigin(oracle.adapter_rules, eventTypeOf(sent))}: ${problem}`;
     }
     return model;
   };

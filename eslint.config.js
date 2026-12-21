@@ -122,6 +122,7 @@ export default vibestackConfig({
         "boundaries/dependencies": ["error", {
           default: "disallow",
           policies: [
+            { from: { file: { path: "packages/create-vibestack/scripts/build.mjs" } }, allow: { to: { file: { path: "packages/vibestack/scripts/compile.mjs" } } } },
             { from: { element: { type: "package" } }, allow: { to: { element: { type: "package", captured: { name: "{{ from.element.captured.name }}" } } } } },
             { from: { element: { types: ["tool", "studio", "selftest"] } }, allow: { to: { element: { types: ["tool", "studio", "selftest"] } } } },
           ],

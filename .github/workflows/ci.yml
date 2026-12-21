@@ -411,35 +411,20 @@ jobs:
           always() && steps.setup.outputs.spec-cache-key != '' &&
           steps.superseded-spec-cache.outputs.skip != 'true' && steps.task-timings.outputs.skip-spec-cache != 'true' &&
           steps.closed-pr-cache.outputs.skip != 'true'
+        continue-on-error: true
         shell: bash
-        env:
-          JOB: ${{ matrix.name }}
+        env: &spec-cache-env
+          CACHE_PATHS: ${{ steps.setup.outputs.spec-cache-path }}
           INVENTORY: ${{ steps.setup.outputs.spec-cache-inventory }}
-        run: |
-          if [[ $JOB == selftest-* ]]; then
-            dirs=(.cache/selftest/.spec-cache)
-          elif [[ $JOB == examples-* ]]; then
-            shopt -s nullglob
-            dirs=(examples/*/.spec-cache examples/*/.cache/qa)
-          else
-            shopt -s nullglob
-            dirs=(.spec-cache apps/*/.spec-cache packages/*/.spec-cache template/.spec-cache template/apps/*/.spec-cache template/packages/*/.spec-cache)
-          fi
+        run: &compare-spec-cache |
           current=$(mktemp)
-          existing=()
-          for d in "${dirs[@]}"; do [[ -d $d ]] && existing+=("$d"); done
-          if (( ${#existing[@]} )); then
-            find "${existing[@]}" -type f \( -name '*.json.zst' -o -name '*.json.gz' -o -name 'receipts.json' -o -name 'index.json' \) -printf '%p %s\n' | LC_ALL=C sort > "$current"
-          fi
+          node .github/actions/setup/spec-cache.mjs > "$current"
           if [[ -n $INVENTORY && -f $INVENTORY ]] && cmp -s "$INVENTORY" "$current"; then
             echo 'skip=true' >> "$GITHUB_OUTPUT"
             echo 'Skipping spec cache upload: no new spec cache entries were written.'
           fi
           rm -f "$current"
-      - if: >-
-          always() && steps.setup.outputs.spec-cache-key != '' &&
-          steps.superseded-spec-cache.outputs.skip != 'true' && steps.task-timings.outputs.skip-spec-cache != 'true' &&
-          steps.closed-pr-cache.outputs.skip != 'true' && steps.spec-cache-changed.outputs.skip != 'true'
+      - if: always() && steps.spec-cache-changed.outcome == 'success' && steps.spec-cache-changed.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -880,7 +865,13 @@ jobs:
       - *closed-pr-cache
       - *prune-turbo-cache
       - *save-turbo-cache
-      - if: success() && steps.setup.outputs.spec-cache-key != '' && steps.closed-pr-cache.outputs.skip != 'true'
+      - id: spec-cache-changed
+        if: success() && steps.setup.outputs.spec-cache-key != '' && steps.closed-pr-cache.outputs.skip != 'true'
+        continue-on-error: true
+        shell: bash
+        env: *spec-cache-env
+        run: *compare-spec-cache
+      - if: success() && steps.spec-cache-changed.outcome == 'success' && steps.spec-cache-changed.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:

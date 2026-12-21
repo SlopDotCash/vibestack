@@ -141,8 +141,8 @@ Capacitor native plugin bindings checked against \`std/kinds/nativeBridge.md\`.
 
 ### Bridge permissions and platform targets are declared explicitly
 
-\`\`\`quint
-import nativeBridge.* from "./kinds/nativeBridge"
+\`\`\`rules
+Use all of nativeBridge from "./kinds/nativeBridge".
 \`\`\`
 `,
     );

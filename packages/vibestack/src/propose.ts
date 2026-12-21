@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { draftContext, draftRequest, reviewDraft, showDraft } from "./draft.ts";
-import { authoredSpecs } from "./projection.ts";
+import { draftContext, draftRequest, draftSource, reviewDraft, showDraft } from "./draft.ts";
+import { applySource, authoredSpecs } from "./projection.ts";
 import { boundaryChoices, clean, fail, projectContext, type Context, proposalData, proposalSchema, reviewProposal, type Origin, type ProposalReview } from "./proposal.ts";
 import { sha } from "./util.ts";
 
@@ -75,7 +75,7 @@ export async function localProposal(ctx: Input, model: string, port: number, sig
   const { instruction, schema: format, dictionary } = "key" in ctx ? draftRequest(ctx) : proposalRequest(ctx);
   const { requirements, ...current } = ctx.basis;
   const prompt = JSON.stringify("key" in ctx
-    ? { responseSchema: format, ...dictionary, expectedMappings: requirements.map((s) => s.index) }
+    ? { ...dictionary, expectedMappings: requirements.map((s) => s.index) }
     : { responseSchema: format, current, requirements, suggestedEdits: "suggestedEdits" in dictionary ? dictionary.suggestedEdits : undefined });
   clean(prompt);
   const answer = await send("generate", {
@@ -117,7 +117,7 @@ export async function proposeCommand(args: string[]) {
   const flags = ["--json", "--request"];
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i];
-    if (parts.has(flag) || ![...flags, "--offline", "--local", "--port", "--components"].includes(flag)) fail("unexpected or repeated option");
+    if (parts.has(flag) || ![...flags, "--apply", "--offline", "--local", "--port", "--components"].includes(flag)) fail("unexpected or repeated option");
     const value = flags.includes(flag) ? "true" : rest[++i];
     if (!value || value.startsWith("--")) fail("missing option value");
     parts.set(flag, value);
@@ -127,6 +127,9 @@ export async function proposeCommand(args: string[]) {
   const root = fs.realpathSync(".");
   const texts = authoredSpecs(root, file);
   const draft = id.includes(" / ");
+  const apply = parts.get("--apply");
+  if (apply && (!draft || parts.has("--request") || !/^[a-f0-9]{64}$/.test(apply)))
+    return fail("use --apply with a reviewed draft confirmation");
   if (draft && parts.has("--components")) fail("select components when reviewing a saved action");
   const text = draft && process.stdin.isTTY ? "" : (await bounded(process.stdin, 32000)).trimEnd();
   const ctx = draft ? draftContext(file, texts, id, text) : await projectContext(file, texts, id, text, parts.get("--components")?.split(","));
@@ -140,6 +143,15 @@ export async function proposeCommand(args: string[]) {
     if (!isDeepStrictEqual(authoredSpecs(root, file), texts)) fail("source changed during review, regenerate the proposal");
     return { status: review.open.length ? 1 : 0, output: clean(parts.has("--json") ? JSON.stringify(review, null, 2) : show(review)) };
   };
-  return "key" in ctx ? finish(await reviewDraft(ctx, reply.raw, reply.origin), showDraft)
-    : finish(await reviewProposal(ctx, reply.raw, reply.origin), showProposal);
+  if (!("key" in ctx)) return finish(await reviewProposal(ctx, reply.raw, reply.origin), showProposal);
+  const review = await reviewDraft(ctx, reply.raw, reply.origin);
+  if (!apply) return finish(review, showDraft);
+  if (!review.proposed || review.open.length || !("confirmation" in review) || review.confirmation !== apply)
+    return fail("expected the exact confirmation of a complete draft for the saved wording");
+  const source = draftSource(ctx, review.proposed.split("\n"));
+  if (sha("draft/apply/v1", review.receipt, source) !== apply ||
+    !applySource(root, file, ctx.source, source, () => isDeepStrictEqual(authoredSpecs(root, file), texts)))
+    return fail("source changed during review, regenerate the proposal");
+  const next = "Run check and review the generated action and its evidence before sign-off.";
+  return { status: 0, output: parts.has("--json") ? JSON.stringify({ written: true, accepted: false, proof: "pending", next }) : next };
 }

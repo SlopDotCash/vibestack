@@ -279,10 +279,6 @@ runs:
         key: ${{ steps.pnpm-store.outputs.key }}
         restore-keys: |
           ${{ steps.pnpm-store.outputs.prefix }}
-    # Turborepo skips a task whose inputs it has seen; spec skips a simulation or proof it has seen, and the selftest's
-    # shared projects skip a tool run an earlier selftest made (nightly, fuzz.yml runs it without them).
-    # Each entry is named by the tools and inputs that produced it. A selftest-* job holds the selftest's tool runs,
-    # which no other job adds to, and any other job the spec caches of the projects, which no selftest-* job checks.
     - id: spec-cache
       if: steps.resolve-options.outputs.needs-spec-cache == 'true'
       shell: bash
@@ -312,13 +308,16 @@ runs:
           echo "prior-lock-prefix=$prior"
           echo "key=$key"
           echo "path<<EOF"
-          if [[ $JOB == selftest-* ]]; then printf '%s\n' .cache/selftest/.spec-cache
-          elif [[ $JOB == examples-* ]]; then
-            printf '%s\n' 'examples/*/.spec-cache/*.json.zst' 'examples/*/.spec-cache/*.json.gz' 'examples/*/.cache/qa/receipts.json' 'examples/*/.cache/qa/index.json'
-          else
+          if [[ $JOB != selftest-* && $JOB != examples-* ]]; then
             for cache in .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache' template/.spec-cache 'template/apps/*/.spec-cache' 'template/packages/*/.spec-cache'; do
               printf '%s\n' "$cache/*.json.zst" "$cache/*.json.gz"
             done
+          fi
+          if [[ $JOB == selftest-* || $GITHUB_JOB == verify-linux ]]; then
+            printf '%s\n' '.cache/selftest/.spec-cache/*.json.zst' '.cache/selftest/.spec-cache/*.json.gz'
+          fi
+          if [[ $JOB == examples-* || $GITHUB_JOB == verify-linux ]]; then
+            printf '%s\n' 'examples/*/.spec-cache/*.json.zst' 'examples/*/.spec-cache/*.json.gz' 'examples/*/.cache/qa/receipts.json' 'examples/*/.cache/qa/index.json'
           fi
           echo "EOF"
         } >> "$GITHUB_OUTPUT"
@@ -332,25 +331,13 @@ runs:
         restore-keys: ${{ steps.spec-cache.outputs.restore }}
     - id: spec-cache-inventory
       if: steps.spec-cache.outputs.key != ''
+      continue-on-error: true
       shell: bash
       env:
-        JOB: ${{ inputs.job }}
+        CACHE_PATHS: ${{ steps.spec-cache.outputs.path }}
       run: |
         inventory=$(mktemp)
-        if [[ $JOB == selftest-* ]]; then
-          dirs=(.cache/selftest/.spec-cache)
-        elif [[ $JOB == examples-* ]]; then
-          shopt -s nullglob
-          dirs=(examples/*/.spec-cache examples/*/.cache/qa)
-        else
-          shopt -s nullglob
-          dirs=(.spec-cache apps/*/.spec-cache packages/*/.spec-cache template/.spec-cache template/apps/*/.spec-cache template/packages/*/.spec-cache)
-        fi
-        existing=()
-        for d in "${dirs[@]}"; do [[ -d $d ]] && existing+=("$d"); done
-        if (( ${#existing[@]} )); then
-          find "${existing[@]}" -type f \( -name '*.json.zst' -o -name '*.json.gz' -o -name 'receipts.json' -o -name 'index.json' \) -printf '%p %s\n' | LC_ALL=C sort > "$inventory"
-        fi
+        node "$GITHUB_ACTION_PATH/spec-cache.mjs" > "$inventory"
         echo "path=$inventory" >> "$GITHUB_OUTPUT"
     - id: turbo-cache
       if: >-
@@ -389,6 +376,7 @@ runs:
         fi
     - id: gen-seed
       if: >-
+        inputs.run-install == 'true' && inputs.ignore-scripts != 'true' &&
         (inputs.job == 'verify' || inputs.job == 'verify-core') && inputs.cache-verification == 'true' &&
         env.TURBO_CACHE == 'local:rw' && steps.turbo-cache.outputs.key != ''
       shell: bash

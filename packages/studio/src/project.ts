@@ -741,22 +741,10 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
   const entries = Object.entries(texts).sort(([a], [b]) => specOrder(a, b, specDir));
   const { componentsStamp, citationsStamp, components, citations: allCitations, journeys } = ensureTreeMeta(tree);
   const graphKey = short(`${specDir}\0${entries.map(([f, t]) => `${f}\0${t}`).join("\0")}\0${componentsStamp}\0${citationsStamp}`);
-  let specs: SpecView[];
-  let graphs: Record<string, SpecModelGraph>;
-  if (tree.graphCache && tree.graphCache.key === graphKey) {
-    specs = tree.graphCache.specs;
-    graphs = tree.graphCache.graphs;
-  } else {
-    specs = entries
-      .map(([file, text]) => ({ file, module: specName(file, specDir), hash: short(text), text, outline: outlineOf(file, text) }));
-    graphs = Object.fromEntries(
-      specs.map((s) => [s.file, graphOfSpec(s.file, specDir, s.text, components, journeys)]),
-    );
-    tree.graphCache = { key: graphKey, specs, graphs };
-  }
+  let read: ReviewSpec[] = [];
+  let problem: string | undefined;
   try {
     const previous = tree.parsed;
-    let read: ReviewSpec[];
     if (previous && entries.length === previous.fileCount && entries.every(([file, text]) => previous.texts[file] === text)) {
       read = previous.specs;
     } else {
@@ -766,6 +754,23 @@ export const readTree = trusted(function readTree(tree: ProjectTree): Pick<Snaps
         .map(({ file, name, preamble, rules, stories, uses }) => ({ file, name, preamble, rules, stories, uses }));
       if (read.length === resolved.length) tree.parsed = { texts, fileCount: entries.length, specs: read };
     }
+  } catch (e) { problem = (e as Error).message; }
+  let specs: SpecView[];
+  let graphs: Record<string, SpecModelGraph>;
+  if (tree.graphCache && tree.graphCache.key === graphKey) {
+    specs = tree.graphCache.specs;
+    graphs = tree.graphCache.graphs;
+  } else {
+    specs = entries
+      .map(([file, text]) => ({ file, module: specName(file, specDir), hash: short(text), text, outline: outlineOf(file, text) }));
+    const byFile = new Map(read.map((spec) => [spec.file, spec]));
+    graphs = Object.fromEntries(
+      specs.map((s) => [s.file, graphOfSpec(s.file, specDir, s.text, components, journeys, { spec: byFile.get(s.file), specs: read, outline: s.outline })]),
+    );
+    tree.graphCache = { key: graphKey, specs, graphs };
+  }
+  if (problem) return { specDir, specs, graphs, review: [], problem };
+  try {
     const locks = new Map<string, Lock>();
     const citedAt = citationLookup(root, allCitations);
     return { specDir, specs, graphs, review: [...read.flatMap((s) => pending(root, s, read, locks, citedAt).map((p) => reviewItem(p, s.file))), ...[...pendingSpecs(root, read), ...safePendingContracts(root)].map((p) => reviewItem(p))] };

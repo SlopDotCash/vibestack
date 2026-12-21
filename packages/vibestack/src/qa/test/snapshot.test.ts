@@ -372,6 +372,7 @@ it("indexes body changes independently of imported prose, bindings, aliases and 
   let json = "";
   await runQaCommand(["trace", "--json", "--branch", "main"], root, { stdout: (chunk) => { json += chunk; } });
   const trace = JSON.parse(json);
+  expect(trace.stories[0].rules[0]).toMatchObject({ hash: meaning(), references: ["limits::enough"] });
   expect(trace.stories[0].qa.fingerprint).toBe(result.stories[0].fingerprint);
   expect(trace.problems.join(" ")).toContain("missing");
   expect(trace.shadow).toMatchObject({ matches: true, published: false });

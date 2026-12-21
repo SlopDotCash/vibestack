@@ -283,6 +283,23 @@ if (!command) {
 } else if (command === "--help" || command === "-h") {
   if (stripDoubleDash(rest).length === 0) console.log((await import("./commands.ts")).USAGE);
   else await printUsageError();
+} else if (command === "english") {
+  if (!needsNode26()) {
+    const files = stripDoubleDash(rest);
+    if (files.length !== 1) await printUsageError();
+    else try {
+      const { englishSpec } = await import("./formal-rules.ts");
+      const { localText } = await import("./projection.ts");
+      const { specFiles } = await import("./parse.ts");
+      const file = files[0];
+      const root = fs.realpathSync(".");
+      if (!specFiles(root).includes(file)) throw new Error("select a local spec file");
+      process.stdout.write(englishSpec(file, localText(root, file)));
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  }
 } else if (command === "review" || command === "propose" || command === "contract") {
   if (!needsNode26()) {
     try {

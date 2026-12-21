@@ -16,53 +16,53 @@ call sends and `as` who sends it; a read-only device query drives no step and
 has no sender, both empty. `platforms` lists where the call is available, and
 `permissions` lists the host capabilities it requires.
 
-```quint
-import machine.* from "../machine"
-type Platform = Ios | Android | Desktop | Web
-type Permission = Camera | Location | Biometrics | Push | Filesystem | Keychain | Network | None
-type NativeCall = {
-  plugin: str,
-  method: str,
-  does: str,
-  as: str,
-  platforms: Set[Platform],
-  permissions: Set[Permission],
-  machine: MachineRef
-}
+```rules
+Use all of machine from "../machine".
+Choice Platform is one of Ios or Android or Desktop or Web.
+Choice Permission is one of Camera or Location or Biometrics or Push or Filesystem or Keychain or Network or None.
+Kind NativeCall means {
+  plugin of string,
+  method of string,
+  does of string,
+  as of string,
+  platforms of Set[Platform],
+  permissions of Set[Permission],
+  machine of MachineRef
+}.
 ```
 
 ### A native call with a non-empty step drives a step of its machine
 
-```quint
-pure def wfDrives(c: NativeCall): Set[str] =
-  if (c.does == "") Set()
+```rules
+Compute wfDrives(c of NativeCall) returning Set[string] using
+  if (c.does is "") Set()
   else if (c.machine.steps.contains(c.does)) Set()
-  else Set(c.does)
+  else Set(c.does).
 ```
 
 ### A native call's sender is admitted by its step's guard, or empty where it drives no step or its machine names no sender
 
-```quint
-pure def wfSenderAdmitted(c: NativeCall): Set[(str, str)] =
-  if (c.does == "") (if (c.as == "") Set() else Set((c.does, c.as)))
-  else if (c.machine.senders.size() == 0) (if (c.as == "") Set() else Set((c.does, c.as)))
+```rules
+Compute wfSenderAdmitted(c of NativeCall) returning Set[(string, string)] using
+  if (c.does is "") (if (c.as is "") Set() else Set((c.does, c.as)))
+  else if (c.machine.senders.size() is 0) (if (c.as is "") Set() else Set((c.does, c.as)))
   else if (c.machine.admits.contains((c.does, c.as))) Set()
-  else Set((c.does, c.as))
+  else Set((c.does, c.as)).
 ```
 
 ### Every native call targets at least one platform
 
-```quint
-pure def wfPlatformsNonEmpty(c: NativeCall): Set[(str, str)] =
-  if (c.platforms.size() > 0) Set()
-  else Set((c.plugin, c.method))
+```rules
+Compute wfPlatformsNonEmpty(c of NativeCall) returning Set[(string, string)] using
+  if (c.platforms.size() is greater than 0) Set()
+  else Set((c.plugin, c.method)).
 ```
 
 ### No two native calls of the project share a plugin and a method
 
-```quint
-pure def wfAllDistinct(cs: List[NativeCall]): Set[(str, str)] =
+```rules
+Compute wfAllDistinct(cs of List[NativeCall]) returning Set[(string, string)] using
   cs.indices()
-    .filter(i => cs.indices().exists(j => i != j and cs.nth(i).plugin == cs.nth(j).plugin and cs.nth(i).method == cs.nth(j).method))
-    .map(i => (cs.nth(i).plugin, cs.nth(i).method))
+    .filter(i gives cs.indices().exists(j gives i is not j and cs.nth(i).plugin is cs.nth(j).plugin and cs.nth(i).method is cs.nth(j).method))
+    .map(i gives (cs.nth(i).plugin, cs.nth(i).method)).
 ```

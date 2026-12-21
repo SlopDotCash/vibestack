@@ -13,6 +13,8 @@ import { ExperimentalNodeProcess } from "vibelang-runtime/experimental/platform-
 import { EXPOSURE, accepts, lanAddresses } from "../../vibestack/src/device.ts"
 import { acceptReviews, readSpecs, type Result } from "../../vibestack/src/pipeline.ts"
 import { actions, migrateAction } from "../../vibestack/src/testing/test/_scoped-actions.ts"
+import { englishSpec } from "../../vibestack/src/formal-rules.ts"
+import { graphOfSpec } from "../src/graph.ts"
 import { manifestOf, nodesOf } from "../src/doc.ts"
 import { NODE, REPO_ROOT, STUDIO_ROOT, TOOLS, type Snapshot } from "../src/project.ts"
 import type { PrototypesSnapshot } from "../src/prototype-types.ts"
@@ -510,6 +512,12 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try on(() => page.getByText("Story: Check out", { exact: true }).click())
     const payment = try Effect.try(() => page.getByRole("button", { name: "A payment never exceeds the balance", exact: true }))
     if ((try on(() => payment.getAttribute("aria-expanded"))) !== "true") try on(() => payment.click())
+    try on(async () => {
+      const reading = payment.locator("xpath=ancestor::li[1]").locator('[aria-label="Formal English"]')
+      assert.match(await reading.innerText(), /Action pay changes Order/)
+      assert.equal(await reading.locator('[data-term="verb"]').filter({ hasText: /^pay$/ }).count(), 1)
+      assert.notMatch(await reading.innerText(), /pure def/)
+    })
     try on(() => page.getByText("Review a proposal · checkout.payment", { exact: true }).click())
     const words = try Effect.try(() => page.getByLabel("Requirement", { exact: true }))
     const requirement = "Allow a shopper to pay exactly when Pending and the amount is positive and less than the balance."
@@ -640,7 +648,24 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
   // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Group rules under stories"; spec/outline.md, "Story: Shape the outline"
   it.live("a rule is edited, a story added and both published from the page", () => effect { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
-    const root = try scratch({ "spec/door.md": try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`) })
+    const original = try fs.readFileString(`${REPO_ROOT}/selftest/fixtures/door.md`)
+    const converted = try Effect.try(() => englishSpec("spec/door.md", original))
+    try check(() => {
+      const graph = (text: string) => graphOfSpec("spec/door.md", "spec", text)
+      assert.deepStrictEqual(graph(converted).edges, graph(original).edges)
+      for (const [kind, empty, count] of [["List", "[]", "length"], ["Set", "Set()", "size"]]) {
+        const projection = graph(`# Door
+## Domain
+### Log
+~~~rules
+Record Log has enabled of boolean, entries of ${kind}[integer].
+Value initial of Log equals { enabled set to true, entries set to ${empty} }.
+~~~`)
+        assert.equal(projection.nodes.length, 4)
+        assert.equal(projection.nodes.find((node) => node.initial)?.predicate, `l.enabled and l.entries.${count}() is 0`)
+      }
+    })
+    const root = try scratch({ "spec/door.md": converted })
     const { url, settled } = try studioOn(root)
     const { page, on, bound, issue } = try browse(`${url}/?project=.`)
     const edit = bound("index", "Edit, then publish")
@@ -700,7 +725,11 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     try on(() => page.getByText("Published").waitFor())
     try settled()
     const savedAgain = try fs.readFileString(`${root}/spec/door.md`)
-    try check(() => assert.match(savedAgain, /## Story: Keep ringing the bell\n/))
+    try check(() => {
+      assert.match(savedAgain, /## Story: Keep ringing the bell\n/)
+      assert.match(savedAgain, /Compute setAlarm\(d of Door, on of boolean\)/)
+      assert.notMatch(savedAgain, /```quint|pure def/)
+    })
     try on(() => page.getByRole("button", { name: "Session pipeline" }).click())
     const synced = try issue("Sync with an agent", "markSynced", "Mark synced", "synced")
     const afterSync = try settled()
@@ -749,9 +778,18 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       assert.deepStrictEqual(reordered, ["Story: Use the door", "Domain"])
     })
     try on(() => door().locator(group("addRule")).and(page.getByRole("button", { name: "Add rule", exact: true })).click())
-    try on(() => group("editRule").fill("Draft rule"))
+    try on(() => group("editRule").and(page.getByLabel("One checkable sentence")).fill("Draft rule"))
+    try on(() => group("editRule").and(page.getByRole("button", { name: "Rule", exact: true })).click())
+    try on(() => page.getByRole("textbox", { name: "Formal English" }).fill("Check canVisit(d of Door) when true."))
     try on(() => page.keyboard.press("Escape"))
     const draft = () => group("moveRule").filter({ hasText: "Draft rule" })
+    try on(async () => {
+      const row = draft().getByRole("button", { name: "Draft rule", exact: true })
+      if ((await row.getAttribute("aria-expanded")) !== "true") await row.click()
+      assert.equal(await draft().locator('[data-term="verb"]').filter({ hasText: "canVisit" }).count(), 1)
+      assert.equal(await draft().locator('[data-term="noun"]').filter({ hasText: "Door" }).count(), 1)
+      assert.notMatch(await draft().innerText(), /pure def|no Quint/)
+    })
     try on(() => draft().locator(group("removeRule")).click())
     try on(() => draft().waitFor({ state: "detached" }))
     try on(() => door().locator(outline("removeStory")).click())

@@ -5,12 +5,27 @@ import { createRequire, SourceMap } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type * as Compiler from "vibelang/project";
+import type { readSpecs } from "vibestack/formal";
 
 export const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 export const codeFile = /\.(?:[cm]?[jt]s|[jt]sx|vibex?)$/;
 export const isVibe = /\.vibex?$/;
 export const testFile = /(?:^|\/)(?:selftest|tests?|__tests__|e2e)\/|\.(?:test|spec)\.[^.]+$/;
 export const fixtureFile = /(?:^|\/)fixtures?\//;
+
+export function routeOf(id: string) {
+  const name = id.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return "/docs/reference/" + (name.slice(0, 118) || "declaration") + "--" + hash(id).slice(0, 16);
+}
+
+export function ruleText(rule: ReturnType<typeof readSpecs>[number]["rules"][number]) {
+  return (rule.sentences ?? rule.formal?.clauses.map(({ sentence }) => sentence))?.join("\n").trim() || rule.prose.trim();
+}
+
+function referenceInput(file: string) {
+  return /^(?:apps|packages|examples|selftest|template)\//.test(file) && (codeFile.test(file)
+    || /(?:\.proof\.dfy|\/(?:spec|src\/std)\/.+\.md|\.json|\.yaml)$/.test(file)) || /^(?:tsconfig.*\.json|package\.json|pnpm-(?:lock|workspace)\.yaml)$/.test(file);
+}
 
 export interface Diagnostic {
   file: string;
@@ -25,12 +40,12 @@ export function sourceInputs(directory: string) {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
   const revision = git("rev-parse", "--verify", "HEAD").trim();
   if (!/^[0-9a-f]{40}$/.test(revision)) throw new Error("Missing reference source revision");
-  const indexed = (file: string) => /^(?:apps|packages|examples|selftest|template)\//.test(file) && (codeFile.test(file)
-    || /(?:\.proof\.dfy|\/(?:spec|src\/std)\/.+\.md|\.json|\.yaml)$/.test(file)) || /^(?:tsconfig.*\.json|package\.json|pnpm-(?:lock|workspace)\.yaml)$/.test(file);
   const inputs = new Map<string, string>();
   for (const row of git("ls-tree", "-rz", revision).split("\0")) {
-    const [entry, file] = row.split("\t");
-    if (!file || !indexed(file)) continue;
+    const split = row.indexOf("\t");
+    const file = row.slice(split + 1);
+    if (!referenceInput(file)) continue;
+    const entry = row.slice(0, split);
     const [mode, , blob] = entry.split(" ");
     if (!/^100[0-7]{3}$/.test(mode)) throw new Error("Unsupported reference input " + file);
     inputs.set(file, blob);
@@ -48,7 +63,7 @@ export function sourceInputs(directory: string) {
   const check = () => {
     if (git("rev-parse", "HEAD").trim() !== revision) throw new Error("Reference revision changed");
     for (const file of git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0")) {
-      if (indexed(file) && !inputs.has(file)) throw new Error("Unpinned reference input " + file);
+      if (referenceInput(file) && !inputs.has(file)) throw new Error("Unpinned reference input " + file);
     }
     for (const file of inputs.keys()) texts.set(file, read(file));
   };
@@ -119,7 +134,7 @@ export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], ca
   const compiler = referenceCompiler(installed);
   const emissions = new Map<string, Emission>();
   const projects = new Set<string>();
-  const sources = files.filter((file) => isVibe.test(file));
+  const sources = new Set(files.filter((file) => isVibe.test(file)));
   for (const file of sources) {
     let dir = path.posix.dirname(file);
     while (dir !== "." && !inputs.has(path.posix.join(dir, "tsconfig.json"))) dir = path.posix.dirname(dir);
@@ -205,7 +220,7 @@ export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], ca
       if (payload.sources.length !== 1 || !isVibe.test(payload.sources[0])) continue;
       const absolute = path.resolve(path.dirname(dest), payload.sourceRoot ?? "", payload.sources[0]);
       const file = path.relative(mirror, absolute).replaceAll("\\", "/");
-      if ((!sources.includes(file) && !tree.extra?.has(file)) || !name.replaceAll("\\", "/").startsWith(file.replace(isVibe, "."))) continue;
+      if ((!sources.has(file) && !tree.extra?.has(file)) || !name.replaceAll("\\", "/").startsWith(file.replace(isVibe, "."))) continue;
       const declaration = name.endsWith(".d.ts.map");
       const base = name.replaceAll("\\", "/").replace(/\.(?:d\.ts|jsx?)\.map$/, "");
       if (base !== file.replace(isVibe, "") && !base.startsWith(file + ".")) continue;

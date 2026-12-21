@@ -9,16 +9,16 @@ refines it, so every rule here holds of the greeter's count.
 
 ### A tally starts at zero and counts one greeting at a time
 
-```quint
-type Tally = { greetings: int }
+```rules
+Record Tally has greetings of integer.
 
-pure val initial: Tally = { greetings: 0 }
+Value initial of Tally equals { greetings set to 0 }.
 
-pure def greet(t: Tally): Tally = { greetings: t.greetings + 1 }
+Compute greet(t of Tally) returning Tally using { greetings set to t.greetings plus 1 }.
 ```
 
 ### A tally is never below zero
 
-```quint
-pure def alwaysNeverBelowZero(t: Tally): bool = t.greetings >= 0
+```rules
+Check alwaysNeverBelowZero(t of Tally) when t.greetings is at least 0.
 ```

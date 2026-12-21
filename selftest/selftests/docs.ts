@@ -7,6 +7,7 @@ import { describe, test, type TestContext } from "node:test";
 import { isSeq, parseDocument } from "yaml";
 import { fallback, fallbackCommands, linuxSteps, required, splitJobs } from "./verification.ts";
 import { verifyReceipts } from "./receipts.ts";
+import { toolScripts } from "../../packages/vibestack/src/cache.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import type { StopReason, StopWhy } from "../../packages/vibestack/src/remote/job.ts";
 import { scanSpec } from "../../packages/vibestack/src/scan.ts";
@@ -114,6 +115,57 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       for (const item of Object.values(suite)) assert.ok(item.count > 0);
     }
     for (const workflow of ["ci", "release"]) assert.ok(read(".github/workflows/" + workflow + ".yml").includes("run: node selftest/selftests/inventory.ts"));
+  });
+
+  test("incremental package builds repair missing and changed outputs while preserving intact emits", async (t) => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-build-")));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.symlinkSync(path.join(project, "node_modules"), path.join(root, "node_modules"), "junction");
+    fs.mkdirSync(path.join(root, "src"));
+    fs.writeFileSync(path.join(root, "tsconfig.build.json"), JSON.stringify({
+      compilerOptions: { rootDir: "src", target: "es2023", module: "nodenext", declaration: true, types: [], skipLibCheck: true },
+      include: ["src/main.ts", "src/old.ts"],
+    }));
+    const main = path.join(root, "src/main.ts");
+    fs.writeFileSync(main, 'export { extra } from "./extra.js"; export const ok = 42;');
+    fs.writeFileSync(path.join(root, "src/extra.ts"), "export const extra = 3;");
+    fs.writeFileSync(path.join(root, "src/old.ts"), "export const old = 1;");
+    for (const file of ["scripts/compile.mjs", "src/remote/lock.ts"]) {
+      fs.cpSync(path.join(project, "packages/vibestack", file), path.join(root, "tool", file));
+    }
+    const compile = async () => {
+      const result = await exec(process.execPath, ["--input-type=module", "-e", 'import fs from "node:fs"; import { compile } from "./tool/scripts/compile.mjs"; await compile(process.cwd(), (stage) => { fs.statSync(".cache/build.lock/owner"); fs.statSync(stage + "/main.js"); });'], root);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+    };
+    await Promise.all([compile(), compile()]);
+    assert.ok(!fs.existsSync(path.join(root, ".cache/build.lock")));
+    const stage = path.join(root, ".cache/dist-stage");
+    const emit = path.join(stage, "main.js");
+    const original = read("main.js", stage);
+    const declaration = read("main.d.ts", stage);
+    assert.ok(declaration.includes("42"));
+    fs.utimesSync(emit, 10, 10);
+    await compile();
+    assert.equal(fs.statSync(emit).mtimeMs, 10_000);
+    fs.unlinkSync(emit);
+    const info = path.join(root, ".cache/build.tsbuildinfo");
+    const partial = [fs.readFileSync(path.join(root, "tsconfig.build.json")), fs.readFileSync(info)];
+    for (const file of fs.readdirSync(stage).sort()) {
+      const content = fs.readFileSync(path.join(stage, file));
+      partial.push(Buffer.from(JSON.stringify([file, content.length])), content);
+    }
+    fs.writeFileSync(info + ".sha256", hash("sha256", Buffer.concat(partial)));
+    await compile();
+    assert.equal(read("main.js", stage), original);
+    fs.writeFileSync(path.join(stage, "main.d.ts"), declaration.replace("42", "43"));
+    await compile();
+    assert.equal(read("main.d.ts", stage), declaration);
+    fs.writeFileSync(main, "export const ok = 42;");
+    await compile();
+    assert.deepEqual(fs.readdirSync(stage).sort(), ["main.d.ts", "main.js", "old.d.ts", "old.js"]);
+    fs.unlinkSync(path.join(root, "src/old.ts"));
+    await compile();
+    assert.deepEqual(fs.readdirSync(stage).sort(), ["main.d.ts", "main.js"]);
   });
 
   test("every template story has a source and journey and its modeled interface actions appear in the prototype", async () => {
@@ -470,6 +522,68 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     }
   });
 
+  test("the combined Linux job restores every verification cache and only uploads changed receipts", async (t) => {
+    type Step = { id?: string; run: string; if: string; with?: { path?: string } };
+    const setup: Step[] = parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
+    const jobs: Record<string, { steps: Step[] }> = parseDocument(read(".github/workflows/ci.yml")).toJS().jobs;
+    const step = (steps: Step[], id: string) => {
+      const selected = steps.find((item) => item.id === id);
+      assert.ok(selected, id);
+      return selected;
+    };
+    assert.match(step(setup, "gen-seed").if, /inputs\.ignore-scripts != 'true'/);
+    const linux = jobs["verify-linux"].steps;
+    const compare = step(linux, "spec-cache-changed");
+    for (const { steps } of [jobs["verify-linux"], jobs.verify]) {
+      assert.equal(step(steps, "spec-cache-changed").run, compare.run);
+      const save = steps.find((item) => item.with?.path === "${{ steps.setup.outputs.spec-cache-path }}");
+      assert.match(save?.if ?? "", /steps\.spec-cache-changed\.outcome == 'success' && steps\.spec-cache-changed\.outputs\.skip != 'true'/);
+    }
+    if (process.platform === "win32") return;
+    const { root } = await testRepository(t);
+    const action = ".github/actions/setup";
+    fs.cpSync(path.join(project, action), path.join(root, action), { recursive: true });
+    const output = path.join(root, "output");
+    const run = async (script: string, env: NodeJS.ProcessEnv) => {
+      fs.writeFileSync(output, "");
+      const result = await exec("bash", ["-eo", "pipefail", "-c", script], root, {
+        ...process.env, GITHUB_OUTPUT: output, GITHUB_ACTION_PATH: path.join(root, action), TMPDIR: root, ...env,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return read("output", root);
+    };
+    const paths = async (job: string, id: string) => {
+      const script = step(setup, "spec-cache").run.replace(/\$\{\{[^}]+\}\}/g, "value");
+      const result = await run(script, { JOB: job, GITHUB_JOB: id });
+      const list = result.split("path<<EOF\n")[1]?.split("\nEOF")[0];
+      assert.ok(list, id);
+      return list;
+    };
+    const combined = await paths("verify", "verify-linux");
+    const split = [await paths("selftest-a", "fixtures"), await paths("examples-rest", "examples"), await paths("verify-check", "verify")];
+    assert.deepEqual(combined.split("\n").sort(), split.join("\n").split("\n").sort());
+    const put = (file: string, content = "first") => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), content);
+    };
+    const receipt = "examples/order/.cache/qa/receipts.json";
+    const inputs = ["template/.spec-cache/solve.json.gz", ".cache/selftest/.spec-cache/action-test.json.zst",
+      "examples/order/.spec-cache/simulate-test.json.zst", "examples/order/.cache/qa/index.json", receipt];
+    for (const file of inputs) put(file);
+    const env = { CACHE_PATHS: combined };
+    const inventory = (await run(step(setup, "spec-cache-inventory").run, env)).trim().slice("path=".length);
+    const compareToRestore = () => run(compare.run, { ...env, INVENTORY: inventory });
+    put("examples/order/.cache/qa/evidence/run/summary.json");
+    put(".cache/selftest/.spec-cache/lock");
+    assert.equal(await compareToRestore(), "skip=true\n");
+    for (const file of inputs) {
+      put(file, "other");
+      assert.equal(await compareToRestore(), "", file);
+      put(file);
+    }
+    assert.equal(await compareToRestore(), "skip=true\n");
+  });
+
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {
     const pins = (dir: string) => Object.entries({ ...manifest(dir).dependencies, ...manifest(dir).devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
     const root = Object.fromEntries(pins(""));
@@ -823,9 +937,19 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("the site deploys when a repository file it renders changes", () => {
-    const sources: string[] = JSON.parse(read("turbo.json")).tasks["@repo/site#repository"].inputs.map((input: string) => input.replace("$TURBO_ROOT$/", ""));
-    const on = parseDocument(read(".github/workflows/deploy-site.yml")).toJS().on;
+    const inputs: string[] = JSON.parse(read("turbo.json")).tasks["@repo/site#repository"].inputs;
+    const sources = inputs.filter((input) => !input.startsWith("!")).map((input) => input.replace("$TURBO_ROOT$/", ""));
+    const { on, jobs } = parseDocument(read(".github/workflows/deploy-site.yml")).toJS();
     assert.deepEqual(["push", "pull_request"].map((event) => sources.filter((source) => !on[event].paths.includes(source))), [[], []]);
+    const reference = "pnpm --filter @repo/site reference";
+    const steps: { run?: string }[] = jobs.verify.steps;
+    const setup = steps.find(({ run }) => run?.includes(reference))?.run?.split(reference)[0];
+    assert.ok(setup);
+    const owners = exampleNames(project).filter((name) => name !== "order" && fs.existsSync(path.join(project, EXAMPLES, name, "pnpm-lock.yaml")));
+    assert.deepEqual([...setup.matchAll(/\bexamples\/([\w-]+)/g)].map(([, name]) => name).sort(), owners);
+    for (const name of owners) if (fs.existsSync(path.join(project, EXAMPLES, name, "pnpm-workspace.yaml"))) {
+      assert.ok(setup.includes(`(cd examples/${name} && pnpm install --frozen-lockfile --ignore-scripts)`), name + " needs its own workspace install before reference extraction");
+    }
   });
 
   test("closed PR verification retires on every CI target branch", () => {
@@ -890,8 +1014,22 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     ]);
     assert.equal(child.status, 0, child.stderr);
     assert.ok(child.stdout.includes(browserPath), child.stdout);
+    const repository = "@repo/site#repository";
+    const siteInputs = new Set(Object.keys(tasks.get(repository)!.inputs).map((file) => path.posix.join("apps/site", file)));
+    const sources = (await trackedEntries()).map((entry) => entry.file)
+      .filter((file) => /^(?:(?:apps|packages|examples|selftest|template)\/|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$)/.test(file));
+    assert.deepEqual(sources.filter((file) => !siteInputs.has(file)), [], "the site reference spans every tracked project and its tests");
+    for (const task of ["@repo/site#test", "@repo/site#build"]) assert.ok(tasks.get(task)?.dependencies.includes(repository), task);
+    const tools = new Set(toolScripts());
+    for (const file of sources.filter((file) => /^packages\/vibestack\/src\/formal-[^/]+\.ts$/.test(file))) {
+      assert.ok(tools.has(path.join(project, file)), file + " belongs in the verification cache");
+      assert.ok(Object.hasOwn(tasks.get("//#gen")!.inputs, file), file + " changes template generation");
+      assert.ok(Object.hasOwn(tasks.get("vibestack-studio#gen")!.inputs, path.posix.relative("packages/studio", file)), file + " changes Studio generation");
+    }
     const { version }: { version: string } = JSON.parse(read("packages/vibestack/package.json"));
     assert.equal(parseDocument(read("pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]), version);
+    assert.equal(parseDocument(read("template/pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]),
+      `https://github.com/lalalune/vibestack/releases/download/v${version}/vibestack-${version}.tgz`);
     for (const owner of ["app", "cli", "design-system", "ui"]) for (const task of ["build", "typecheck"]) {
       const id = `@repo/${owner}#${task}`;
       assert.ok(tasks.get(id)?.dependencies.includes("vibestack#build"), `${id} needs Vibestack ${version} exports`);

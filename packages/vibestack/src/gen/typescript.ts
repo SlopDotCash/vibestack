@@ -20,6 +20,7 @@ export interface Source {
   typeOf: (id: number) => Json;
   /** The doc comment that ties a definition to its rule in the spec; empty if it has none. */
   doc: (def: string) => string;
+  rule: (def: string) => string | undefined;
   /** One of the module's own top-level names, as this rendering spells it. */
   local: (name: string) => string;
   /** The spec's file, for messages. */
@@ -60,7 +61,22 @@ function machineShape(types: Types, { sender, output }: Roles, state: string, st
   };
 }
 
-export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, local: L, source, module }: Source, roles: Roles, types: Types, print: Printer, helper: (which: string) => string, outputModule?: ModuleDeclarations): string {
+function adapterRules({ source, typedefs, rule }: Source, { transitions, subsets }: Roles, constant: ReturnType<typeof functionsOf>["constant"]) {
+  const origins = {
+    source,
+    transitions: Object.fromEntries(transitions.map(({ name }) => [name, rule(name)])),
+    guards: Object.fromEntries(transitions.map(({ name, guard }) => [name, guard && rule(guard)])),
+    schemas: Object.fromEntries([
+      ...typedefs.map(({ name }) => [name, rule(name)]),
+      ...subsets.map(({ name, predicate }) => [name, rule(predicate)]),
+    ]),
+  };
+  const shape = "{ readonly source: string; readonly transitions: Readonly<Record<string, string>>; readonly guards: Readonly<Record<string, string>>; readonly schemas: Readonly<Record<string, string>> }";
+  return constant("adapter_rules", shape, "") + " = " + JSON.stringify(origins) + ";";
+}
+
+export function typescript(input: Source, roles: Roles, types: Types, print: Printer, helper: (which: string) => string, outputModule?: ModuleDeclarations): string {
+  const { header, typedefs, vals, funs, sig, typeOf, doc, local: L, source, module } = input;
   const { tsType, typeDeclaration, valueType, parsers, hasWideInt } = types;
   const { fn, constant } = functionsOf(outputModule);
   const emit = (decl: Declared) => {
@@ -107,6 +123,7 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
       name: t.name, fields: carried(t).map((p) => ({ name: p.name, type: valueType(p.type, !print.proof, !print.proof) })),
     })) } }),
   );
+  if (!print.proof && (state || typedefs.length || roles.subsets.length)) out.push("", adapterRules(input, roles, constant));
   // The program gives each opaque function, and replay the table a trace chose (simulate.ts, `standIn`). The proof
   // knows one only by its type and the laws assumed of it: LemmaScript declares an extern without its body.
   const { opaqueDoc, invDoc, enabledDoc, stepDoc, parseEventDoc, parseStateDoc, parseLegacyStateDoc, admitsDoc, parseSenderDoc, toWireJsonDoc, encodeStateDoc } = adapterDocs(!!sender, !!output, pureTag);

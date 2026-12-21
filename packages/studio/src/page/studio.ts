@@ -51,7 +51,7 @@ const startupView = (): StudioView => {
 
 export interface EditableItem extends Item { key: number }
 let nextItemKey = 0;
-export const makeEditableItem = (quint: boolean, text: string): EditableItem => ({ quint, text, key: ++nextItemKey });
+export const makeEditableItem = (quint: boolean, text: string, language?: Item["language"]): EditableItem => ({ quint, text, language, key: ++nextItemKey });
 
 export function cssEscape(value: string): string {
   return typeof CSS !== "undefined" && typeof CSS.escape === "function"
@@ -947,7 +947,7 @@ export function editNode(id: string, undoable = true) {
   const found = find(id);
   if (found?.rule && !S.items.has(id)) {
     const parsed = itemsOf(found.rule.body);
-    S.items.set(id, parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text)) : [makeEditableItem(false, "")]);
+    S.items.set(id, parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text, item.language)) : [makeEditableItem(false, "")]);
   }
   S.editing.add(id);
   S.open.add(id);
@@ -982,13 +982,13 @@ export function addRule(spec: Working, s: number) {
   change(() => apply(spec, { type: "addRule", s, at: spec.outline.stories[s].rules.length, title: "", body: "\n", origin: "" }) && editNode(ui(spec.file, id), false));
 }
 /** Add a rule (and its story if missing) from the visual StateGraph editor, as real outline events. */
-export function addRuleFromGraph(spec: Working, storyTitle: string, heading: string, quint: string, prose = ""): boolean {
+export function addRuleFromGraph(spec: Working, storyTitle: string, heading: string, rules: string, prose = ""): boolean {
   const title = storyTitle.trim() || "Story: Transitions";
   const ruleTitle = heading.trim();
   if (!ruleTitle) return false;
   const items: Item[] = [
     ...(prose.trim() ? [{ quint: false, text: prose.trim() }] : []),
-    ...(quint.trim() ? [{ quint: true, text: quint.trim() }] : []),
+    ...(rules.trim() ? [{ quint: true, language: "rules" as const, text: rules.trim() }] : []),
   ];
   const body = items.length ? bodyOf(items) : "\n";
   let ok = false;

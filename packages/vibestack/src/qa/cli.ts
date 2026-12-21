@@ -4,7 +4,7 @@ import path from "node:path";
 import type * as TS from "typescript";
 import { currentEvidence, recordEvidence } from "./snapshot.ts";
 import { loadConfig, ownerConfigFor } from "../config.ts";
-import { readSpecs } from "../parse.ts";
+import { requirementsOf } from "./requirements.ts";
 import { redactStringSecrets } from "../redact.ts";
 import { escapeRegex, localBin } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
@@ -928,11 +928,12 @@ export async function runQaCommand(
       const branch = flags.branch?.trim() || getCurrentBranch(targetRoot);
       const scan = scanQa(fs.realpathSync(targetRoot), branch);
       const { stories: all, markup, rows } = scan;
-      const specs = scan.specs?.length ? scan.specs : readSpecs(targetRoot);
+      const specs = scan.requirements ?? requirementsOf(targetRoot);
+      const targets = citationTargets(specs);
       const selected = flags.story ? findStories(all, flags.story) : all;
       if (flags.story && !selected.length) return noMatch();
       const invalid = new Set<string>();
-      const problems = [...missingCitations([...specs], rows), ...storyLinkProblems(targetRoot, all, markup, true, invalid)];
+      const problems = [...missingCitations(specs, rows, targets), ...storyLinkProblems(targetRoot, all, markup, true, invalid)];
       const { assess } = qaEvidence(targetRoot, branch);
       const shadow = scan.publish([], true);
       const verification = (story: QaStory) => {
@@ -942,19 +943,41 @@ export async function runQaCommand(
           status: receipt.status, branch: receipt.branch, recordedAt: receipt.recordedAt, manual: !!receipt.manual,
         } } : {}) };
       };
-      const targets = citationTargets(specs);
+      const meanings = new Map(specs.flatMap((spec) => spec.rules.map((rule) => [spec.file + "\0" + rule.key, rule] as const)));
+      const citations = new Map<string, typeof rows>();
+      for (const row of rows) {
+        const key = citationKey(row);
+        const list = citations.get(key);
+        if (list) list.push(row);
+        else citations.set(key, [row]);
+      }
       const stories = selected.map((story) => ({
         qa: verification(story),
         id: story.id, line: story.line, owner: story.owner ?? ".",
         lang: ownerConfigFor(targetRoot, story.owner ? story.owner + "/" : "").lang,
         module: story.specName,
         links: !invalid.has(story.id) && story.srcFiles.length && story.journeyFiles.length ? "linked" : story.srcFiles.length || story.testFiles.length || story.bindings.length ? "incomplete" : "model-only",
-        rules: story.rules.map((rule) => ({ key: rule.key, line: rule.line, definitions: rule.defs, formalized: !!rule.code.trim() })),
-        imports: story.importedSpecs, bindings: story.bindings, srcFiles: story.srcFiles, journeyFiles: story.journeyFiles,
+        rules: story.rules.map((rule) => {
+          const { id, hash, references, assumptions } = meanings.get(story.spec + "\0" + rule.key)!;
+          return {
+            id, hash, references, assumptions,
+            key: rule.key, line: rule.line, definitions: rule.defs, formalized: !!rule.code.trim(),
+          };
+        }),
+        imports: story.importedSpecs, srcFiles: story.srcFiles, journeyFiles: story.journeyFiles,
+        bindings: story.bindings.map((mark) => {
+          const rule = mark.quint && story.rules.find((r) => r.defs.includes(mark.quint!));
+          return rule ? { ...mark, requirement: meanings.get(story.spec + "\0" + rule.key)!.id } : mark;
+        }),
         testFiles: story.testFiles, qaFiles: story.qaFiles, supportFiles: story.supportFiles,
         driverFiles: story.driverFiles, traceFiles: story.traceFiles,
-        citations: rows.filter((row) => row.spec === story.spec && story.citationHeadings.includes(citationHeading(row)))
-          .map((row) => ({ at: row.at, heading: citationHeading(row, targets) })),
+        citations: story.citationHeadings.flatMap((title) => citations.get(story.spec + "\0" + title) ?? [])
+          .map((row) => {
+            const heading = citationHeading(row, targets);
+            const key = targets.get(row.spec + "\0" + heading)?.[0];
+            const rule = key && meanings.get(row.spec + "\0" + key);
+            return { at: row.at, heading, ...(rule ? { requirement: rule.id } : {}) };
+          }),
       }));
       const summary = {
         total: stories.length, linked: stories.filter((story) => story.links === "linked").length,

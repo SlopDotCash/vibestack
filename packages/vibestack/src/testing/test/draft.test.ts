@@ -1,5 +1,11 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { exec } from "../../run.ts";
+import { englishSpec, ruleTokens } from "../../formal-rules.ts";
+import { comparisonReferences, parseSpec } from "../../parse.ts";
 import { describe, expect, it } from "vitest";
-import { draftContext, draftRequest, reviewDraft, showDraft } from "../../draft.ts";
+import { draftContext, draftRequest, draftSource, reviewDraft, showDraft } from "../../draft.ts";
 import { offlineProposal } from "../../propose.ts";
 import { checkout, payment } from "./fixture/payment.ts";
 
@@ -33,6 +39,9 @@ const read = (proposal: unknown, ctx = context()) => {
 
 describe("drafting controlled English from a prose-only rule", () => {
   it("discloses only the submitted words and local types and binds the reply to the source and selection", () => {
+    const mixed = voting.replace("# Votes\r\n", "# Votes\n");
+    const inserted = draftSource(context("", mixed), vote().sentences);
+    expect(inserted).toBe(mixed.replace(words, words + "\r\n\r\n```formal\r\n" + vote().sentences.join("\r\n") + "\r\n```"));
     const ctx = context("Use this wording.");
     const request = draftRequest(ctx);
     expect(request.dictionary).toEqual({
@@ -71,6 +80,18 @@ describe("drafting controlled English from a prose-only rule", () => {
     expect(r.mappings[1].clauses[0].generated).toMatchObject({ line: 19 });
     expect(showDraft(r)).toContain("No cases were evaluated.");
     expect(ctx.texts[file]).toBe(voting);
+    const instruction = draftRequest(ctx).instruction;
+    const sample = instruction.match(/“([^”]+)” (\{.+\})$/);
+    if (!sample) throw new Error("missing list example");
+    const sensor = [
+      "# Readings", "## State", "### Sensor", "```rules",
+      "Record Sensor has readings of List[integer], active of boolean.",
+      "Value initial of Sensor equals { readings set to List(), active set to true }.", "```",
+      "## Story: Collect readings", "### Sample limit", sample[1],
+    ].join("\n");
+    const demo = await read(JSON.parse(sample[2]), draftContext(file, { [file]: sensor }, "Story: Collect readings / Sample limit"));
+    expect(demo).toMatchObject({ rule: "lab.collect", open: [], roundTrip: { matches: true } });
+    expect(demo.roundTrip?.quint).toContain("s.readings.append(sample)");
   });
 
   it("uses the bounded version 1 grammar and leaves a one-way requirement and questions unresolved", async () => {
@@ -134,4 +155,87 @@ describe("drafting controlled English from a prose-only rule", () => {
     await expect(read(p)).rejects.toThrow("source phrase");
     await expect(read(vote(), context("Voting cannot be enabled. Append the score."))).rejects.toThrow("negation");
   });
+});
+
+describe("the English source of a machine", () => {
+  it("keeps every source line and resolves imports at their original columns", () => {
+    const original = voting.replace("type Ballot", 'import helpers.* from "./helpers"\r\ntype Ballot')
+      .replace("pure def secretHelper", 'pure val label = "greater than 0. is not /*"\r\npure def secretHelper');
+    const translated = englishSpec(file, original);
+    expect(englishSpec(file, translated)).toBe(translated);
+    expect(translated).toContain("Record Ballot has votes of List[integer], enabled of boolean.");
+    expect(translated).not.toContain("```quint");
+    const before = parseSpec("", file, original);
+    const after = parseSpec("", file, translated);
+    expect(after.code).toBe(before.code);
+    expect(after.rules.map(({ code, line }) => [code, line])).toEqual(before.rules.map(({ code, line }) => [code, line]));
+    const [use] = comparisonReferences(translated).imports;
+    expect(translated.split("\n")[use.pathLine! - 1].slice(use.pathColumn, use.pathColumn! + use.pathLength!)).toBe('"./helpers"');
+    const source = after.rules[0].sentences!.join("\n");
+    const tokens = ruleTokens(source);
+    expect(tokens.map((t) => t.text).join("")).toBe(source);
+    expect(tokens.filter((t) => t.kind === "literal").map((t) => t.text)).toContain('"greater than 0. is not /*"');
+    expect(tokens.find((t) => t.text === "Ballot")?.kind).toBe("noun");
+    expect(tokens.find((t) => t.text === "secretHelper")?.kind).toBe("verb");
+    expect(tokens.every((t) => source.startsWith(t.text, t.at))).toBe(true);
+  });
+
+  it("refuses mixed owners, silent passthrough and incomplete rules at the source line", () => {
+    const rule = (body: string) => parseSpec("", file, "# Door\n## Enter\n### Gate\n```rules\n" + body + "\n```");
+    for (const bad of ["Kind A equals integer.", "Value a means 1.", "Value a equals 1", "Value x equals 1 == 2.", "pure val bad = 1.", 'Value s equals "unfinished.', "Value x equals 1. // val y", "Value n equals 1.\n  pure val injected = 1."])
+      expect(() => rule(bad)).toThrow(/index\.md:[56]:/);
+    expect(() => rule("Value n equals 2.\n```\n```quint\npure val m = 1")).toThrow("one language");
+    expect(() => englishSpec(file, voting.replace("votes: List", "votes:List"))).toThrow(/unsupported|preserve/);
+    for (const name of ["rules-example", "rules.json", "rules:sample"]) {
+      const text = "~~~" + name + "\nexample text\n~~~\n" + voting;
+      expect(parseSpec("", file, text).code).toBe(parseSpec("", file, voting).code);
+    }
+    expect(() => parseSpec("", file, "~~~rules extra\nValue n equals 1.\n~~~")).toThrow("bare rules");
+    expect(englishSpec(file, "~~~text\n```quint\n~~~")).toBe("~~~text\n```quint\n~~~");
+  });
+
+  it("converts one selected spec even when a rule tells users not to edit", async () => {
+    using dir = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "english-source-"));
+    fs.mkdirSync(path.join(dir.path, "spec"));
+    const text = voting.replace("type Ballot", 'pure val warning = "Do not edit"\ntype Ballot');
+    fs.writeFileSync(path.join(dir.path, file), text);
+    fs.writeFileSync(path.join(dir.path, "spec/other.md"), Buffer.from([255]));
+    const cli = path.resolve(import.meta.dirname, "../../spec.ts");
+    const run = (selected: string) => exec(process.execPath, [cli, "english", selected], dir.path, undefined, "");
+    const result = await run(file);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(englishSpec(file, text));
+    expect((await run("spec/../" + file)).status).toBe(1);
+    expect(fs.readFileSync(path.join(dir.path, file), "utf8")).toBe(text);
+  }, 30_000);
+
+  it("writes only a checked draft for the exact saved words and leaves approval untouched", async () => {
+    using dir = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "draft-source-"));
+    fs.mkdirSync(path.join(dir.path, "spec"));
+    const target = path.join(dir.path, file);
+    const source = englishSpec(file, voting);
+    fs.writeFileSync(target, source);
+    const cli = path.resolve(import.meta.dirname, "../../spec.ts");
+    const run = (...args: string[]) => exec(process.execPath, [cli, "propose", file, key, "--json", ...args], dir.path, undefined, "");
+    const request = await run("--request");
+    expect(request.status).toBe(0);
+    const saved = JSON.parse(request.stdout);
+    fs.writeFileSync(path.join(dir.path, "reply.json"), JSON.stringify({ request: saved.request, proposal: vote() }));
+    const inspect = await run("--offline", "reply.json");
+    expect(inspect.status, inspect.stderr).toBe(0);
+    const { confirmation } = JSON.parse(inspect.stdout);
+    expect(confirmation).toMatch(/^[a-f0-9]{64}$/);
+    const apply = (token: string) => run("--offline", "reply.json", "--apply", token);
+    expect((await apply("0".repeat(64))).status).toBe(1);
+    expect(fs.readFileSync(target, "utf8")).toBe(source);
+    const result = await apply(confirmation);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ written: true, accepted: false, proof: "pending" });
+    const written = fs.readFileSync(target, "utf8");
+    expect(written).toContain(words + "\n\n```formal\nRule poll.vote");
+    expect(parseSpec("", file, written).rules[1].defs).toEqual(["canRecordVote", "recordVote"]);
+    expect(fs.existsSync(path.join(dir.path, "spec/lock.json"))).toBe(false);
+    expect((await apply(confirmation)).status).toBe(1);
+    expect(fs.readFileSync(target, "utf8")).toBe(written);
+  }, 60_000);
 });

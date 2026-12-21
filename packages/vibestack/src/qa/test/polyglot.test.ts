@@ -481,14 +481,16 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
       .toEqual(["android/lib/src/main/java/Increment.java", "android/lib/src/main/kotlin/Counter.kt"]);
 
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(10);
+    expect(QA_INDEX_VERSION).toBe(11);
     const indexPath = path.join(native, QA_INDEX_FILE);
     const settled = entry().fingerprint;
-    fs.writeFileSync(indexPath, encodeQaIndex({ ...JSON.parse(fs.readFileSync(indexPath, "utf8")), version: 9, files: { "obsolete.kt": {} } }));
-    expect(entry().fingerprint).toBe(settled);
-    const rebuilt = JSON.parse(fs.readFileSync(indexPath, "utf8")) as { version: number; files: Record<string, unknown> };
-    expect(rebuilt.version).toBe(QA_INDEX_VERSION);
-    expect(rebuilt.files).not.toHaveProperty("obsolete.kt");
+    for (const version of [9, 10]) {
+      fs.writeFileSync(indexPath, encodeQaIndex({ ...JSON.parse(fs.readFileSync(indexPath, "utf8")), version, files: { "obsolete.kt": {} } }));
+      expect(entry().fingerprint).toBe(settled);
+      const rebuilt = JSON.parse(fs.readFileSync(indexPath, "utf8")) as { version: number; files: Record<string, unknown> };
+      expect(rebuilt.version).toBe(QA_INDEX_VERSION);
+      expect(rebuilt.files).not.toHaveProperty("obsolete.kt");
+    }
 
     const moduleBuild = path.join(native, "android/lib/build.gradle");
     const remember = () => {

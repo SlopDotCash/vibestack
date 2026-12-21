@@ -10,6 +10,7 @@ export interface StoryBinding {
   line: number;
   id: string;
   quint?: string;
+  dispatch?: string;
 }
 
 export interface StoryMarkup {
@@ -94,6 +95,7 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
     for (const attr of obj.properties) {
       if (ts.isSpreadAssignment(attr) || ts.isJsxSpreadAttribute(attr)) props(attr.expression, values);
       else if (ts.isJsxAttribute(attr)) values.set(attr.name.getText(source), attr.initializer ?? attr);
+      else if (ts.isComputedPropertyName(attr.name)) values.clear();
       else if (ts.isIdentifier(attr.name) || ts.isStringLiteral(attr.name)) {
         if (ts.isPropertyAssignment(attr)) values.set(attr.name.text, attr.initializer);
         else values.delete(attr.name.text);
@@ -113,6 +115,49 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
     props(attrs.get("style"), style);
     const display = literal(style.get("display"));
     return typeof display === "string" && display.trim().toLowerCase() === "none";
+  };
+  const dispatch = (attr: TS.Node) => {
+    let expr: TS.Node | undefined;
+    if (ts.isJsxSpreadAttribute(attr)) expr = unwrap(attr.expression);
+    else {
+      const handler = unwrap(attr);
+      if (!handler || !(ts.isArrowFunction(handler) || ts.isFunctionExpression(handler))) return;
+      expr = unwrap(handler.body);
+      if (expr && ts.isBlock(expr)) {
+        if (expr.statements.length !== 1) return;
+        const step = expr.statements[0];
+        if (!(ts.isExpressionStatement(step) || ts.isReturnStatement(step))) return;
+        expr = unwrap(step.expression);
+      }
+      while (expr && (ts.isVoidExpression(expr) || ts.isAwaitExpression(expr))) expr = unwrap(expr.expression);
+    }
+    if (!expr || !ts.isCallExpression(expr)) return;
+    const method = ts.isPropertyAccessExpression(expr.expression) ? expr.expression.name : expr.expression;
+    if (!ts.isIdentifier(method) || !["send", "dispatch", "callRpc"].includes(method.text)) return;
+    const event = unwrap(expr.arguments[method.text === "callRpc" ? 1 : 0]);
+    if (!event || !ts.isObjectLiteralExpression(event)) return null;
+    const fields = new Map<string, TS.Node>();
+    props(event, fields);
+    const type = literal(fields.get("type"));
+    return typeof type === "string" ? type : null;
+  };
+  const controlEvent = (node: TS.JsxAttributes) => {
+    const handlers = node.properties.filter((attr) => ts.isJsxSpreadAttribute(attr) || /^on[A-Z]/.test(attr.name.getText(source)));
+    if (handlers.length === 1 && ts.isJsxSpreadAttribute(handlers[0])) {
+      const spread = dispatch(handlers[0]);
+      if (spread !== undefined) return spread ?? undefined;
+    }
+    const effective = new Map<string, TS.Node>();
+    props(node, effective);
+    let event: string | undefined;
+    for (const [name, handler] of effective) {
+      if (!/^on[A-Z]/.test(name)) continue;
+      const type = dispatch(handler);
+      if (type === undefined) continue;
+      if (type === null || event !== undefined) return;
+      event = type;
+    }
+    return event;
   };
   const visit = (node: TS.Node, inactive = false) => {
     if (!inactive && (ts.isConditionalExpression(node) || ts.isIfStatement(node))) {
@@ -148,7 +193,11 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
         if (attrs.has(name)) result.errors.push(file + ":" + line + " duplicate " + name);
         attrs.set(name, typeof value === "string" ? value : "");
       }
-      if (line) bind(result, { file, line, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") }, inactive);
+      if (line) {
+        const event = controlEvent(node);
+        bind(result, { file, line, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint"),
+          ...(event !== undefined ? { dispatch: event } : {}) }, inactive);
+      }
     }
     ts.forEachChild(node, (child) => visit(child, inactive));
   };

@@ -2067,7 +2067,7 @@ function reconcileReviewStage(ctx: {
   const ledgerPath = path.relative(root, ledgerFile(root));
   const why = ctx.partial ? `a partial check cannot record reviews. Run the full \`${checkCmd}\``
     : !allOk ? "nothing was recorded: fix the stages above first"
-    : !formal ? "every story needs rules and every rule a quint block before anything can be recorded"
+    : !formal ? "every story needs rules and every rule a formal definition before anything can be recorded"
     : !recordable ? `review before sign-off with \`${acceptCmd}\``
     : `which a check with --frozen does not record: run \`${checkCmd}\` and commit ${ledgerPath}`;
   if (ledger && !record && accept !== "unproved") {

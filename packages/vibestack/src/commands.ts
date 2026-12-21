@@ -49,7 +49,8 @@ const COMMANDS = [
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe); a workspace root a release before 0.3.3 made gains the template's overrides it lacks, then one pnpm install"],
   ["contract", "[<dir>] <rule.id#guard> <src/file.ts#name> [--given JSON] [--baseline file] [--json]", "check both implications, satisfiability and the body of a typed contract"],
   ["review", "<spec> <rule.id> --request|--offline <reply.json>|--local <model:tag>|--project|--reject|--cancel [--rebase|--apply <confirmation>] [--components <names>] [--port <n>] [--json]", "inspect a versioned rule and its dependencies, or explicitly apply a reviewed change without sign-off"],
-  ["propose", "<spec> <rule.id|story / rule> --request|--offline <reply.json>|--local <model:tag> [--components <names>] [--port <n>] [--json]", "draft a prose-only rule or inspect an edit with typed examples, without writing or accepting"],
+  ["english", "<spec>", "print controlled English for a legacy spec after an exact model round trip"],
+  ["propose", "<spec> <rule.id|story / rule> --request|--offline <reply.json>|--local <model:tag> [--components <names>] [--port <n>] [--apply <confirmation>] [--json]", "draft a prose-only rule, apply a reviewed draft without sign-off, or inspect a saved action"],
   ["preflight", "[<dir>] [--json]", "check compatibility before upgrading without writing any files"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny | --install] [--json]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, target toolchains, skills, and manifest; install Dafny, or every tool check runs"],
@@ -174,26 +175,26 @@ rules with your own; SPEC.md says how to write them.
 
 ### A new tally is empty
 
-${fence}quint
-type Tally = { count: int }
-pure val initial: Tally = { count: 0 }
+${fence}rules
+Record Tally has count of integer.
+Value initial of Tally equals { count set to 0 }.
 ${fence}
 
 ### Only a positive amount that keeps the tally within its limit can be added
 
 The limit is ten, and the tally never passes it.
 
-${fence}quint
-pure val limit = 10
-pure def canAdd(t: Tally, n: int): bool = n > 0 and t.count + n <= limit
-pure def add(t: Tally, n: int): Tally = { count: t.count + n }
-pure def alwaysWithinLimit(t: Tally): bool = 0 <= t.count and t.count <= limit
+${fence}rules
+Value limit equals 10.
+Check canAdd(t of Tally, n of integer) when n is greater than 0 and t.count plus n is at most limit.
+Compute add(t of Tally, n of integer) returning Tally using { count set to t.count plus n }.
+Check alwaysWithinLimit(t of Tally) when 0 is at most t.count and t.count is at most limit.
 ${fence}
 
 ### A tally can reach its limit
 
-${fence}quint
-pure def sometimesFull(t: Tally): bool = t.count == limit
+${fence}rules
+Check sometimesFull(t of Tally) when t.count is limit.
 ${fence}
 `;
 

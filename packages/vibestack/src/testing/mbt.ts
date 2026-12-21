@@ -1,5 +1,7 @@
 import {
   planModel,
+  transitionOrigin,
+  transitionRules,
   type ComparisonShape,
   type ModelPath,
   type ModelPlan,
@@ -76,6 +78,7 @@ export interface ModelRunReport<S, E> {
   readonly paths: number;
   readonly steps: number;
   readonly coverage: ModelPlan<S, E>["coverage"];
+  readonly rules: ReturnType<typeof transitionRules>;
 }
 
 function wrapModelError(where: string, error: unknown): Error {
@@ -94,15 +97,15 @@ export async function runModel<O extends Oracle<any, any>, Ctx>(
   if (!options.events.length) {
     throw new Error("Model test requires at least one event");
   }
-  const transitionNames = Object.keys(adapter.events).sort();
   const plan = planModel<S, E>(oracle as Oracle<S, E>, options.events as readonly Sent<E>[], options.shape ?? "scalar", {
     ...options,
-    transitions: options.transitions ?? transitionNames,
+    transitions: [...Object.keys(adapter.events), ...(options.transitions ?? [])],
   });
 
+  const origin = (event: string) => transitionOrigin(oracle.adapter_rules, event);
   if (options.assertCoverage && plan.coverage.transitions.uncovered.length > 0) {
     throw new Error(
-      `Model test uncovered transitions (${plan.coverage.transitions.accepted.length}/${plan.coverage.transitions.total}): ${plan.coverage.transitions.uncovered.join(", ")}`,
+      `Model test uncovered transitions (${plan.coverage.transitions.accepted.length}/${plan.coverage.transitions.total}): ${plan.coverage.transitions.uncovered.map((event) => event + origin(event)).join(", ")}`,
     );
   }
 
@@ -169,7 +172,7 @@ export async function runModel<O extends Oracle<any, any>, Ctx>(
           by: by as By,
           ...(step.out !== undefined ? { out: step.out } : {}),
         };
-        const label = `path "${modelPath.description}", step ${index + 1} (${event.type}${step.allowed ? "" : ", refused"})`;
+        const label = `path "${modelPath.description}", step ${index + 1} (${event.type}${step.allowed ? "" : ", refused"})` + origin(event.type);
         try {
           if (!step.allowed && adapter.assertRefusal) {
             await adapter.assertRefusal(step.event as ModelInput<E, By>, step.before, ctx, meta);
@@ -205,5 +208,6 @@ export async function runModel<O extends Oracle<any, any>, Ctx>(
     paths: plan.paths.length,
     steps: totalSteps,
     coverage: plan.coverage,
+    rules: transitionRules(oracle, plan.coverage.transitions),
   };
 }

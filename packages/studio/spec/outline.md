@@ -16,18 +16,18 @@ moves, and the key it had on disk when the spec was loaded, or none if it
 was added here. The number tells the page which story or rule is which; the
 key tells the agent what each one was.
 
-```quint
-type Rule = { id: int, title: str, body: str, origin: str }
-type Story = { id: int, title: str, body: str, origin: str, rules: List[Rule] }
-type Outline = { title: str, body: str, stories: List[Story], counter: int }
+```rules
+Record Rule has id of integer, title of string, body of string, origin of string.
+Record Story has id of integer, title of string, body of string, origin of string, rules of List[Rule].
+Record Outline has title of string, body of string, stories of List[Story], counter of integer.
 ```
 
 ### A new spec's outline is empty
 
 A spec on disk is loaded as an outline that keeps every rule below.
 
-```quint
-pure val initial: Outline = { title: "", body: "", stories: List(), counter: 1 }
+```rules
+Value initial of Outline equals { title set to "", body set to "", stories set to List(), counter set to 1 }.
 ```
 
 ### Positions
@@ -35,36 +35,36 @@ pure val initial: Outline = { title: "", body: "", stories: List(), counter: 1 }
 A story is found by its position in the outline, and a rule by its story's
 position and its own.
 
-```quint
-pure val noRule: Rule = { id: 0, title: "", body: "", origin: "" }
-pure val noStory: Story = { id: 0, title: "", body: "", origin: "", rules: List() }
-pure def storyAt(o: Outline, s: int): Story = o.stories.nthOr(s, noStory)
-pure def hasStory(o: Outline, s: int): bool = 0 <= s and s < o.stories.length()
-pure def hasRule(o: Outline, s: int, r: int): bool = hasStory(o, s) and 0 <= r and r < storyAt(o, s).rules.length()
+```rules
+Value noRule of Rule equals { id set to 0, title set to "", body set to "", origin set to "" }.
+Value noStory of Story equals { id set to 0, title set to "", body set to "", origin set to "", rules set to List() }.
+Compute storyAt(o of Outline, s of integer) returning Story using o.stories.nthOr(s, noStory).
+Check hasStory(o of Outline, s of integer) when 0 is at most s and s is less than o.stories.length().
+Check hasRule(o of Outline, s of integer, r of integer) when hasStory(o, s) and 0 is at most r and r is less than storyAt(o, s).rules.length().
 
-// `xs` with `x` placed at position `at`, or after the last if `at` is past it. Until `x` is placed, what is built
-// so far is exactly as long as the position of the next item.
-pure def storiesWith(xs: List[Story], at: int, x: Story): List[Story] =
-  val placed = xs.foldl(List(), (acc, y) => if (acc.length() == at) acc.append(x).append(y) else acc.append(y))
-  if (at < xs.length()) placed else placed.append(x)
+Note `xs` with `x` placed at position `at`, or after the last if `at` is past it. Until `x` is placed, what is built
+Note so far is exactly as long as the position of the next item.
+Compute storiesWith(xs of List[Story], at of integer, x of Story) returning List[Story] using
+  Let placed be xs.foldl(List(), (acc, y) gives if (acc.length() is at) acc.append(x).append(y) else acc.append(y))
+  if (at is less than xs.length()) placed else placed.append(x).
 
-pure def rulesWith(xs: List[Rule], at: int, x: Rule): List[Rule] =
-  val placed = xs.foldl(List(), (acc, y) => if (acc.length() == at) acc.append(x).append(y) else acc.append(y))
-  if (at < xs.length()) placed else placed.append(x)
+Compute rulesWith(xs of List[Rule], at of integer, x of Rule) returning List[Rule] using
+  Let placed be xs.foldl(List(), (acc, y) gives if (acc.length() is at) acc.append(x).append(y) else acc.append(y))
+  if (at is less than xs.length()) placed else placed.append(x).
 
-pure def storiesReplaced(xs: List[Story], s: int, x: Story): List[Story] = storiesWith(xs.removeAt(s), s, x)
+Compute storiesReplaced(xs of List[Story], s of integer, x of Story) returning List[Story] using storiesWith(xs.removeAt(s), s, x).
 ```
 
 ### What the simulator tries
 
-```quint
-pure val sValues = Set(-1, 0, 1, 2)
-pure val rValues = Set(-1, 0, 1)
-pure val destValues = Set(0, 1, 2)
-pure val atValues = Set(0, 1, 2, 3)
-pure val titleValues = Set("", "Pay", "Ship")
-pure val bodyValues = Set("", "As a shopper")
-pure val originValues = Set("", "## Story: Pay")
+```rules
+Value sValues equals Set(-1, 0, 1, 2).
+Value rValues equals Set(-1, 0, 1).
+Value destValues equals Set(0, 1, 2).
+Value atValues equals Set(0, 1, 2, 3).
+Value titleValues equals Set("", "Pay", "Ship").
+Value bodyValues equals Set("", "As a shopper").
+Value originValues equals Set("", "## Story: Pay").
 ```
 
 ## Story: Shape the outline
@@ -74,8 +74,8 @@ pure val originValues = Set("", "## Story: Pay")
 
 ### The spec's title and introduction can be changed
 
-```quint
-pure def retitle(o: Outline, title: str, body: str): Outline = { ...o, title: title, body: body }
+```rules
+Compute retitle(o of Outline, title of string, body of string) returning Outline using { copy of o, title set to title, body set to body }.
 ```
 
 ### A story can be added anywhere, empty or with the text it had elsewhere
@@ -83,47 +83,47 @@ pure def retitle(o: Outline, title: str, body: str): Outline = { ...o, title: ti
 A story moved here from another spec arrives with its text and its key, and
 its rules follow one at a time.
 
-```quint
-pure def canAddStory(o: Outline, at: int): bool = 0 <= at and at <= o.stories.length()
-pure def addStory(o: Outline, at: int, title: str, body: str, origin: str): Outline =
-  { ...o, stories: storiesWith(o.stories, at, { id: o.counter, title: title, body: body, origin: origin, rules: List() }), counter: o.counter + 1 }
+```rules
+Check canAddStory(o of Outline, at of integer) when 0 is at most at and at is at most o.stories.length().
+Compute addStory(o of Outline, at of integer, title of string, body of string, origin of string) returning Outline using
+  { copy of o, stories set to storiesWith(o.stories, at, { id set to o.counter, title set to title, body set to body, origin set to origin, rules set to List() }), counter set to o.counter plus 1 }.
 ```
 
 ### A story's heading and text can be changed
 
-```quint
-pure def canEditStory(o: Outline, s: int): bool = hasStory(o, s)
-pure def editStory(o: Outline, s: int, title: str, body: str): Outline =
-  { ...o, stories: storiesReplaced(o.stories, s, { ...storyAt(o, s), title: title, body: body }) }
+```rules
+Check canEditStory(o of Outline, s of integer) when hasStory(o, s).
+Compute editStory(o of Outline, s of integer, title of string, body of string) returning Outline using
+  { copy of o, stories set to storiesReplaced(o.stories, s, { copy of storyAt(o, s), title set to title, body set to body }) }.
 ```
 
 ### Removing a story removes its rules with it
 
-```quint
-pure def canRemoveStory(o: Outline, s: int): bool = hasStory(o, s)
-pure def removeStory(o: Outline, s: int): Outline = { ...o, stories: o.stories.removeAt(s) }
+```rules
+Check canRemoveStory(o of Outline, s of integer) when hasStory(o, s).
+Compute removeStory(o of Outline, s of integer) returning Outline using { copy of o, stories set to o.stories.removeAt(s) }.
 ```
 
 ### A story can be moved to any position, and its rules move with it
 
-```quint
-pure def canMoveStory(o: Outline, s: int, dest: int): bool = hasStory(o, s) and hasStory(o, dest)
-pure def moveStory(o: Outline, s: int, dest: int): Outline =
-  { ...o, stories: storiesWith(o.stories.removeAt(s), dest, storyAt(o, s)) }
+```rules
+Check canMoveStory(o of Outline, s of integer, dest of integer) when hasStory(o, s) and hasStory(o, dest).
+Compute moveStory(o of Outline, s of integer, dest of integer) returning Outline using
+  { copy of o, stories set to storiesWith(o.stories.removeAt(s), dest, storyAt(o, s)) }.
 ```
 
 ### Only retitling changes the spec's title and introduction
 
-```quint
-pure def stepHeadChangesOnlyByRetitling(before: Outline, via: str, after: Outline): bool =
-  via != "retitle" implies (after.title == before.title and after.body == before.body)
+```rules
+Check stepHeadChangesOnlyByRetitling(before of Outline, via of string, after of Outline) when
+  via is not "retitle" implies (after.title is before.title and after.body is before.body).
 ```
 
 ### An outline can hold several stories, each with rules
 
-```quint
-pure def sometimesSeveralStoriesWithRules(o: Outline): bool =
-  o.stories.length() >= 2 and o.stories.every(x => x.rules.length() >= 1)
+```rules
+Check sometimesSeveralStoriesWithRules(o of Outline) when
+  o.stories.length() is at least 2 and o.stories.every(x gives x.rules.length() is at least 1).
 ```
 
 ## Story: Group rules under stories
@@ -134,48 +134,48 @@ pure def sometimesSeveralStoriesWithRules(o: Outline): bool =
 
 ### A rule can be added anywhere in a story, empty or with the text it had elsewhere
 
-```quint
-pure def canAddRule(o: Outline, s: int, at: int): bool = hasStory(o, s) and 0 <= at and at <= storyAt(o, s).rules.length()
-pure def addRule(o: Outline, s: int, at: int, title: str, body: str, origin: str): Outline =
-  val st = storyAt(o, s)
-  { ...o, stories: storiesReplaced(o.stories, s, { ...st, rules: rulesWith(st.rules, at, { id: o.counter, title: title, body: body, origin: origin }) }), counter: o.counter + 1 }
+```rules
+Check canAddRule(o of Outline, s of integer, at of integer) when hasStory(o, s) and 0 is at most at and at is at most storyAt(o, s).rules.length().
+Compute addRule(o of Outline, s of integer, at of integer, title of string, body of string, origin of string) returning Outline using
+  Let st be storyAt(o, s)
+  { copy of o, stories set to storiesReplaced(o.stories, s, { copy of st, rules set to rulesWith(st.rules, at, { id set to o.counter, title set to title, body set to body, origin set to origin }) }), counter set to o.counter plus 1 }.
 ```
 
 ### A rule's heading and body can be changed
 
 The body is the rule's prose and its Quint blocks, as Markdown.
 
-```quint
-pure def canEditRule(o: Outline, s: int, r: int): bool = hasRule(o, s, r)
-pure def editRule(o: Outline, s: int, r: int, title: str, body: str): Outline =
-  val st = storyAt(o, s)
-  val rule = st.rules.nthOr(r, noRule)
-  { ...o, stories: storiesReplaced(o.stories, s, { ...st, rules: rulesWith(st.rules.removeAt(r), r, { ...rule, title: title, body: body }) }) }
+```rules
+Check canEditRule(o of Outline, s of integer, r of integer) when hasRule(o, s, r).
+Compute editRule(o of Outline, s of integer, r of integer, title of string, body of string) returning Outline using
+  Let st be storyAt(o, s)
+  Let rule be st.rules.nthOr(r, noRule)
+  { copy of o, stories set to storiesReplaced(o.stories, s, { copy of st, rules set to rulesWith(st.rules.removeAt(r), r, { copy of rule, title set to title, body set to body }) }) }.
 ```
 
 ### A rule can be removed
 
-```quint
-pure def canRemoveRule(o: Outline, s: int, r: int): bool = hasRule(o, s, r)
-pure def removeRule(o: Outline, s: int, r: int): Outline =
-  val st = storyAt(o, s)
-  { ...o, stories: storiesReplaced(o.stories, s, { ...st, rules: st.rules.removeAt(r) }) }
+```rules
+Check canRemoveRule(o of Outline, s of integer, r of integer) when hasRule(o, s, r).
+Compute removeRule(o of Outline, s of integer, r of integer) returning Outline using
+  Let st be storyAt(o, s)
+  { copy of o, stories set to storiesReplaced(o.stories, s, { copy of st, rules set to st.rules.removeAt(r) }) }.
 ```
 
 ### A rule can be moved to any position of any story, keeping its number and key
 
 `at` is the rule's position in the story it moves to, counted without it.
 
-```quint
-pure def canMoveRule(o: Outline, s: int, r: int, dest: int, at: int): bool =
-  hasRule(o, s, r) and hasStory(o, dest) and 0 <= at
-  and at <= storyAt(o, dest).rules.length() - (if (dest == s) 1 else 0)
-pure def moveRule(o: Outline, s: int, r: int, dest: int, at: int): Outline =
-  val st = storyAt(o, s)
-  val rule = st.rules.nthOr(r, noRule)
-  val without = storiesReplaced(o.stories, s, { ...st, rules: st.rules.removeAt(r) })
-  val target = without.nthOr(dest, noStory)
-  { ...o, stories: storiesReplaced(without, dest, { ...target, rules: rulesWith(target.rules, at, rule) }) }
+```rules
+Check canMoveRule(o of Outline, s of integer, r of integer, dest of integer, at of integer) when
+  hasRule(o, s, r) and hasStory(o, dest) and 0 is at most at
+  and at is at most storyAt(o, dest).rules.length() minus (if (dest is s) 1 else 0).
+Compute moveRule(o of Outline, s of integer, r of integer, dest of integer, at of integer) returning Outline using
+  Let st be storyAt(o, s)
+  Let rule be st.rules.nthOr(r, noRule)
+  Let without be storiesReplaced(o.stories, s, { copy of st, rules set to st.rules.removeAt(r) })
+  Let target be without.nthOr(dest, noStory)
+  { copy of o, stories set to storiesReplaced(without, dest, { copy of target, rules set to rulesWith(target.rules, at, rule) }) }.
 ```
 
 ### A new story or rule takes a number no story or rule has
@@ -184,21 +184,21 @@ Every story and rule has a number below the counter, and the counter never
 goes back, so the counter, which a new story or rule takes, is above every
 number in use.
 
-```quint
-pure def numberedBelow(x: Story, c: int): bool =
-  1 <= x.id and x.id < c and x.rules.every(y => 1 <= y.id and y.id < c)
-pure def alwaysNumberedBelowTheCounter(o: Outline): bool =
-  o.counter >= 1 and o.stories.every(x => numberedBelow(x, o.counter))
-pure def stepCounterNeverGoesBack(before: Outline, after: Outline): bool = after.counter >= before.counter
+```rules
+Check numberedBelow(x of Story, c of integer) when
+  1 is at most x.id and x.id is less than c and x.rules.every(y gives 1 is at most y.id and y.id is less than c).
+Check alwaysNumberedBelowTheCounter(o of Outline) when
+  o.counter is at least 1 and o.stories.every(x gives numberedBelow(x, o.counter)).
+Check stepCounterNeverGoesBack(before of Outline, after of Outline) when after.counter is at least before.counter.
 ```
 
 ### A move keeps the number of stories and of rules
 
-```quint
-pure def ruleCount(o: Outline): int = o.stories.foldl(0, (n, x) => n + x.rules.length())
-pure def stepMovesKeepEverything(before: Outline, via: str, after: Outline): bool =
-  (via == "moveStory" or via == "moveRule") implies
-    (after.stories.length() == before.stories.length() and ruleCount(after) == ruleCount(before))
+```rules
+Compute ruleCount(o of Outline) returning integer using o.stories.foldl(0, (n, x) gives n plus x.rules.length()).
+Check stepMovesKeepEverything(before of Outline, via of string, after of Outline) when
+  (via is "moveStory" or via is "moveRule") implies
+    (after.stories.length() is before.stories.length() and ruleCount(after) is ruleCount(before)).
 ```
 
 ## Story: Review a proposed rule
@@ -217,13 +217,13 @@ unanswered questions, terms and assumptions next to both readings, the
 corresponding clauses and the actual accepted and refused examples. Nothing
 in a reply accepts or publishes a rule.
 
-```quint
-pure def reviewAvailable(matchesBase: bool, hasWords: bool, hasReply: bool, hasModel: bool): bool =
-  matchesBase and hasWords and not(hasReply and hasModel)
+```rules
+Check reviewAvailable(matchesBase of boolean, hasWords of boolean, hasReply of boolean, hasModel of boolean) when
+  matchesBase and hasWords and not(hasReply and hasModel).
 
-pure def lawReviewNeedsOneSource(matchesBase: bool, hasWords: bool, hasReply: bool, hasModel: bool): bool =
+Check lawReviewNeedsOneSource(matchesBase of boolean, hasWords of boolean, hasReply of boolean, hasModel of boolean) when
   reviewAvailable(matchesBase, hasWords, hasReply, hasModel) implies
-    (matchesBase and hasWords and (not(hasReply) or not(hasModel)))
+    (matchesBase and hasWords and (not(hasReply) or not(hasModel))).
 ```
 
 ### A decision applies only the reviewed meaning to the same saved owner
@@ -243,22 +243,22 @@ my files in place. Help me continue offline if a provider is unavailable.
 Keep private wording out of logs and generated pages. No decision signs off
 the result or accepts a proof obligation.
 
-```quint
-pure def applyReviewed(matchesBase: bool, isAuthor: bool, isComplete: bool, isConfirmed: bool): bool =
-  matchesBase and isAuthor and isComplete and isConfirmed
+```rules
+Check applyReviewed(matchesBase of boolean, isAuthor of boolean, isComplete of boolean, isConfirmed of boolean) when
+  matchesBase and isAuthor and isComplete and isConfirmed.
 
-pure def rebaseReview(matchesBase: bool, isAuthor: bool): bool = not(matchesBase) and isAuthor
-pure def rejectReview(isOpen: bool): bool = isOpen
-pure def cancelReview(inProgress: bool): bool = inProgress
+Check rebaseReview(matchesBase of boolean, isAuthor of boolean) when not(matchesBase) and isAuthor.
+Check rejectReview(isOpen of boolean) when isOpen.
+Check cancelReview(inProgress of boolean) when inProgress.
 
-pure def lawRebasedReviewNeedsFreshConfirmation(matchesBase: bool, isAuthor: bool, isComplete: bool): bool =
+Check lawRebasedReviewNeedsFreshConfirmation(matchesBase of boolean, isAuthor of boolean, isComplete of boolean) when
   rebaseReview(matchesBase, isAuthor) implies
     (not(applyReviewed(matchesBase, isAuthor, isComplete, true)) and
-     not(applyReviewed(true, isAuthor, isComplete, false)))
+     not(applyReviewed(true, isAuthor, isComplete, false))).
 
-pure def lawReviewProtectsOwner(matchesBase: bool, isAuthor: bool, isComplete: bool, isConfirmed: bool): bool =
+Check lawReviewProtectsOwner(matchesBase of boolean, isAuthor of boolean, isComplete of boolean, isConfirmed of boolean) when
   applyReviewed(matchesBase, isAuthor, isComplete, isConfirmed) implies
-    (matchesBase and isAuthor and isComplete and isConfirmed)
+    (matchesBase and isAuthor and isComplete and isConfirmed).
 ```
 
 ## Story: Publish only what reads as a spec
@@ -274,15 +274,15 @@ story, so two that share one would be read as one. While a person types, the
 outline lets a heading be empty or repeat another; the page publishes a spec
 only when this holds of it.
 
-```quint
-pure def headingsAreSound(o: Outline): bool =
-  o.stories.every(x =>
-    x.title != "" and o.stories.select(y => y.title == x.title).length() == 1
-    and x.rules.every(r => r.title != "" and x.rules.select(q => q.title == r.title).length() == 1))
+```rules
+Check headingsAreSound(o of Outline) when
+  o.stories.every(x gives
+    x.title is not "" and o.stories.select(y gives y.title is x.title).length() is 1
+    and x.rules.every(r gives r.title is not "" and x.rules.select(q gives q.title is r.title).length() is 1)).
 ```
 
 ### An outline can have headings that would not publish
 
-```quint
-pure def sometimesHeadingsClash(o: Outline): bool = o.stories.length() >= 2 and not(headingsAreSound(o))
+```rules
+Check sometimesHeadingsClash(o of Outline) when o.stories.length() is at least 2 and not(headingsAreSound(o)).
 ```

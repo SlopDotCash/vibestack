@@ -32,7 +32,7 @@ export function checkoutPage(input: ReturnType<typeof readCheckout>): DocPage {
     const { title, source, related, text: excerpt } = section(id);
     heading(id, title, depth);
     const lang = id === "quint" || id === "role" ? "quint" : id === "rule" ? "text" : source.file.endsWith(".vibe") && id !== "service" ? "vibe" : "ts";
-    const label = (id === "quint" || id === "generated" ? "Derived from " : "") +
+    const label = (id === "quint" || id === "generated" || id === "role" ? "Derived from " : "") +
       source.file.replace("examples/order/", "") + " L" + source.line + (source.end === source.line ? "" : "–" + source.end);
     blocks.push(id === "story" || id === "control" ? paragraph(text(excerpt)) : lines(excerpt, lang),
       paragraph(link(label, source.url), ...related.flatMap((to) => [text(" · "), link(section(to).title, "#" + to)])));

@@ -59,7 +59,6 @@ function Findings({ review: r }: Pick<Comparison, "review">) {
         <summary className="cursor-pointer font-medium">Normalized clauses · {r.normalized.length}</summary>
         {r.normalized.map((c) => <section key={c.id}>
           <p>{c.id} · line {c.span.line} · {c.sentence}</p>
-          <pre className="whitespace-pre-wrap break-words text-xs">{c.quint}</pre>
         </section>)}
       </details>
       <h4 className="font-semibold">Contract annotations</h4>
@@ -78,7 +77,6 @@ function Findings({ review: r }: Pick<Comparison, "review">) {
           {m.clauses.map((c) => <div key={c.id} className="mt-2 break-words text-xs">
             <p>{c.id} · {r.file} line {c.span.line}</p>
             <p>{c.sentence}</p>
-            {c.projection && <pre className="whitespace-pre-wrap">{c.projection}</pre>}
           </div>)}
         </details>
       ))}

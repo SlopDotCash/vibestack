@@ -1,4 +1,4 @@
-import type { ModuleDeclarations } from "./declarations.ts";
+import type { ModuleDeclarations, ValueType } from "./declarations.ts";
 import { fail } from "./types.ts";
 
 const STORE_OWN = [
@@ -45,6 +45,16 @@ export function plainStoreTs(name: string, source: string, declarations: ModuleD
   const stepped = typed(step.output?.type ?? step.state, "ReturnType<typeof M.step>");
   const sender = step.sender && typed(step.sender, "Parameters<typeof M.step>[2]");
   const emits = !!step.output;
+  const event = declared.find((d) => d.name === "Event")?.shape;
+  const fieldType = (type: ValueType): string | string[] => {
+    if (type.kind !== "value") return type.kind;
+    const shape = declared.find((d) => d.name === type.name)?.shape;
+    if (shape?.kind === "alias" || shape?.kind === "checked") return fieldType(shape.type);
+    return shape?.kind === "literals" ? shape.values : type.name;
+  };
+  const fields = event?.kind === "variants" ? Object.fromEntries(event.variants.map((v) => [
+    v.name, Object.fromEntries(v.fields.map(({ name, type }) => [name, fieldType(type)])),
+  ])) : {};
   const admitted = consts.some((c) => c.name === "admits");
   const signed = (event: string) => (sender ? `, by: Sender<${admitted ? `(typeof M.admits)[${event}["type"]][number]` : sender}>` : "");
   const byParam = sender ? `, by: ${sender}` : "";
@@ -63,6 +73,7 @@ export function plainStoreTs(name: string, source: string, declarations: ModuleD
     `import * as M from "./${name}.ts";`,
     `import type * as T from "./${name}.ts";`,
     `import { type Proven${sender ? ", type Sender" : ""}, prove, readWireJson } from "./_machine.ts";`,
+    `export const adapter_fields = ${JSON.stringify(fields)} as const;`,
     ``,
     `export type Result<A, E> = { readonly ok: true; readonly value: A } | { readonly ok: false; readonly error: E };`,
     `export type Rejected = { readonly _tag: "Rejected"; readonly event: T.Event; readonly state: ${state}${sender ? `; readonly by: ${sender}` : ""} };`,
