@@ -222,18 +222,20 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     await act(() => Promise.resolve(button.element().dispatchEvent(new MouseEvent("click", { bubbles: true }))));
     expect(held).toHaveLength(count);
   };
-  const expectRetry = async () => {
-    await expect.element(retry).toBeEnabled();
-    await expect.element(retry).toHaveFocus();
-    await expect.element(retry).not.toHaveAttribute("aria-busy");
-    await expect.element(alert).toBeVisible();
-    await expect.element(bar).not.toBeInTheDocument();
-  };
   const lose = async (body: string | null) => {
     const requestId = held[held.length - 1];
     await network.send("Fetch.fulfillRequest", body === null
       ? { requestId, responseCode: 302, responseHeaders: [{ name: "Location", value: "/echo/redirect.json" }] }
       : { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: btoa(body) });
+  };
+  const expectRetryReady = async () => {
+    await expect.element(retry).toBeEnabled();
+    await expect.element(retry).toHaveFocus();
+    await expect.element(retry).not.toHaveAttribute("aria-busy");
+    await expect.element(alert).toBeVisible();
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.element(progress).not.toBeInTheDocument();
+    await expect.element(reply).not.toBeInTheDocument();
   };
   document.cookie = "echo-test=present; Path=/echo/; SameSite=Strict";
   network.on("Fetch.requestPaused", watch);
@@ -247,8 +249,7 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
       await wait(2);
       await lose('{"id":1,"reply":"Wrong hello"}');
     });
-    await expectRetry();
-    await expect.element(reply).not.toBeInTheDocument();
+    await expectRetryReady();
     expect(storedGreeter()).toEqual({ name: "Katherine", count: 3 });
     await start("resend");
     await act(async () => {
@@ -256,9 +257,7 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
       await wait(4);
       await lose("{");
     });
-    await expectRetry();
-    await expect.element(progress).not.toBeInTheDocument();
-    await expect.element(reply).not.toBeInTheDocument();
+    await expectRetryReady();
     expect(held).toHaveLength(4);
     await start("resend");
     await act(() => userEvent.type(name, "Dorothy{Enter}"));

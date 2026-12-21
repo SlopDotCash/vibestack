@@ -15,7 +15,7 @@ import type { QaStory } from "./stories.ts";
 
 export const SNAPSHOT_PATH = ".cache/qa/dependencies.json";
 const TYPED_PATH = ".cache/qa/declarations.json";
-const schema = 3;
+const schema = 4;
 
 export function encodeQaIndex(index: object) {
   const { integrity: _integrity, ...data } = index as { integrity?: string };
@@ -57,7 +57,7 @@ function validSnapshot(data: unknown): data is Snapshot {
   const { identity, ...body } = data;
   return identity === digest(JSON.stringify(body)) && string(data.context) && string(data.branch)
     && string(data.revision) && dictionary(data.tools, string) && dictionary(data.reverse, strings)
-    && isRecord(data.inputs) && dictionary(data.inputs.files, string) && dictionary(data.inputs.links, string)
+    && isRecord(data.inputs) && typeof data.inputs.ignoreTraces === "boolean" && dictionary(data.inputs.files, string) && dictionary(data.inputs.links, string)
     && dictionary(data.inputs.directories, strings) && dictionary(data.stories, (entry) =>
       isRecord(entry) && string(entry.digest) && strings(entry.journeys) && string(entry.owner) && string(entry.spec) && string(entry.fingerprint))
     && dictionary(data.reads, string) && strings(data.configuration) && strings(data.misses)
@@ -253,8 +253,11 @@ function stableResolution(root: string, previous: Snapshot) {
 export function reuseStories(session: Session, memo: QaFingerprintMemo, stories: QaStory[]) {
   const { root, source, previous } = session;
   if (!previous || previous.checkout !== source.checkout || previous.branch !== source.branch || previous.revision !== source.revision
+    || previous.inputs.ignoreTraces !== source.inputs.ignoreTraces
     || previous.environment !== source.environment || JSON.stringify(previous.tools) !== JSON.stringify(source.tools)
-    || Object.values(previous.stories).some((entry) => entry.unresolved || entry.tracked.some((f) => !/\.(?:[cm]?[jt]sx?|vibex?|css|html?|mdx?|jsonc?|ya?ml|txt|svg)$/i.test(f)))) return;
+    || Object.values(previous.stories).some((entry) => entry.unresolved || entry.tracked.some((f) =>
+      !/\.(?:[cm]?[jt]sx?|vibex?|css|html?|mdx?|jsonc?|ya?ml|txt|svg)$/i.test(f)
+      && !(path.posix.basename(f) === ".gitignore" && Object.hasOwn(previous.inputs.files, f))))) return;
   const changed = changes(previous.inputs, source.inputs);
   if (changed.some((file) => !Object.hasOwn(previous.reverse, file) || previous.configuration.includes(file)
     || !Object.hasOwn(previous.inputs.files, file) || !Object.hasOwn(source.inputs.files, file))
