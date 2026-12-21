@@ -286,8 +286,10 @@ three manifests at that commit. It checks out the tagged commit for the
 build and tests. It verifies the tag again before publication. A draft or
 published release blocks the retry. Never move the tag.
 
-The breaking cut is staged as `0.6.0`. Changing the manifests does
-not publish those files. Keep all three `v0.5.0` archives and the consumer's
+The breaking change shipped in [v0.6.0](https://github.com/lalalune/vibestack/releases/tag/v0.6.0).
+Use the exact published assets for that baseline when rehearsing patch upgrades.
+Changing the manifests alone leaves the candidate unpublished.
+For projects that need the retired targets, keep all three `v0.5.0` archives and the consumer's
 original manifest and lockfile together for rollback. Run the compatibility
 check before writing to the consumer. Test the packed CLI, Studio and
 scaffolder together from an empty install, then restore the pinned inputs
