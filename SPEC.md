@@ -157,6 +157,18 @@ when its heading changes. Use either a single `formal` block or the usual
 for the surrounding types, invariants, temporal properties and other actions.
 Free prose still explains why the rule exists.
 
+| Clause | Version 1 | Version 2 |
+| --- | --- | --- |
+| identity | permanent ID | permanent ID |
+| action | record and enum actor | record including List fields, optional enum actor |
+| field | unit and bounds, enum or bool | Unsupported |
+| input | unit and bounds, enum or bool | int, str, bool or named type |
+| guard | unit-aware scalar predicate | predicate, some or no on a list, explicit pure calls |
+| update | old-state scalar assignment | old-state assignment or ordered append |
+| frame | explicit partition | explicit partition |
+| output | none or one value | none |
+| refusal | unchanged, no output | unchanged, no output |
+
 For an `Order` record with an enum `Status`, three integer fields, and a
 `Role` enum containing `Shopper`, a payment rule can read as follows.
 

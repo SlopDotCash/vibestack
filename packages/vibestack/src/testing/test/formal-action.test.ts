@@ -25,6 +25,25 @@ const server = migrateAction(fs.readFileSync(path.join(repo, owner, file), "utf8
 const parse = (text: string) => parseSpec("", file, text).rules.find((r) => r.formal?.id === id)!.formal!;
 
 describe("controlled collection actions", () => {
+  it("publishes the checked clause roles and examples for each grammar version", () => {
+    const guide = fs.readFileSync(path.join(repo, "SPEC.md"), "utf8");
+    const rows = Object.entries(actionSupport).map(([role, v]) => "| " + role + " | " + v[1] + " | " + (v[2] ?? "Unsupported") + " |");
+    expect(guide).toContain(["| Clause | Version 1 | Version 2 |", "| --- | --- | --- |", ...rows, ""].join("\n"));
+    const examples = [...guide.matchAll(/^```formal\n([\s\S]*?)\n```$/gm)].map((m) => m[1]);
+    const versions = actions.flatMap((fixture) => {
+      const [project, source] = fixture;
+      const text = migrateAction(fs.readFileSync(path.join(repo, project, source), "utf8"), fixture);
+      return parseSpec("", source, text).rules.flatMap((r) => r.formal ?? []);
+    });
+    for (const v of [1, 2] as const) {
+      const supported = Object.entries(actionSupport).filter(([, entry]) => entry[v]).map(([role]) => role);
+      const covered = versions.filter((r) => r.version === v).flatMap((r) => r.clauses.map((c) => c.role));
+      expect(new Set(covered)).toEqual(new Set(supported));
+      const example = versions.find((r) => r.version === v && examples.includes(r.clauses.map((c) => c.sentence).join("\n")));
+      expect(example).toBeDefined();
+    }
+  });
+
   it.each([
     ["no entry in", "no client in", "ambiguous"],
     ["no entry in", "no allows in", "ambiguous"],
