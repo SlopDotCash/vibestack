@@ -328,6 +328,14 @@ export function bounded(): bigint {
       "  return x > 0n;",
       "}",
     ].join("\n");
+    const [original] = proofUnits(SUITE_CACHE, [], [{ file: "src/limits.ts", ts: true, code: valid }]);
+    for (const line of ["//@ option string-semantics unicode-scalar", "//@ option unread-annotations off", "//@ safe-slice"]) {
+      const text = line + "\n" + valid + "\n//@ ensures false\n";
+      expect(() => proofUnits(SUITE_CACHE, [], [{ file: "src/limits.ts", ts: true, code: text }])).toThrow("is not allowed");
+      await expect(resolvedContracts(original.unit, text)).rejects.toThrow("cannot override compiler option");
+      const refused = await prove(SHARED_MEMORY, { ...original, text, meaning: text }, { lib: LIB_TEXT, axioms: [] }, undefined, 1);
+      expect(refused).toMatchObject({ total: 0, errors: [expect.stringContaining("cannot override compiler option")] });
+    }
     const aliases = (body: string) => resolvedContracts("src/aliases.ts", "export function size(): number { const xs = [1]; const ys = xs; " + body + " }");
     await expect(aliases("ys.push(2); return xs.length;")).rejects.toThrow(/Live-alias mutation/);
     await expect(aliases("return xs.length + ys.length;")).resolves.toBeDefined();

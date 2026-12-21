@@ -21,6 +21,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkProofOptions } from "./lsc-worker.ts";
 import { SENDER } from "./gen/classify.ts";
 import { ANSWERS, act, type Input, type Ran } from "./action.ts";
 import { dafnyLauncher, entry, installedProgram, inSteadyCheck, recall, solver, steady, store, verifierIdentity, type Memory } from "./cache.ts";
@@ -1272,6 +1273,11 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
     // What imported units proved, and the library, are only of use to a proof file. The imported modules are generated
     // again beside the unit, with their obligations, for the lemmas that state them.
     const lsc = async (at: string, text: string, key = text, sharedKey?: string) => {
+      try {
+        await checkProofOptions(u.unit, text);
+      } catch (error) {
+        return { out: (error as Error).message, gen: undefined };
+      }
       const { ok, out, files } = await act(memory, "lsc", ["gen", "--backend=dafny", u.unit], path.join(dir, at), sources(text, key, sharedKey));
       return { out, gen: ok ? files[`${file}.gen`] : undefined };
     };

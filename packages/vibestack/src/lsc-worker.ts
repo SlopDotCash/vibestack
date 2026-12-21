@@ -178,10 +178,19 @@ function loadConfigFresh(lsc: LscModules, sourcePath: string, configPath?: strin
   return { explicit: lsc.validateOptions(parsed, configFile), configFile, raw };
 }
 
+function rejectFileOptions(lsc: LscModules, file: string, text: string) {
+  const [key] = Object.keys(lsc.parseFileOptions(text, file));
+  if (key) throw new Error(file + ": verified source cannot override compiler option " + key);
+}
+
+export async function checkProofOptions(file: string, text: string) {
+  if (/\/\/@[ \t]+(?:option|safe-slice)\b/.test(text)) rejectFileOptions(await loadLsc(), file, text);
+}
+
 function effectiveOptionsFresh(lsc: LscModules, sourcePath: string, sourceText: string, configPath?: string) {
   const loaded = loadConfigFresh(lsc, sourcePath, configPath);
-  const fileOptions = lsc.parseFileOptions(sourceText, sourcePath);
-  const options = lsc.resolveOptions({ ...loaded.explicit, ...fileOptions }, sourcePath);
+  rejectFileOptions(lsc, sourcePath, sourceText);
+  const options = lsc.resolveOptions(loaded.explicit, sourcePath);
   return { options, configFile: loaded.configFile, configRaw: loaded.raw };
 }
 
@@ -337,9 +346,9 @@ function typedModule(lsc: LscModules, sourceFile: SourceFileLike, options: LscOp
 
 export async function resolvedContracts(file: string, text: string): Promise<unknown> {
   const lsc = await loadLsc();
+  rejectFileOptions(lsc, file, text);
   const options = lsc.resolveOptions({
     "unread-annotations": "error", "run-log": false, "string-semantics": "javascript-utf16", "dafny-library": "local",
-    ...lsc.parseFileOptions(text, file),
   }, file);
   const project = new lsc.tsMorph.Project({ useInMemoryFileSystem: true, compilerOptions: {
     strict: true, target: lsc.tsMorph.ScriptTarget.ESNext, lib: ["lib.es2023.d.ts"], types: [], noEmit: true,
