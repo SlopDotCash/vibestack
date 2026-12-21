@@ -1,6 +1,6 @@
 // A spec's Markdown as an outline (spec/outline.md), and back. Read losslessly: a story or rule nobody edited is
 // written back byte for byte. Runs on the server and in the page, so it imports only the line scanner and types.
-import { scanSpec } from "../../vibestack/src/scan.ts";
+import { englishFence, scanSpec } from "../../vibestack/src/scan.ts";
 import type { Outline, Rule, Story } from "../gen/outline.ts";
 
 /** A run of prose, or the code of one quint block. */
@@ -101,8 +101,8 @@ export function itemsOf(body: string): Item[] {
   const items: Item[] = [];
   let inQuint = false;
   for (const { text, kind } of scanSpec(body)) {
-    const language = kind === "open" && /^\s*(?:`{3,}|~{3,})\s*(formal|rules)\s*$/.exec(text)?.[1];
-    if (language === "formal" || language === "rules") items.push({ quint: (inQuint = true), language, text: "" });
+    const fence = kind === "open" && englishFence(text);
+    if (fence && !fence.extra) items.push({ quint: (inQuint = true), language: fence.language, text: "" });
     else if (kind === "open quint") items.push({ quint: (inQuint = true), text: "" });
     else if (kind === "close" && inQuint) { inQuint = false; items.push({ quint: false, text: "" }); }
     else {

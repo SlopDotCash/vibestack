@@ -167,7 +167,7 @@ describe("the English source of a machine", () => {
 
   it("refuses mixed owners, silent passthrough and incomplete rules at the source line", () => {
     const rule = (body: string) => parseSpec("", file, "# Door\n## Enter\n### Gate\n```rules\n" + body + "\n```");
-    for (const bad of ["Value a equals 1", "Value x equals 1 == 2.", "pure val bad = 1.", 'Value s equals "unfinished.', "Value x equals 1. // val y", "Value n equals 1.\n  pure val injected = 1."])
+    for (const bad of ["Kind A equals integer.", "Value a means 1.", "Value a equals 1", "Value x equals 1 == 2.", "pure val bad = 1.", 'Value s equals "unfinished.', "Value x equals 1. // val y", "Value n equals 1.\n  pure val injected = 1."])
       expect(() => rule(bad)).toThrow(/index\.md:[56]:/);
     expect(() => rule("Value n equals 2.\n```\n```quint\npure val m = 1")).toThrow("one language");
     expect(() => englishSpec(file, voting.replace("votes: List", "votes:List"))).toThrow(/unsupported|preserve/);

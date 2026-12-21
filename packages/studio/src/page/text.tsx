@@ -3,6 +3,30 @@ import { memo, useId, useState, type ReactNode } from "react";
 import { Button, cn, focusRing } from "@repo/ui";
 import { S, select, structureVersion, useStudioSelector } from "./studio.ts";
 
+import { describeRules, ruleTokens } from "../../../vibestack/src/formal-rules.ts";
+import type { RuleMeta } from "../graph.ts";
+
+const tokenStyles = {
+  verb: "font-semibold text-primary",
+  noun: "font-semibold text-foreground",
+  literal: "text-ok",
+  operator: "text-muted-foreground",
+  identifier: "text-foreground",
+  plain: "",
+};
+
+export const Reading = memo(function Reading({ source, legacy, related }: { source: string; legacy: boolean; related: RuleMeta["related"] }) {
+  if (legacy) {
+    try { source = describeRules(source.split("\n"), "spec", 1).join("\n"); }
+    catch { return <p className="text-sm text-muted-foreground">This legacy expression needs a manual translation. Edit the source to inspect it.</p>; }
+  }
+  const names = new Map(related?.flatMap((r) => r.names.map((name) => [name, r.key] as const)));
+  return <div aria-label="Formal English" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap">
+    {ruleTokens(source).map(({ text, at, kind }) => kind === "plain" ? text :
+      <span key={at} data-term={kind} title={names.get(text)} className={tokenStyles[kind]}>{text}</span>)}
+  </div>;
+});
+
 const ICONS = {
   grip: "M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01",
   chev: "M6 4l4 4-4 4",

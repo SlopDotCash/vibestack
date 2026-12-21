@@ -5,7 +5,7 @@ import type { GraphEdge, GraphNode, SimResult, SpecModelGraph } from "../graph.t
 import { itemsOf, ruleKey } from "../markdown.ts";
 import { cap, formatStateValue, transitionNameFromGuard, useModelSim } from "./componentsModel.ts";
 import { S, addRuleFromGraph, clip, reveal, type Working } from "./studio.ts";
-import { CollapsibleSection, Icon, IconButton, InspectorToggle, Markdown, Quint, Tooltip } from "./text.tsx";
+import { CollapsibleSection, Icon, IconButton, InspectorToggle, Markdown, Reading, Tooltip } from "./text.tsx";
 
 interface GraphOverlays {
   guards?: boolean;
@@ -845,15 +845,15 @@ function evaluateGuardClause(
   return { status: "unknown", label: "" };
 }
 
-function ruleProseFor(spec: Working, key: string): string {
+function ruleItems(spec: Working, key: string) {
   for (const story of spec.outline.stories) {
     for (const rule of story.rules) {
       if (ruleKey(story.title, rule.title) === key) {
-        return itemsOf(rule.body).filter((i) => !i.quint).map((i) => i.text).join("\n\n");
+        return itemsOf(rule.body);
       }
     }
   }
-  return "";
+  return [];
 }
 
 function uniqueRuleHeading(spec: Working, base: string): string {
@@ -997,7 +997,8 @@ function ComposerShell({
 function EdgeInspector({ spec, graph, edge, sim }: { spec: Working; graph: SpecModelGraph; edge: GraphEdge; sim: SimState }) {
   const fromLabel = graph.nodes.find((n) => n.id === edge.from)?.label ?? edge.from;
   const toLabel = graph.nodes.find((n) => n.id === edge.to)?.label ?? edge.to;
-  const prose = ruleProseFor(spec, edge.ruleKey);
+  const items = ruleItems(spec, edge.ruleKey);
+  const prose = items.filter((i) => !i.quint).map((i) => i.text).join("\n\n");
   const simEv = sim.kind === "ready" ? sim.data.enabledEvents?.find((e) => e.name === edge.name) : undefined;
   const clauses = edge.guardExpr
     ? [...new Set(edge.guardExpr.split(/\s+and\s+/).map((c) => c.trim()).filter(Boolean))]
@@ -1078,8 +1079,10 @@ function EdgeInspector({ spec, graph, edge, sim }: { spec: Working; graph: SpecM
         </InspectorSection>
       )}
 
-      <InspectorSection label="Quint">
-        <Quint code={edge.quint} />
+      <InspectorSection label="Rule">
+        {items.filter((i) => i.quint).map((i, index) => (
+          <Reading key={index} source={i.text} legacy={!i.language} related={graph.rules[edge.ruleKey]?.related} />
+        ))}
       </InspectorSection>
 
       {preservedCount > 0 && (
@@ -1116,9 +1119,10 @@ function NodeInspector({
   const defaultStory = spec.outline.stories.find((s) => s.title.startsWith("Story:"))?.title ?? spec.outline.stories[0]?.title ?? "Story: State rules";
   const stateCond = graph.statusField
     ? `${stateParam}.${graph.statusField} is ${node.id}`
-    : node.predicate?.replace(/&&/g, "and").replace(/!/g, "not ") ?? "true";
+    : graph.projectionKind === "projected" ? node.predicate : undefined;
 
   const scaffoldInvariant = () => {
+    if (!stateCond) return;
     const clean = node.id.replace(/[^A-Za-z0-9]/g, "");
     const heading = uniqueRuleHeading(spec, `${node.label} satisfies its invariant`);
     const defName = `always${cap(clean)}Holds`;
@@ -1127,6 +1131,7 @@ function NodeInspector({
   };
 
   const scaffoldGoal = () => {
+    if (!stateCond) return;
     const clean = node.id.replace(/[^A-Za-z0-9]/g, "");
     const heading = uniqueRuleHeading(spec, `The machine can reach ${node.label}`);
     const defName = `sometimes${cap(clean)}`;
@@ -1149,10 +1154,10 @@ function NodeInspector({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={scaffoldInvariant}>
+        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={!stateCond} onClick={scaffoldInvariant}>
           <Icon name="plus" className="size-3.5" /> Invariant
         </Button>
-        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={scaffoldGoal}>
+        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={!stateCond} onClick={scaffoldGoal}>
           <Icon name="plus" className="size-3.5" /> Goal
         </Button>
         <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => onStartTransition(node.id)}>

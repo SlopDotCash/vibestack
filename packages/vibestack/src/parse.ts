@@ -5,7 +5,7 @@ import { BUILTINS, LIST_HELPERS } from "./gen/print.ts";
 import { lowerRules } from "./formal-rules.ts";
 import { formalSymbols, uniqueFormal } from "./formal-english.ts";
 import { lowerAction, printAction, readAction, type FormalAction } from "./formal-action.ts";
-import { plainText, scanSpec } from "./scan.ts";
+import { englishFence, plainText, scanSpec } from "./scan.ts";
 import type { Input } from "./action.ts";
 
 /** `defs` are the rule's top-level definitions and types; `locals` the names it binds inside a definition (`val x = …` in a body). */
@@ -154,32 +154,34 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
   // Quint and Markdown may not agree on where a line ends at an odd line break, and prose could then end a comment early.
   const lines = scanSpec(plainText(file, text));
   const sentences = new Map<number, string[]>();
+  const formalByLine = new Map<number, FormalAction>();
+  const actions = new Map<number, string[]>();
+  const lower = (start: number, size: number, code: string[]) => {
+    lines[start].kind = "open quint";
+    for (let j = 0; j < size; j++) lines[start + j + 1] = { kind: "quint", text: code[j] ?? "" };
+  };
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i].kind !== "open" || !/^\s*(?:`{3,}|~{3,})\s*rules\b/.test(lines[i].text)) continue;
-    if (!/^\s*(?:`{3,}|~{3,})\s*rules\s*$/.test(lines[i].text)) throw new Error(file + ":" + (i + 1) + ": use a bare rules fence");
+    if (lines[i].kind !== "open") continue;
+    const match = englishFence(lines[i].text);
+    if (!match) continue;
+    if (match.extra) throw new Error(file + ":" + (i + 1) + ": use a bare " + match.language + " fence");
     const start = i++;
     while (lines[i]?.kind === "fenced") i++;
-    if (lines[i]?.kind !== "close") throw new Error(file + ":" + (start + 1) + ": close the rules block");
+    if (lines[i]?.kind !== "close") throw new Error(file + ":" + (start + 1) + ": close the " + match.language + " block");
     const source = lines.slice(start + 1, i).map((l) => l.text);
-    sentences.set(start, source);
-    lines[start].kind = "open quint";
-    const code = lowerRules(source, file, start + 2);
-    for (let j = start + 1; j < i; j++) lines[j] = { kind: "quint", text: code[j - start - 1] };
+    if (match.language === "formal") actions.set(start, source);
+    else {
+      sentences.set(start, source);
+      lower(start, source.length, lowerRules(source, file, start + 2));
+    }
   }
-  const formalByLine = new Map<number, FormalAction>();
-  let symbols: ReturnType<typeof formalSymbols> | undefined;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].kind !== "open" || !/^\s*(?:`{3,}|~{3,})\s*formal\b/.test(lines[i].text)) continue;
-    if (!/^\s*(?:`{3,}|~{3,})\s*formal\s*$/.test(lines[i].text)) throw new Error(file + ":" + (i + 1) + ": use a bare formal fence");
-    symbols ??= formalSymbols(bareQuint(lines.map((l) => l.kind === "quint" ? l.text : "").join("\n")));
-    const start = i++;
-    while (i < lines.length && lines[i].kind === "fenced") i++;
-    if (lines[i]?.kind !== "close") throw new Error(file + ":" + (start + 1) + ": close the formal block");
-    const r = readAction(lines.slice(start + 1, i).map((l) => l.text).join("\n"), file, start + 2, name, symbols);
-    formalByLine.set(start, r);
-    lines[start].kind = "open quint";
-    const code = lowerAction(r);
-    for (let j = start + 1; j < i; j++) lines[j] = { kind: "quint", text: code[j - start - 1] ?? "" };
+  if (actions.size) {
+    const symbols = formalSymbols(bareQuint(lines.map((l) => l.kind === "quint" ? l.text : "").join("\n")));
+    for (const [start, source] of actions) {
+      const action = readAction(source.join("\n"), file, start + 2, name, symbols);
+      formalByLine.set(start, action);
+      lower(start, source.length, lowerAction(action));
+    }
   }
   lines.forEach(({ text, kind }, i) => {
     if (!story && !rule && kind !== "story" && kind !== "rule") preamble += text + "\n";

@@ -13,9 +13,8 @@ import {
   reviewCount, reviewOf, ruleBodyVisible, ruleChanged, setAllStoriesOpen, setDragging, setView, soleHeading, specLabel,
   storyChanged, stripQuote, structureVersion, takeTheirs, toggle, toggleRuleBody, ui, useStudioSelector, type EditableItem, type Working,
 } from "./studio.ts";
-import { describeRules, ruleTokens } from "../../../vibestack/src/formal-rules.ts";
 import { RuleProposal } from "./RuleProposal.tsx";
-import { Code, Dot, Icon, IconButton, InlineMarkdown, Markdown, Tooltip, type Mark } from "./text.tsx";
+import { Code, Dot, Icon, IconButton, InlineMarkdown, Markdown, Reading, Tooltip, type Mark } from "./text.tsx";
 import type { Result } from "../../../vibestack/src/pipeline.ts";
 
 type Drop = "before" | "after" | "into" | null;
@@ -337,27 +336,6 @@ const StoryCard = memo(function StoryCard({ spec, was: _was, stories, story, s, 
   );
 });
 
-const tokenStyles = {
-  verb: "font-semibold text-primary",
-  noun: "font-semibold text-foreground",
-  literal: "text-ok",
-  operator: "text-muted-foreground",
-  identifier: "text-foreground",
-  plain: "",
-};
-
-const Reading = memo(function Reading({ source, legacy, related }: { source: string; legacy: boolean; related: RuleMeta["related"] }) {
-  if (legacy) {
-    try { source = describeRules(source.split("\n"), "spec", 1).join("\n"); }
-    catch { return <p className="text-sm text-muted-foreground">This legacy expression needs a manual translation. Edit the source to inspect it.</p>; }
-  }
-  const names = new Map(related?.flatMap((r) => r.names.map((name) => [name, r.key] as const)));
-  return <div aria-label="Formal English" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap">
-    {ruleTokens(source).map(({ text, at, kind }) => kind === "plain" ? text :
-      <span key={at} data-term={kind} title={names.get(text)} className={tokenStyles[kind]}>{text}</span>)}
-  </div>;
-});
-
 const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey, ruleMeta }: { spec: Working; was: Outline; story: Story; rule: Rule; r: number; byKey: Map<string, Result[]>; ruleMeta: RuleMeta | undefined }) {
   const id = ui(spec.file, rule.id);
   const key = ruleKey(story.title, rule.title);
@@ -462,7 +440,6 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
   );
 });
 
-/** True in-place rule editor inside a single primary-accented card, with integrated Quint micro-toolbar. */
 function RuleEditor({ id, rule, role }: { id: string; rule: Rule; role: RuleRole | undefined }) {
   const fallback = useMemo<EditableItem[]>(() => {
     const parsed = itemsOf(rule.body);

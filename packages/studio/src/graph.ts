@@ -704,6 +704,7 @@ function projectedMeta(boolField: string, listField: string): { meta: ProjectedS
 
 function buildProjectedProjection(
   ctx: ProjectionContext,
+  stateType: string,
   boolField: string,
   listField: string,
 ): ProjectionOutput {
@@ -712,11 +713,15 @@ function buildProjectedProjection(
   const initBool = typeof initialObj?.[boolField] === "boolean" ? initialObj[boolField] : true;
   const initList = Array.isArray(initialObj?.[listField]) ? initialObj[listField].length > 0 : false;
   const initId = initBool ? (initList ? meta.ids.tt : meta.ids.tf) : (initList ? meta.ids.ft : meta.ids.ff);
+  const param = stateType[0].toLowerCase();
+  const flag = `${param}.${boolField}`;
+  const count = parsed.records.get(stateType)?.find((f) => f.name === listField)?.type.startsWith("Set[") ? "size" : "length";
+  const size = `${param}.${listField}.${count}()`;
   const predicates: Record<string, string> = {
-    [meta.ids.tf]: `${boolField} && ${listField}.length == 0`,
-    [meta.ids.tt]: `${boolField} && ${listField}.length > 0`,
-    [meta.ids.ff]: `!${boolField} && ${listField}.length == 0`,
-    [meta.ids.ft]: `!${boolField} && ${listField}.length > 0`,
+    [meta.ids.tf]: `${flag} and ${size} is 0`,
+    [meta.ids.tt]: `${flag} and ${size} is greater than 0`,
+    [meta.ids.ff]: `not(${flag}) and ${size} is 0`,
+    [meta.ids.ft]: `not(${flag}) and ${size} is greater than 0`,
   };
   const nodes: GraphNode[] = [meta.ids.tf, meta.ids.tt, meta.ids.ff, meta.ids.ft].map((id) => ({
     id, label: labels[id], ...(id === initId ? { initial: true } : {}), invariants: [], predicate: predicates[id],
@@ -1017,7 +1022,7 @@ export function graphOfSpec(
     ));
   } else if (proj.kind === "projected") {
     ({ nodes, edges, globalInvariants, goals, projectionLabel } = buildProjectedProjection(
-      ctx, proj.boolField, proj.listField,
+      ctx, stateType ?? "State", proj.boolField, proj.listField,
     ));
   } else if (proj.kind === "topology") {
     const hubId = stateType ?? "State";

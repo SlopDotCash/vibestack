@@ -71,9 +71,10 @@ function translate(line: string, reading: boolean, assignment: boolean) {
   if (use && !(use[reading ? 1 : 2] && use[3])) return (reading
     ? "import " + use[2] + (use[1] ? ".*" : "")
     : "Use " + (use[2] ? "all of " : "") + use[1]) + (use[3] ?? "") + " from " + use[4];
-  const value = text.match(reading ? /^(Value|Kind) (.+?) (?:equals|means)(?= |$)/ : /^(pure val|type) (.+?) =(?= |$)/);
+  const value = text.match(reading ? /^(Value|Kind) (.+?) (equals|means)(?= |$)/ : /^(pure val|type) (.+?) =(?= |$)/);
   if (value) {
     const isType = value[1] === "Kind" || value[1] === "type";
+    if (reading && value[3] !== (isType ? "means" : "equals")) throw new Error(isType ? "use Kind … means" : "use Value … equals");
     return (reading ? (isType ? "type " : "pure val ") + expr(value[2]) + " ="
       : (isType ? "Kind " : "Value ") + expr(value[2]) + (isType ? " means" : " equals")) + (isType ? expr : body)(text.slice(value[0].length));
   }
