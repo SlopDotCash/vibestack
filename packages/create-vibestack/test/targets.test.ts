@@ -744,8 +744,11 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const driver = fs.readFileSync(path.join(contracts, script), "utf8");
     const vault = fs.readFileSync(path.join(target, "spec/vault/index.md"), "utf8");
     expect(vault).toContain("## Story: Deposit and withdraw");
-    expect(vault).toContain('pure val byValues = Set(initial.owner, "", "a", "b")');
+    expect(vault).toContain("```rules");
+    expect(vault).not.toMatch(/```quint|pure (?:val|def) /);
+    expect(vault).toContain('Value byValues equals Set(initial.owner, "", "a", "b").');
     await generate(target);
+    expect(fs.readFileSync(path.join(target, "gen/vault.qnt"), "utf8")).toContain('pure val byValues = Set(initial.owner, "", "a", "b")');
     const harness = fs.readFileSync(path.join(target, "gen/vault.guard.run.qnt"), "utf8");
     expect(harness).toMatch(/action withdraw = .*nondet by = M::byValues\.oneOf\(\)/);
     const deployment = fs.readFileSync(path.join(contracts, "test/VaultReplayHarness.t.sol"), "utf8");
