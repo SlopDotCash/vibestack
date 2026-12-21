@@ -123,15 +123,25 @@ function threshold(rule: FormalAction, text: string) {
 
 function matchesThreshold(limit: string | undefined, formal: string) {
   const operand = formal.replace(/^[\s(]+/, "");
-  return limit === undefined ? /^[a-z]/.test(operand) : new RegExp("^" + limit + "\\b").test(operand);
+  if (limit === undefined) return /^[a-z]/.test(operand);
+  return new RegExp("^" + limit + "(?: [A-Za-z]\\w*)?(?=[\\s)]*(?:$|[.,]|(?:and|or|then|else)\\b))").test(operand);
+}
+
+function comparisonWords(text: string) {
+  return text.toLowerCase()
+    .replace(/\b(?:no|not|isn['’]t|aren['’]t)\s+(?:greater|more)\s+than\b/g, "at most")
+    .replace(/\b(?:no|not|isn['’]t|aren['’]t)\s+(?:less|fewer)\s+than\b/g, "at least")
+    .replace(/\b(?:not|isn['’]t|aren['’]t)\s+at\s+most\b/g, "greater than")
+    .replace(/\b(?:not|isn['’]t|aren['’]t)\s+at\s+least\b/g, "less than");
 }
 
 export function boundaryChoices(ctx: Context) {
   const guard = ctx.basis.clauses.find((c) => c.role === "guard")!;
   const alternatives = [["is at most", "is less than"], ["is at least", "is greater than"]];
   const choices: string[] = [];
+  const text = comparisonWords(ctx.text);
   for (const pair of alternatives) for (const [from, to] of [pair, [...pair].reverse()]) {
-    const [, suffix] = ctx.text.toLowerCase().split(to.slice(3));
+    const [, suffix] = text.split(to.slice(3));
     if (suffix === undefined) continue;
     const requested = threshold(ctx.rule, suffix);
     if (requested === null) continue;
@@ -268,8 +278,9 @@ function checkWording(rule: FormalAction, s: Source, clauses: FormalClause[], op
   const complete = /\b(?:exactly when|if and only if|necessary and sufficient|whenever)\b/i.test(s.text);
   if (necessary && !complete) open.add("Sentence " + (s.index + 1) + " is necessary only. Specify when the action is sufficient.");
   if (!clauses.length || /[?？؟‽⁇⁈⁉]/.test(s.text)) open.add("Resolve sentence " + (s.index + 1));
+  const text = comparisonWords(s.text);
   const guard = clauses.filter((c) => c.role === "guard").map((c) => c.sentence).join(" ");
-  if (/\b(?:not|never|no|cannot|without|except)\b|n['’]t\b/i.test(s.text) && !/\b(?:not|false|no)\b/i.test(guard || words))
+  if (/\b(?:not|never|no|cannot|without|except)\b|n['’]t\b/i.test(text) && !/\b(?:not|false|no)\b/i.test(guard || words))
     fail("negation is missing from the mapped clauses");
   const units = new Set(rule.version === 1 ? slots(rule).flatMap(({ domain }) => domain.kind === "int" ? [domain.unit] : []) : []);
   for (const [token] of s.text.matchAll(/[$€£¢]|\b(?:dollars?|cents?|euros?|pounds?|USD|EUR|GBP)\b/gi)) {
@@ -281,8 +292,8 @@ function checkWording(rule: FormalAction, s: Source, clauses: FormalClause[], op
     [/\bat least\b|≥|>=/i, "is at least"], [/\bgreater than\b|>(?![=])/i, "is greater than"],
   ] as const;
   for (const [pattern, phrase] of limits) {
-    for (const match of s.text.matchAll(new RegExp(pattern, "gi"))) {
-      const n = threshold(rule, s.text.slice(match.index + match[0].length));
+    for (const match of text.matchAll(new RegExp(pattern, "gi"))) {
+      const n = threshold(rule, text.slice(match.index + match[0].length));
       if (n === null) {
         open.add("Clarify the quantity and unit in sentence " + (s.index + 1));
         continue;

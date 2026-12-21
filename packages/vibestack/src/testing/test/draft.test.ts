@@ -141,6 +141,26 @@ describe("drafting controlled English from a prose-only rule", () => {
     await expect(read({ ...vote(), assumptions: ["password=private"] })).rejects.toThrow("secrets");
   });
 
+  it("keeps each negated comparison and its complete bound separate from unrelated booleans", async () => {
+    const proposal = vote();
+    for (const [original, correct, incorrect] of [
+      ["not greater than three", "at most 3", "greater than 3"],
+      ["no fewer than 3", "at least 3", "less than 3"],
+      ["at least 3", "at least 3", "at least 3 plus 1"],
+      ["at most 3", "at most 3", "at most (3 minus 1)"],
+    ]) {
+      const prose = words.replace("is enabled", "is not enabled").replace("greater than zero", original);
+      const ctx = context("", voting.replace(words, prose));
+      const guard = "Allow exactly when old.enabled is false and input.score is ";
+      proposal.sentences[3] = guard + incorrect + ".";
+      const unresolved = await read(proposal, ctx);
+      expect(unresolved).toMatchObject({ decision: "unresolved", written: false, roundTrip: { matches: true } });
+      expect(unresolved.confirmation).toBeUndefined();
+      proposal.sentences[3] = guard + correct + ".";
+      expect((await read(proposal, ctx)).confirmation).toMatch(/^[a-f0-9]{64}$/);
+    }
+  });
+
   it("refuses missing, unbound, duplicate or contradictory mappings", async () => {
     const p = vote();
     p.mappings[1].index = 0;

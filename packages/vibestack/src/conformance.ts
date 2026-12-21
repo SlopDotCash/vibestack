@@ -187,9 +187,12 @@ interface PreparedEvent<E> {
   readonly key: string;
 }
 
-function prepareEvent<E>(sent: Sent<E>): PreparedEvent<E> {
+function prepareEvent<S, E>(oracle: Oracle<S, E>, sent: Sent<E>): PreparedEvent<E> {
+  const type = eventTypeOf(sent);
+  const key = canonical(sent, "scalar");
+  if (!oracle.parseSender) return { sent, raw: sent, by: undefined, type, key };
   const { by, ...raw } = sent as Sent<E> & Record<string, unknown>;
-  return { sent, raw: raw as E, by, type: eventTypeOf(sent), key: canonical(sent, "scalar") };
+  return { sent, raw: raw as E, by, type, key };
 }
 
 function isOutputEnvelope<S, E>(oracle: Oracle<S, E>, value: unknown): value is { state: S; out: unknown } {
@@ -224,10 +227,10 @@ function stepPrepared<S, E>(
   return applyPrepared(oracle, before, item, outputFlag);
 }
 
-function orderEventsDiverse<E>(events: readonly Sent<E>[]): PreparedEvent<E>[] {
+function orderEventsDiverse<S, E>(oracle: Oracle<S, E>, events: readonly Sent<E>[]): PreparedEvent<E>[] {
   const unique = new Map<string, PreparedEvent<E>>();
   for (const event of events) {
-    const prepared = prepareEvent(event);
+    const prepared = prepareEvent(oracle, event);
     if (!unique.has(prepared.key)) unique.set(prepared.key, prepared);
   }
   const sorted = [...unique.entries()].sort(([a], [b]) => compareText(a, b)).map(([, item]) => item);
@@ -544,7 +547,7 @@ function addResponsePaths<S, E>(
     let state = prefix.length ? prefix.at(-1)!.after : oracle.initial;
     for (let i = replacement ? at : at + 1; i < steps.length; i++) {
       if (!probe()) return;
-      const item = i === at && replacement ? replacement : prepareEvent(steps[i]!.event);
+      const item = i === at && replacement ? replacement : prepareEvent(oracle, steps[i]!.event);
       const step = stepPrepared(oracle, state, item, outputFlag);
       if (!step.allowed) return;
       prefix.push(step);
@@ -582,7 +585,7 @@ function addResponsePaths<S, E>(
     if (exhausted || !room()) break;
     for (const [i, { event }] of steps.entries()) for (const item of alternatives) {
       if (exhausted || !room()) break;
-      if (item.type !== eventTypeOf(event) || item.by !== event.by) continue;
+      if (item.type !== eventTypeOf(event) || (oracle.parseSender && item.by !== event.by)) continue;
       const next = replayFrom(steps, i, item);
       if (next) add(next, "alternate input");
     }
@@ -616,7 +619,7 @@ function addResponsePaths<S, E>(
       for (const by of senders.get(item.type)!) {
         if (!room() || exhausted) break;
         if (oracle.parseSender(by) !== by) continue;
-        const missing = prepareEvent<E>({ ...item.sent, by });
+        const missing = prepareEvent(oracle, { ...item.sent, by });
         if (have.has(missing.key)) continue;
         for (const prefix of [[], ...hosts.values()]) {
           if (!probe()) break;
@@ -647,7 +650,7 @@ export function planModel<S, E>(
   for (const [name, count] of Object.entries({ maxStates, maxDepth, maxPaths })) {
     if (!Number.isSafeInteger(count) || count < 0) throw new Error(`model plan ${name} must be a nonnegative safe integer`);
   }
-  const ordered = orderEventsDiverse(events);
+  const ordered = orderEventsDiverse(oracle, events);
   const allTransitions = transitionNames(oracle, options.transitions, ordered.map((item) => item.type));
   if (!ordered.length || maxStates === 0 || maxPaths === 0) {
     return {
@@ -747,7 +750,7 @@ export function planModel<S, E>(
     const prefix: ModelStep<S, E>[] = [];
     let prefixKey = "";
     for (const sent of seedTrace) {
-      const item = prepareEvent(sent);
+      const item = prepareEvent(oracle, sent);
       const stepped = stepPrepared(oracle, state, item, outputFlag);
       if (!stepped.allowed) break;
       const existingAccepted = acceptedByType.get(item.type);

@@ -282,19 +282,25 @@ describe("model-based testing", () => {
         raw && typeof raw === "object" && (raw as Record<string, unknown>).type === "add" && typeof (raw as Record<string, unknown>).by === "number"
           ? { type: "add", by: (raw as Record<string, unknown>).by as number } : undefined,
     };
-    const seen: { by: number; metaBy: unknown }[] = [];
-    await runModel(counterOracle, {
+    const add: CounterEvent = { type: "add", by: 3 };
+    const seen: { by: number; metaBy: unknown; value: number; allowed: boolean }[] = [];
+    const report = await runModel(counterOracle, {
       setup: () => ({ value: 0 }),
       events: {
         add: (event, ctx, meta) => {
-          seen.push({ by: event.by, metaBy: meta.by });
-          if (meta.allowed) ctx.value += event.by;
+          if (ctx.value + event.by <= 6) ctx.value += event.by;
+          seen.push({ by: event.by, metaBy: meta.by, value: ctx.value, allowed: meta.allowed });
         },
       },
       assertState: (state, ctx) => { expect(ctx.value).toBe(state.value); },
-    }, { events: [{ type: "add", by: 3 }] });
+    }, { events: [add], assertCoverage: true });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((entry) => entry.by === 3 && entry.metaBy === undefined)).toBe(true);
+    expect(report.coverage.transitions).toEqual({ total: 1, accepted: ["add"], refused: ["add"], uncovered: [] });
+    expect(seen).toContainEqual({ by: 3, metaBy: undefined, value: 6, allowed: true });
+    expect(seen).toContainEqual({ by: 3, metaBy: undefined, value: 6, allowed: false });
+    const seeded = planModel(counterOracle, [{ type: "add", by: 7 }], "scalar", { seedTraces: [[add]] });
+    expect(seeded.prefixForTransition.get("add")?.event).toEqual(add);
   });
 });
 

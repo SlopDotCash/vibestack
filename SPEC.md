@@ -415,7 +415,11 @@ a sufficient condition, or a change without a distinguishing example
 stays unresolved. Each changed guard needs a case where permission changes.
 Each changed update or output needs a case allowed by both readings where
 that field or output changes. Malformed data, invented symbols, stale replies and
-incorrect case predictions fail. Check every normative phrase yourself.
+incorrect case predictions fail. In wording checks, “not greater than” and
+“no more than” mean “at most”, while “not less than” and “no fewer than”
+mean “at least”. A bare numeric limit must match the whole quantity, so
+“at least 3” cannot match “at least 3 plus 1”. These checks cannot resolve
+every subject or scope of a negation. Check every normative phrase yourself.
 Even a complete phrase mapping cannot establish what a person intended.
 Inspecting a proposal leaves the source and its acceptance unchanged.
 The ordinary build, checks and review ledger never call a model.

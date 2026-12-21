@@ -86,6 +86,12 @@ describe("controlled rule proposals", () => {
     }
     expect(boundaryChoices(context("Allow payment exactly when the amount is less than a dozen cents."))).toEqual([]);
     expect(boundaryChoices(context("Allow payment exactly when the amount is less than due minus paid."))).toEqual([sentence]);
+    expect(boundaryChoices(context("Allow payment exactly when the amount is no less than due minus paid."))).toEqual([]);
+    expect(boundaryChoices(context("Allow payment exactly when the amount is not at least due minus paid."))).toEqual([sentence]);
+    const shifted = proposal();
+    shifted.edits[0].sentence = sentence.replace("0 cents", "0 cents plus 1 cents");
+    const checked = await read(shifted, context("Allow payment exactly when the amount is greater than 0 cents."));
+    expect(checked).toMatchObject({ decision: "unresolved", observations: [] });
   });
   it("submits only the explicitly selected context and rejects stale requests", () => {
     const ctx = context(strict, checkout().replace("# Order", "# Private heading"));
