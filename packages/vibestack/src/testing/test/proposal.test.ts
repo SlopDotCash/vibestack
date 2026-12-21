@@ -27,6 +27,13 @@ const read = (p: unknown, ctx = context()) => {
   return reviewProposal(ctx, reply.raw, reply.origin);
 };
 
+const reviewLimit = (limit: string) => {
+  const p = proposal();
+  p.edits[0].sentence = payment.split("\n")[7].replace("greater than 0", "greater than 1");
+  p.cases[1].given.amount = 1;
+  return read(p, context("Allow payment exactly when the amount is greater than " + limit));
+};
+
 describe("controlled rule proposals", () => {
   it("checks both readings with Quint and keeps the review unaccepted with linked ranges and the changed case", async () => {
     const ctx = context();
@@ -66,25 +73,17 @@ describe("controlled rule proposals", () => {
     expect((await read(wrong, two)).open[0]).toContain("is at least 2”");
   });
   it("keeps questions and ambiguous quantities unresolved even with a valid witness", async () => {
-    const p = proposal();
-    p.edits[0].sentence = payment.split("\n")[7].replace("greater than 0", "greater than 1");
-    p.cases[1].given.amount = 1;
-    const check = (limit: string) => read(p, context("Allow payment exactly when the amount is greater than " + limit));
-    expect((await check("one cent.")).decision).toBe("review");
+    expect((await reviewLimit("one cent.")).decision).toBe("review");
     for (const limit of ["1 cent?!", "1 cent?”", "1,000 cents.", "1.75 cents.", "1/2 cent.", "one hundred cents.", "thirteen cents."]) {
-      expect(await check(limit)).toMatchObject({ decision: "unresolved", accepted: false, observations: [] });
+      expect(await reviewLimit(limit)).toMatchObject({ decision: "unresolved", accepted: false, observations: [] });
     }
     expect(boundaryChoices(context("Allow payment exactly when the amount is at least 0.5 cents."))).toEqual([]);
   });
   it("distinguishes quantities, declared units and relative bounds", async () => {
-    const p = proposal();
-    p.edits[0].sentence = payment.split("\n")[7].replace("greater than 0", "greater than 1");
-    p.cases[1].given.amount = 1;
-    const check = (limit: string) => read(p, context("Allow payment exactly when the amount is greater than " + limit));
-    expect((await check("1 cent.")).decision).toBe("review");
-    await expect(check("1 dollar.")).rejects.toThrow("currency");
+    expect((await reviewLimit("1 cent.")).decision).toBe("review");
+    await expect(reviewLimit("1 dollar.")).rejects.toThrow("currency");
     for (const limit of ["1 unit.", "a dozen cents.", "１，０００ cents.", "1 cent‽", "1 plus 1 cents.", "the outstanding balance."]) {
-      expect(await check(limit)).toMatchObject({ decision: "unresolved", accepted: false, observations: [] });
+      expect(await reviewLimit(limit)).toMatchObject({ decision: "unresolved", accepted: false, observations: [] });
     }
     expect(boundaryChoices(context("Allow payment exactly when the amount is less than a dozen cents."))).toEqual([]);
     expect(boundaryChoices(context("Allow payment exactly when the amount is less than due minus paid."))).toEqual([sentence]);

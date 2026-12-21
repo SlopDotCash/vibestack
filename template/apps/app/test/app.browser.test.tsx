@@ -222,6 +222,13 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     await act(() => Promise.resolve(button.element().dispatchEvent(new MouseEvent("click", { bubbles: true }))));
     expect(held).toHaveLength(count);
   };
+  const expectRetry = async () => {
+    await expect.element(retry).toBeEnabled();
+    await expect.element(retry).toHaveFocus();
+    await expect.element(retry).not.toHaveAttribute("aria-busy");
+    await expect.element(alert).toBeVisible();
+    await expect.element(bar).not.toBeInTheDocument();
+  };
   const lose = async (body: string | null) => {
     const requestId = held[held.length - 1];
     await network.send("Fetch.fulfillRequest", body === null
@@ -240,11 +247,7 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
       await wait(2);
       await lose('{"id":1,"reply":"Wrong hello"}');
     });
-    await expect.element(retry).toBeEnabled();
-    await expect.element(retry).toHaveFocus();
-    await expect.element(retry).not.toHaveAttribute("aria-busy");
-    await expect.element(alert).toBeVisible();
-    await expect.element(bar).not.toBeInTheDocument();
+    await expectRetry();
     await expect.element(reply).not.toBeInTheDocument();
     expect(storedGreeter()).toEqual({ name: "Katherine", count: 3 });
     await start("resend");
@@ -253,11 +256,7 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
       await wait(4);
       await lose("{");
     });
-    await expect.element(retry).toBeEnabled();
-    await expect.element(retry).toHaveFocus();
-    await expect.element(retry).not.toHaveAttribute("aria-busy");
-    await expect.element(alert).toBeVisible();
-    await expect.element(bar).not.toBeInTheDocument();
+    await expectRetry();
     await expect.element(progress).not.toBeInTheDocument();
     await expect.element(reply).not.toBeInTheDocument();
     expect(held).toHaveLength(4);
