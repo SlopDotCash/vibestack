@@ -676,6 +676,9 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     const confirm = () => edit("publish").and(page.getByRole("dialog").getByRole("button", { name: "Publish" }))
     // A story opens to its rules; a rule opens for editing, and its heading changes as it is typed.
     try on(() => page.getByText("Story: Use the door", { exact: true }).click())
+    try on(() => rules("moveRule").getByRole("button", { name: "Closed → Closed", exact: true }).click())
+    try on(() => page.getByRole("heading", { name: "→ setAlarm", exact: true }).waitFor())
+    try on(() => page.getByRole("button", { name: "View in Story", exact: true }).click())
     try on(() => page.getByRole("button", { name: "Edit rule" }).first().click())
     try on(() => rules("editRule").and(page.getByLabel("One checkable sentence")).fill("Anyone can switch the alarm whenever they like"))
     try on(() => page.keyboard.press("Escape"))

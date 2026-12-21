@@ -79,6 +79,8 @@ function keys(e: KeyboardEvent, id: string) {
   else if ((e.metaKey || e.ctrlKey) && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); removeNode(id); }
 }
 
+const ROW_ACTIONS = "ml-auto flex items-center gap-0.5 transition-opacity duration-fast sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100";
+
 /** "Move to…": every story of every spec for a rule, every other spec for a story. Keyboard users' drag and drop. */
 function MoveMenu({ id, kind }: { id: string; kind: "story" | "rule" }) {
   useStudioSelector(structureVersion);
@@ -86,7 +88,7 @@ function MoveMenu({ id, kind }: { id: string; kind: "story" | "rule" }) {
   const specs = S.specs.filter((s) => !s.deleted);
   return (
     <select title="Move to…" aria-label="Move to" value="" onClick={(e) => e.stopPropagation()}
-      className="h-6 cursor-pointer rounded-sm bg-transparent px-1 text-xs text-muted-foreground hover:bg-accent"
+      className="h-6 w-20 max-w-full cursor-pointer rounded-sm bg-transparent px-1 text-xs text-muted-foreground hover:bg-accent"
       onChange={(e) => { const [type, value] = e.target.value.split("|"); move(id, type === "spec" ? { spec: value } : { uid: value, where: "after" }); }}>
       <option value="" disabled>Move ▾</option>
       {kind === "rule"
@@ -291,17 +293,17 @@ const StoryCard = memo(function StoryCard({ spec, was: _was, stories, story, s, 
         <StoryEditor id={id} story={story} review={review} />
       ) : (
         <>
-          <div className="group relative flex min-h-10 items-center gap-2 px-2.5 py-1.5">
+          <div className="group flex min-h-10 flex-wrap items-center gap-2 px-2.5 py-1.5">
             <span aria-hidden className="cursor-grab text-muted-foreground opacity-50 transition-opacity duration-fast group-hover:opacity-100"><Icon name="grip" /></span>
             <button data-row type="button" aria-expanded={open} onClick={() => toggle(id)} onDoubleClick={() => editNode(id)} onKeyDown={(e) => keys(e, id)}
-              className={cn(focusRing, "flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-base font-semibold",
+              className={cn(focusRing, "flex min-w-0 flex-1 basis-32 items-center gap-2 rounded-sm text-left text-base font-semibold",
                 !story.title.startsWith("Story:") && "text-muted-foreground", !unique && "text-destructive")}>
               <Icon name="chev" className={cn("text-muted-foreground transition-transform duration-fast", open && "rotate-90")} />
               <span className="truncate">{story.title.trim() || "Untitled"}</span>
             </button>
             {!open && <span aria-hidden className="pr-1 text-xs text-muted-foreground tabular-nums">{story.rules.length}</span>}
             {mark && <Dot mark={mark} label={label} />}
-            <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-card pl-1.5 opacity-0 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className={ROW_ACTIONS}>
               <IconButton name="edit" label="Edit story" onClick={() => editNode(id)} />
               <IconButton data-story='spec/outline.md, "Story: Group rules under stories"' data-quint="addRule" name="plus" label="Add rule" onClick={() => addRule(spec, s)} />
               <MoveMenu id={id} kind="story" />
@@ -369,11 +371,11 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
   return (
     <li data-story='spec/outline.md, "Story: Group rules under stories"' data-quint="moveRule" data-uid={id} {...drag.props} onDoubleClick={(e) => { if ((e.target as Element).closest("[data-body]")) editNode(id); }}
       className={cn("transition-colors duration-fast hover:bg-muted/20", changed && "border-l-2 border-l-primary pl-1", drag.lifted && "opacity-40", drag.drop && DROP[drag.drop])}>
-      <div className="group relative flex min-h-9 items-center gap-1.5 px-2 py-1.5">
+      <div className="group flex min-h-9 flex-wrap items-center gap-1.5 px-2 py-1.5">
         <span aria-hidden className="cursor-grab text-muted-foreground opacity-0 transition-opacity duration-fast group-hover:opacity-60"><Icon name="grip" className="size-3.5" /></span>
         <RuleGlyph role={ruleMeta?.role} />
         <button data-row type="button" aria-expanded={hasCollapsibleBody ? showBody : undefined} onClick={() => toggleRuleBody(id)} onDoubleClick={() => editNode(id)} onKeyDown={(e) => keys(e, id)}
-          className={cn(focusRing, "flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-sm font-medium", !unique && "text-destructive")}>
+          className={cn(focusRing, "flex min-w-0 flex-1 basis-32 items-center gap-1.5 rounded-sm text-left text-sm font-medium", !unique && "text-destructive")}>
           <span className="min-w-0 flex-1">{rule.title.trim() || "Untitled"}</span>
           {hasCollapsibleBody && (
             <Icon name="chev" className={cn("size-3 flex-none text-muted-foreground transition-all duration-fast", showBody ? "rotate-90 opacity-0 group-hover:opacity-70" : "opacity-60")} />
@@ -392,7 +394,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
           <Tooltip label="No formal rule yet"><span role="img" aria-label="no formal rule" className="font-mono text-xs text-warn">∅</span></Tooltip>
         )}
         {mark && <Dot mark={mark} label={label} />}
-        <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-card pl-1.5 opacity-0 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100">
+        <span className={ROW_ACTIONS}>
           <IconButton name="edit" label="Edit rule" onClick={() => editNode(id)} />
           <MoveMenu id={id} kind="rule" />
           <IconButton data-story='spec/outline.md, "Story: Group rules under stories"' data-quint="removeRule" name="trash" label="Delete rule" align="right" danger onClick={() => removeNode(id)} />
