@@ -180,11 +180,22 @@ describe("controlled English compilation", () => {
       const due = units * 5;
       const order = { status: "Pending", units, due, paid };
       for (const n of [-1, 0, 1, due - paid, due - paid + 1]) for (const role of ["Shopper", "Staff"]) {
-        if (before(order, n, role) !== after(order, n, role)) throw new Error(JSON.stringify({ order, n, role }));
+        const allowed = role === "Shopper" && n > 0 && BigInt(paid) + BigInt(n) <= BigInt(due);
+        if (before(order, n, role) !== allowed || after(order, n, role) !== allowed) throw new Error(JSON.stringify({ order, n, role }));
         checked++;
       }
     }
     expect(checked).toBe(91500);
+    const pending = { status: "Pending", units: 2, due: 10, paid: 4 };
+    const { enabled, step } = projected.code;
+    if (typeof enabled !== "function" || typeof step !== "function") throw new Error("missing typed dispatch");
+    const limit = Number.MAX_SAFE_INTEGER - pending.paid;
+    for (const amount of [Number.MIN_SAFE_INTEGER, limit, limit + 1, Number.MAX_SAFE_INTEGER]) {
+      const event = { type: "pay", amount };
+      expect(after(pending, amount, "Shopper")).toBe(false);
+      expect(enabled(pending, event, "Shopper")).toBe(false);
+      expect(step(pending, event, "Shopper")).toEqual(pending);
+    }
     for (const status of ["Draft", "Paid", "Cancelled", "OnHold"]) expect(after({ status, units: 2, due: 10, paid: 4 }, 1, "Shopper")).toBe(false);
   }, 60_000);
 

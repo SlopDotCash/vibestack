@@ -15,7 +15,7 @@ import { promptFor } from "./doc.ts"
 import { Simulator } from "./graph.ts"
 import { proposals } from "./proposal.ts"
 import {
-  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles, parseCheckLine, syncCheckCommand,
+  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, matchesProgress, openBrowser, ownedFiles, parseCheckLine, syncCheckCommand,
   planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ParsedCommand, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
 } from "./project.ts"
 import {
@@ -262,6 +262,12 @@ function stageLine(now: Check, text: string): string | undefined {
 function finishCheckResult(out: string, custom: boolean, now: Check, job: Job, signOff: boolean): { check?: Check; verdict: Verdict } {
   const found = parseCheckLine(out)
   if (found && "results" in found && found.next !== undefined) {
+    if (!matchesProgress(now, found)) {
+      const next = "The final report differs from the results already shown. Run the check again."
+      appendLog(job, next)
+      job.status = "failed"
+      return { check: { ...now, ok: false, next, finished: Date.now() }, verdict: "Failing" }
+    }
     const stages = verdictOf(found.results, { signOff })
     const verdict = stages === "Green" && (!found.ok || job.status !== "passed") ? "Failing" : stages
     const next = verdict === "Failing" && found.next === "all green" ? "Check failed. Inspect the command output." : found.next

@@ -411,7 +411,7 @@ describe("review decisions", () => {
       expect(dictionary.slots.map((s: { name: string }) => s.name)).toEqual(["old", "by"]);
       const changed = actions[0][4][1].replace("greater than 0", "at least 2");
       const guard = action + "#guard";
-      const sample = (units: number) => ({ given: { old: { status: "Draft", units, due: 10, paid: 0 }, by: "Shopper" }, allowed: units >= 2 });
+      const sample = (units: number) => ({ given: { old: { status: "Draft", units, due: units * 5, paid: 0 }, by: "Shopper" }, allowed: units >= 2 });
       const inspect = async (sentence: string, cases = [sample(1), sample(2)]) => {
         const proposal = { rule: action, edits: [{ clause: guard, sentence }], questions: [], assumptions: [], cases,
           mappings: [{ index: 0, clauses: [guard], components: [] }] };

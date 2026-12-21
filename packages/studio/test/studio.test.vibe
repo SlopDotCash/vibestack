@@ -1390,6 +1390,25 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     const afterCheck = try settled()
     // spec/index.md, "A finished check gives its verdict"
     const results = [{ stage: "tests", ok: true, summary: "passed", detail: "" }]
+    const report = { ok: true, results, next: "all green" }
+    const failure = { stage: "proof", ok: false, summary: "unproved", detail: "missing obligation" }
+    for (const { shown, matches } of [
+      { shown: [{ summary: "passed", detail: "", ok: true, stage: "tests" }], matches: true },
+      { shown: [...results, failure], matches: false },
+      { shown: [{ ...results[0], ok: false }], matches: false },
+    ]) {
+      try fs.writeFileString(`${root}/check-runner.mjs`, `for (const row of ${toJson(shown)}) console.log(JSON.stringify(row))\nconsole.log(JSON.stringify(${toJson(report)}))\n`)
+      const status = (try post("check", {})).status
+      try check(() => assert.equal(status, 200))
+      const finished = try until(project, (s) => s.jobs.check?.status !== "running", (s) => s.jobs)
+      try check(() => {
+        assert.deepStrictEqual(
+          [finished.session.verdict, finished.jobs.check?.status, finished.check?.ok, finished.check?.results],
+          matches ? ["Green", "passed", true, results] : ["Failing", "failed", false, shown],
+        )
+        if (!matches) assert.match(finished.check?.next ?? "", /report.*differ/)
+      })
+    }
     for (const { code, last } of [
       { code: 1, last: { ok: false, checks: [], next: "fix setup" } },
       { code: 1, last: { ok: true, results, next: "all green" } },

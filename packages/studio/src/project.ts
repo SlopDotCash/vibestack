@@ -8,6 +8,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { trusted } from "vibelang-runtime";
 import { isExcludedSpecPath, loadConfig } from "../../vibestack/src/config.ts";
 import type { Result } from "../../vibestack/src/pipeline.ts";
@@ -933,6 +934,10 @@ export const componentsOf = trusted(function componentsOf(root: string): Compone
 export interface JobView { label: string; status: "running" | "passed" | "failed" | "stopped"; started: number; finished?: number; log: string[] }
 /** The last check's results as they arrive; once it finished, its whole report and when. */
 export interface Check { results: Result[]; ok?: boolean; next?: string; finished?: number }
+
+export function matchesProgress(progress: Check, report: Check): boolean {
+  return progress.results.every((row, index) => isDeepStrictEqual(row, report.results[index]));
+}
 
 const isStage = (input: unknown): input is Result => {
   if (!input || typeof input !== "object") return false;
