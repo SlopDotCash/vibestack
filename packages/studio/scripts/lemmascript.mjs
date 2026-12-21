@@ -1,6 +1,7 @@
 export * as tsMorph from "ts-morph";
 export { extractModule } from "lemmascript/tools/dist/extract.js";
 export { resolveModule } from "lemmascript/tools/dist/resolve.js";
+export { assertNoLiveAliasMutations } from "lemmascript/tools/dist/alias-check-pass.js";
 export { narrowModule } from "lemmascript/tools/dist/narrow.js";
 export { autoHavocModule } from "lemmascript/tools/dist/autohavoc.js";
 export { transformModuleDafny } from "lemmascript/tools/dist/transform.js";

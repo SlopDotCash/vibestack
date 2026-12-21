@@ -2037,6 +2037,7 @@ function reconcileReviewStage(ctx: {
   const { checkCmd, acceptCmd } = nextStepLabelsFor(root, loadConfig(root));
   if (guardSnap && (accept || moves)) {
     try {
+      requireSupportedProject(root);
       if (sourcesChanged(root, guardSnap, srcFiles))
         review(false, `${SOURCES_CHANGED}; nothing was recorded`, `      Run \`${checkCmd}\` again on the files now on disk.`);
     } catch (e) {

@@ -70,6 +70,8 @@ describe("bidirectional checked contracts", () => {
       await expect(inspect(source(balance, code.replace("return order.due - order.paid;", "return " + token + ";")))).rejects.toThrow(/exact safe integer at .*:\d+/);
       await expect(inspect(source(balance, code.replace("\\result >= 0", "\\result >= " + token)))).rejects.toThrow(/exact safe integer at .*:\d+/);
     }
+    const withTemplate = code.replace("return order.due - order.paid;", 'const text = `v${order.paid}`; return 1.0000000000000001;');
+    await expect(inspect(source(balance, withTemplate))).rejects.toThrow(/exact safe integer at .*:\d+/);
     await inspect(source(balance, code.replace("return order.due - order.paid;", "return 1e2 + 0x10 + 1_000;")));
   }, 60_000);
 

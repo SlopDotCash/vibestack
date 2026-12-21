@@ -243,8 +243,8 @@
       "sha256": "b4147fdffd89444f84b339d2c5bc50cc3e542eb34badb960cbedb267e7c786ea"
     },
     "packages/vibestack/src/targets/test/dafny-direct.test.ts": {
-      "count": 20,
-      "sha256": "e759f2b7fd0fc8a05e2e260786aa66905f63cd69c909b04f48f07735b33e0d34"
+      "count": 21,
+      "sha256": "648a6dbb00deceba5b9b4a9f5d811c6a7bc45db3bd710b70da2ea3ba6d036bc3"
     },
     "packages/vibestack/src/targets/test/declarations.test.ts": {
       "count": 7,
@@ -271,8 +271,8 @@
       "sha256": "a6e16e68522e6254174dbf99c4238b72312efee9522c193f3bcfe96c87b8a62a"
     },
     "packages/vibestack/src/targets/test/preflight.test.ts": {
-      "count": 86,
-      "sha256": "1976c8cc738e08b5eb41653e7ec6de8fbd346dd727f3ea1bc0c36ea7c8a78ccf"
+      "count": 89,
+      "sha256": "c2ee8e8e2070b77f7fd26461148a080dadebadc171e70667502e96d1fc284351"
     },
     "packages/vibestack/src/targets/test/solidity.test.ts": {
       "count": 11,

@@ -89,6 +89,9 @@ describe("preflight before writes", () => {
     ["CLI selection", { "package.json": '{"scripts":{"check":"pnpm exec vibestack init --lang=python"}}' }, "python"],
     ["member ledger", { "apps/client/package.json": '{"vibestack":{"spec":{"dir":"requirements"}}}', "apps/client/requirements/lock.json": '{"version":1,"specs":{},"contracts":{"src/number.py":"hash"},"unproved":{}}' }, "python"],
     ["member inferred owner", { "apps/client/package.json": "{}", "apps/client/spec/api/index.md": "# API", "apps/client/packages/api/Cargo.toml": "" }, "rust"],
+    ["Solidity source sweep", { "vibestack.json": '{"defaults":{"lang":"solidity"}}', "src/gen/old.rs": "" }, "rust"],
+    ["Solidity replay sweep", { "vibestack.json": '{"defaults":{"lang":"solidity"}}', "test/gen/legacy/.hidden/old.py": "" }, "python"],
+    ["Solidity member sweep", { "vibestack.json": '{"spec":{"owners":{"evm":{"dir":"apps/vault","lang":"solidity"}}}}', "apps/vault/test/gen/legacy/Cargo.toml": "" }, "rust"],
     ["Solidity automatic audit", { "vibestack.json": '{"defaults":{"lang":"solidity"},"stages":{"audit":"auto"}}' }, "evm"],
     ["Solidity analyzer bundle", { "vibestack.json": '{"defaults":{"lang":"solidity"},"stages":{"verify":"audit"}}' }, "evm"],
     ["inherited test command", { "vibestack.json": '{"spec":{"owners":{"worker":{"dir":"packages/worker","stages":{"tests":"custom"},"testCommand":"pytest -q"}}}}' }, "python"],
@@ -103,6 +106,10 @@ describe("preflight before writes", () => {
     const report = preflight(root);
     expect(report.compatible).toBe(false);
     expect(report.issues.map((i) => i.area)).toContain(area);
+    for (const file of Object.keys(files)) {
+      const folder = file.match(/^((?:.*\/)?(?:src|test)\/gen)\//)?.[1];
+      if (folder) expect(report.issues.find((i) => i.path === file)?.affectedOutputs).toContain(folder);
+    }
     expect(report.issues.every((i) => i.lastCompatible === LAST_COMPATIBLE && i.path && i.reason && i.lostCheck && i.affectedOutputs.length && i.alternative)).toBe(true);
     expect(JSON.stringify(report)).not.toContain("do-not-print");
     expect(() => requireSupportedProject(root)).toThrow(/Migration required/);
@@ -273,6 +280,7 @@ describe("preflight before writes", () => {
       "spec/unrelated/index.md": "",
       "apps/unrelated/Cargo.toml": "[package]",
       "vendor/Cargo.toml": "",
+      "test/gen/independent.py": "",
       "src/build/check.py": "# @ ensures false",
       "src/.private/check.py": "#@ ensures false",
       "crates/tool/Cargo.toml": "",

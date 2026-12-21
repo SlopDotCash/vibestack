@@ -269,6 +269,10 @@ export function preflight(directory: string, options: PreflightOptions = {}): Mi
   const add = (file: string, area: Area, reason: string, dir = "") => {
     const [lostCheck, alternative] = retired[area];
     const affectedOutputs = [posix(dir, "gen"), posix(dir, "test"), ...(area === "python" ? [ledger] : [])];
+    for (const output of ["src/gen", "test/gen"]) {
+      const folder = posix(dir, output);
+      if (file.startsWith(folder + "/")) affectedOutputs.push(folder);
+    }
     findings.set([file, area, reason].join("\0"), { path: file, area, reason, lostCheck, alternative, affectedOutputs, lastCompatible: LAST_COMPATIBLE });
   };
   let ledger = "spec/lock.json";
@@ -306,6 +310,12 @@ export function preflight(directory: string, options: PreflightOptions = {}): Mi
     }
   };
   const files = projectFiles(root, safe, add);
+  const inspectGenerated = (dir: string, output: string) => files(posix(dir, output), (file) => {
+    if (file.startsWith(posix(dir, output + "/proof/")) && file.endsWith(".py.dfy")) add(file, "python", "generated proof at risk of cleanup", dir);
+    if (/\.(?:py|pyi|rs)$/.test(file)) add(file, file.endsWith(".rs") ? "rust" : "python", "generated output at risk of cleanup", dir);
+    if (path.basename(file) === "Cargo.toml") add(file, "rust", "generated crate at risk of cleanup", dir);
+    if (path.basename(file) === "pyproject.toml") add(file, "python", "generated package at risk of cleanup", dir);
+  }, "generated");
   const inspected = new Set<string>();
   const inspectDir = (dir: string, owned: boolean) => {
     if (inspected.has(dir) || !safe(dir)?.isDirectory()) return;
@@ -362,12 +372,7 @@ export function preflight(directory: string, options: PreflightOptions = {}): Mi
       if (file.endsWith(".py") && hasPythonContract(read(file) ?? "")) add(file, "python", "source proof contract", dir);
       if (file.endsWith(".udl")) add(file, "uniffi", "native binding definition", dir);
     }, "source");
-    files(posix(dir, "gen"), (file) => {
-      if (file.startsWith(posix(dir, "gen/proof/")) && file.endsWith(".py.dfy")) add(file, "python", "generated proof at risk of cleanup", dir);
-      if (/\.(?:py|pyi|rs)$/.test(file)) add(file, file.endsWith(".rs") ? "rust" : "python", "generated output at risk of cleanup", dir);
-      if (path.basename(file) === "Cargo.toml") add(file, "rust", "generated crate at risk of cleanup", dir);
-      if (path.basename(file) === "pyproject.toml") add(file, "python", "generated package at risk of cleanup", dir);
-    }, "generated");
+    inspectGenerated(dir, "gen");
     for (const sub of ["test/drivers", "tests/drivers"]) files(posix(dir, sub), (file) => {
       if (/\.(?:py|rs)$/.test(file)) add(file, file.endsWith(".rs") ? "rust" : "python", "legacy conformance driver", dir);
     });
@@ -405,6 +410,10 @@ export function preflight(directory: string, options: PreflightOptions = {}): Mi
         const key = (dir || ".") + "#resolved";
         owners.push({ dir, lang, targets, stages: { ...stages } });
         inspect(key, { lang, targets, stages }, dir);
+        if (targets.includes("solidity")) {
+          inspectGenerated(dir, "src/gen");
+          inspectGenerated(dir, "test/gen");
+        }
         inspectDir(dir, true);
       }
     } catch (error) {

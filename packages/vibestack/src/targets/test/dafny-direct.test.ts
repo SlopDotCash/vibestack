@@ -9,6 +9,7 @@ import type { Memory } from "../../cache.ts";
 import { compareSpecs, comparisonVerdict } from "../../compare.ts";
 import type { Model } from "../../gen.ts";
 import { emitDafnyBundle, emitDafnyModule, escapeDafny } from "../../gen/dafny.ts";
+import { resolvedContracts } from "../../lsc-worker.ts";
 import { mutateSpec } from "../../mutate.ts";
 import { located, readSpecs } from "../../parse.ts";
 import { absoluteEntries } from "../../path-entries.ts";
@@ -103,6 +104,13 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     expect(verify("x === y", "const u: any = a; const v: any = b; const x: number = u; const y: number = v;")).toThrow(/reference equality/);
     expect(verify("x === y", "const x: number = a, y: number = b;")).toThrow(/not assignable to type 'number'/);
     expect(verify("x === y", "// @ts-ignore\nconst x: number = a, y: number = b;")).toThrow(/suppressed TypeScript/);
+    const label = 'const label = `x${a.amount}`;';
+    for (const directive of ["// @ts-ignore", "/*\n * @ts-expect-error */", "/* @ts-ignore */"]) {
+      expect(verify("x === y", label + "\n" + directive + "\nconst x: number = a, y: number = b;")).toThrow(/suppressed TypeScript/);
+    }
+    expect(verify("x === y", label + " // @ts-ignore\nconst x: number = a, y: number = b;")).toThrow(/suppressed TypeScript/);
+    expect(verify("x === y", label + " /* @ts-ignore */ const x: number = a, y: number = b;")).toThrow(/suppressed TypeScript/);
+    expect(verify("a.amount === b.amount", label + 'const text = "// @ts-ignore"; const pattern = /@ts-expect-error/; /* mention @ts-nocheck */')).not.toThrow();
     expect(verify("([a.amount].includes)(b.amount) && ([a.tag].includes)(b.tag)")).not.toThrow();
     expect(verify("((x, y) => x === y)(a as unknown as number, b as unknown as number)")).toThrow(/reference equality/);
     expect(verify("a.amount === b.amount && a.tag === b.tag && [a.tag].includes(b.tag) && new Set([a.amount]).has(b.amount)")).not.toThrow();
@@ -143,6 +151,34 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     expect(escapeDafny("_tmp")).toBe("i_tmp");
     expect(escapeDafny("order")).toBe("order");
   });
+
+  it("checks authored strings as JavaScript UTF-16 code units in the proof and its retries", async () => {
+    const root = fs.mkdtempSync(path.join(SUITE_CACHE, "strings-"));
+    const checkString = async (body: string) => {
+      const code = [
+        "//@ backend dafny",
+        "export function text(): boolean {",
+        "  //@ ensures \\result",
+        "  //@ ensures \\result === true",
+        "  return " + body + ";",
+        "}",
+      ].join("\n");
+      const [unit] = proofUnits(root, [], [{ file: "src/text.ts", ts: true, code }]);
+      const result = await prove({ ...SHARED_MEMORY, root }, unit, { lib: LIB_TEXT, axioms: [] }, undefined, 1);
+      if (typeof result !== "object") throw new Error("abandoned string proof");
+      return result;
+    };
+    const text = "𐀀";
+    expect([text.length, text.charCodeAt(0), text.charCodeAt(1)]).toEqual([2, 55296, 56320]);
+    const valid = await checkString('"𐀀".length === 2 && "𐀀".charCodeAt(0) === 55296 && "𐀀"[1] === String.fromCharCode(56320)');
+    expect(valid).toMatchObject({ total: 2, errors: [], unproved: [] });
+    expect(valid.dfy).toContain("string-semantics=javascript-utf16");
+    const invalid = await checkString('"𐀀".length === 1');
+    expect(invalid.errors).toEqual([]);
+    expect(invalid.unproved).toHaveLength(2);
+    const wide = await checkString('String.fromCharCode(65536) === "𐀀"');
+    expect(wide.errors.join("\n")).toContain("precondition");
+  }, 120_000);
 
   it("requires safe intermediate numbers only on executed paths and preserves exact bigint arithmetic", async () => {
     const dir = fs.mkdtempSync(path.join(SUITE_CACHE, "precision-"));
@@ -284,7 +320,7 @@ export function bounded(): bigint {
     expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
   }, 180_000);
 
-  it("locates invalid TypeScript contracts and unsupported declarations before invoking the solver", () => {
+  it("locates invalid TypeScript contracts and unsupported declarations before invoking the solver", async () => {
     const valid = [
       "//@ pure",
       "export function positive(x: bigint): boolean {",
@@ -292,6 +328,55 @@ export function bounded(): bigint {
       "  return x > 0n;",
       "}",
     ].join("\n");
+    const aliases = (body: string) => resolvedContracts("src/aliases.ts", "export function size(): number { const xs = [1]; const ys = xs; " + body + " }");
+    await expect(aliases("ys.push(2); return xs.length;")).rejects.toThrow(/Live-alias mutation/);
+    await expect(aliases("return xs.length + ys.length;")).resolves.toBeDefined();
+    await expect(aliases("ys.push(2); return ys.length;")).resolves.toBeDefined();
+    const literal = (value: string) => () => proofUnits(SUITE_CACHE, [], [{
+      file: "src/literal.ts", ts: true,
+      code: "//@ backend dafny\nexport function label(x: number): number {\n  //@ ensures \\result >= 0\n  const text = `v${x}`;\n  return " + value + ";\n}",
+    }])[0].meaning;
+    for (const value of ["9007199254740993", "1.0000000000000001", "0.5"]) {
+      expect(literal(value)).toThrow("expected an exact safe integer at src/literal.ts:5");
+    }
+    expect(literal("1_000")).not.toThrow();
+    const body = (statement: string) => () => proofUnits(SUITE_CACHE, [], [{
+      file: "src/writes.ts", ts: true,
+      code: [
+        "//@ backend dafny",
+        "interface Pair { amount: number }",
+        "interface Row { pair: Pair; items: number[] }",
+        "function shared(a: Row, b: Row): boolean {",
+        "  //@ requires b.pair.amount === 5",
+        "  //@ ensures \\result",
+        "  " + statement,
+        "  return b.pair.amount === 5;",
+        "}",
+      ].join("\n"),
+    }]);
+    for (const action of [
+      "a.pair.amount = 7;", "const copy = { ...a }; copy.pair.amount = 7;", "const { pair } = a; pair.amount = 7;",
+      "const first = a, second = first; second.pair = b.pair;", "let xs = [1]; xs = a.items; xs.pop();",
+      "const ys = [...a.items]; a.items[0] = ys[0];", "a.items['push'](3);", "const write = (p: Pair) => { p.amount = 7; }; write(a.pair);",
+      "const xs = [1]; const box = { xs }; xs.push(2);", "const xs = [1]; const ys = [xs]; xs.push(2);",
+      "const xs = [1]; const read = () => xs.length; xs.push(2);",
+      "const xs = [1]; const id = (items: number[]) => items; const ys = id(xs); xs.push(2);",
+      "const xs = new Set<number>(); const ys = (xs.add)(1); xs.add(2);",
+    ]) expect(body(action), action).toThrow(/possibly shared input/);
+    for (const name of ["Array", "Map", "Set"]) {
+      expect(body("const " + name + " = globalThis." + name + "; const xs = new " + name + "();")).toThrow(/reference equality/);
+    }
+    expect(body("const xs = [1]; xs.push(2); const row = { ...a }; row.pair = b.pair;")).not.toThrow();
+    expect(body("const xs = new Set<number>(); xs.add(1); const map = new Map<number, number>(); map.set(1, 2);")).not.toThrow();
+    for (const action of [
+      "const BigInt = (n: number) => 0n; return (BigInt)(2) === 2n;",
+      "function BigInt(n: number) { return 0n; } return BigInt(2) === 2n;",
+      "const Object = { fromEntries: (n: number) => 0 }; return Object.fromEntries(2) === 2;",
+      'const String = { fromCharCode: (n: number) => "X" }; return String.fromCharCode(65) === "A";',
+      "const undefined = 2; return undefined !== 2;",
+      "return ((undefined: number) => undefined !== 2)(2);",
+    ]) expect(body(action), action).toThrow(/src\/writes.ts:7: .*cannot shadow the built-in/);
+    expect(body("const row = { BigInt: 2 }; return BigInt(row.BigInt) === 2n;")).not.toThrow();
     const verify = (code: string) => () => checkVerifiedSource("src/limits.ts", code);
     expect(verify(valid)).not.toThrow();
     expect(verify(valid.replace("x: bigint", "\n    x: bigint,\n"))).not.toThrow();

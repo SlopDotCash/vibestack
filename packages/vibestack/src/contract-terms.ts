@@ -1,6 +1,6 @@
 import { escapeDafny } from "./gen/dafny.ts";
 import type { Domain, FormalExpr, FormalRule } from "./formal-english.ts";
-import { exactTokens } from "./proof-arithmetic.ts";
+import { exactLiterals, exactTokens } from "./proof-arithmetic.ts";
 import { resolvedContracts } from "./lsc-worker.ts";
 import { checkVerifiedSource } from "./units.ts";
 import { sha, tsApi, type SrcFile } from "./util.ts";
@@ -106,7 +106,7 @@ function locate(src: SrcFile, declaration: string) {
   const declarations = file.statements.filter(ts.isFunctionDeclaration).filter((s) => s.name?.text === declaration);
   if (declarations.length !== 1 || !declarations[0].body) return fail("expected one authored declaration of " + declaration);
   const fn = declarations[0];
-  exactTokens(src.file, file, fn.body!.getText(file), fn.body!.getStart());
+  exactLiterals(src.file, file, fn.body!);
   const first = fn.body!.statements[0]?.getStart() ?? fn.end;
   const previous = src.code.slice(fn.getFullStart(), fn.getStart());
   const offset = fn.getFullStart() + (previous.lastIndexOf("\n") < 0 ? previous.length : previous.indexOf("\n") + 1);

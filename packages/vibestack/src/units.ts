@@ -533,7 +533,8 @@ export async function emitTargetOwners(
   staged?: Map<string, string>,
 ): Promise<string[]> {
   const wrote: string[] = [];
-  requireSupportedProject(root);
+  const pending: (() => void)[] = [];
+  const before = requireSupportedProject(root);
   const dirs = scope ? [scope.ownerDir] : codeDirs(root);
   const owners = ownerConfigsFor(root, dirs);
   for (const [dir, needed] of targetModules(root, specs, owners)) {
@@ -583,26 +584,34 @@ export async function emitTargetOwners(
           : safeEmittedPath(to, file.path, "gen/");
         if (file.ownerRoot) {
           ownerRootWritten.add(dest);
-          if (targetLang === "solidity" && /^test\/gen\/[^/]+Replay\.t\.sol$/.test(file.path)) staged?.set(path.resolve(dest), file.content);
+          if (targetLang === "solidity" && /^test\/gen\/[^/]+Replay\.t\.sol$/.test(file.path)) pending.push(() => { staged?.set(path.resolve(dest), file.content); });
           const parentDir = path.dirname(dest);
           if (path.basename(parentDir) === "gen") ownerRootGenDirs.add(parentDir);
         } else {
           genWritten.add(dest);
         }
-        let was: string | undefined;
-        try { was = fs.readFileSync(dest, "utf8"); } catch { was = undefined; }
-        if (was !== file.content) {
-          writeWhole(dest, file.content);
-          wrote.push(dest);
-        }
+        pending.push(() => {
+          let was: string | undefined;
+          try { was = fs.readFileSync(dest, "utf8"); } catch { was = undefined; }
+          if (was !== file.content) {
+            writeWhole(dest, file.content);
+            wrote.push(dest);
+          }
+        });
       }
     }
     if (!emittedAny) continue;
-    if (fs.existsSync(to)) sweepTree(to, genWritten, wrote);
-    for (const genSubdir of ownerRootGenDirs) {
-      if (fs.existsSync(genSubdir)) sweepTree(genSubdir, ownerRootWritten, wrote);
-    }
+    pending.push(() => {
+      if (fs.existsSync(to)) sweepTree(to, genWritten, wrote);
+      for (const genSubdir of ownerRootGenDirs) {
+        if (fs.existsSync(genSubdir)) sweepTree(genSubdir, ownerRootWritten, wrote);
+      }
+    });
   }
+  if (pending.length && JSON.stringify(requireSupportedProject(root).owners) !== JSON.stringify(before.owners)) {
+    throw new Error("Target ownership changed during generation. Rerun on the current project.");
+  }
+  for (const publish of pending) publish();
   return wrote;
 }
 
@@ -777,6 +786,20 @@ const definesAnything = (m: Model) => m.exports.types.length > 0 || m.exports.va
 function checkedExecution(file: string, code: string, generated: readonly Model[]) {
   const ts = tsApi();
   const source = ts.createSourceFile("/verified.ts", code, ts.ScriptTarget.Latest, true);
+  if (/@ts-/i.test(code)) {
+    const parsed = source as TS.SourceFile & {
+      commentDirectives?: readonly { range: TS.TextRange }[];
+      checkJsDirective?: TS.TextRange & { enabled: boolean };
+    };
+    if (!Object.hasOwn(parsed, "commentDirectives") || !Object.hasOwn(parsed, "checkJsDirective")) {
+      throw new Error(file + ": cannot check TypeScript suppression directives with this compiler");
+    }
+    const directive = parsed.commentDirectives?.[0]?.range ?? (parsed.checkJsDirective?.enabled === false ? parsed.checkJsDirective : undefined);
+    if (directive) {
+      const line = source.getLineAndCharacterOfPosition(directive.pos).line + 1;
+      throw new Error(file + ":" + line + ": verified code cannot rely on suppressed TypeScript diagnostics");
+    }
+  }
   let program: TS.Program | undefined;
   const authored = () => {
     if (!program) {
@@ -807,12 +830,67 @@ function checkedExecution(file: string, code: string, generated: readonly Model[
   const unwrap = (n: TS.Expression): TS.Expression => ts.isAsExpression(n) || ts.isTypeAssertionExpression(n) || ts.isParenthesizedExpression(n)
     || ts.isNonNullExpression(n) || ts.isSatisfiesExpression(n) ? unwrap(n.expression) : n;
   const scalar = (n: TS.Expression) => primitive(types().getTypeAtLocation(unwrap(n)));
+  const mutators = new Set(["push", "pop", "shift", "unshift", "sort", "reverse", "splice", "fill", "copyWithin", "set", "add", "delete", "clear"]);
+  const methodOf = (access: TS.Expression) => {
+    const key = ts.isElementAccessExpression(access) && unwrap(access.argumentExpression);
+    return ts.isPropertyAccessExpression(access) ? access.name.text : key && ts.isStringLiteralLike(key) ? key.text : "";
+  };
+  const validated = new Set<TS.Symbol>();
+  const confined = (owner: TS.Node, local: TS.VariableDeclaration, symbol: TS.Symbol) => {
+    if (validated.has(symbol)) return true;
+    const escapes = (n: TS.Node): boolean => {
+      if (!ts.isIdentifier(n) || n === local.name || n.text !== symbol.name) return ts.forEachChild(n, escapes) ?? false;
+      const p = n.parent;
+      if ((ts.isShorthandPropertyAssignment(p) ? types().getShorthandAssignmentValueSymbol(p) : types().getSymbolAtLocation(n)) !== symbol) return false;
+      if (ts.findAncestor(n, ts.isFunctionLike) !== owner) return true;
+      if (ts.isReturnStatement(p)) return false;
+      if (!(ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) || p.expression !== n) return true;
+      let member: TS.Expression = p;
+      while (ts.isExpression(member.parent) && unwrap(member.parent) === p) member = member.parent;
+      const call = member.parent;
+      if (!ts.isCallExpression(call) || call.expression !== member) return false;
+      const name = methodOf(p);
+      return !(mutators.has(name) && ts.isExpressionStatement(call.parent) || ["includes", "indexOf", "lastIndexOf", "has", "get"].includes(name));
+    };
+    if (escapes(owner)) return false;
+    validated.add(symbol);
+    return true;
+  };
+  const writable = (target: TS.Expression) => {
+    const owner = ts.findAncestor(target, ts.isFunctionLike);
+    const base = unwrap(target);
+    const symbol = ts.isIdentifier(base) && types().getSymbolAtLocation(base);
+    const local = symbol && symbol.valueDeclaration;
+    if (owner && local && ts.isVariableDeclaration(local) && local.initializer && ts.isVariableDeclarationList(local.parent)
+      && local.parent.flags & ts.NodeFlags.Const && ts.findAncestor(local, ts.isFunctionLike) === owner) {
+      const init = unwrap(local.initializer);
+      if ((ts.isArrayLiteralExpression(init) || ts.isObjectLiteralExpression(init)
+        || ts.isNewExpression(init) && ts.isIdentifier(init.expression) && ["Array", "Map", "Set"].includes(init.expression.text))
+        && confined(owner, local, symbol)) return;
+    }
+    const line = source.getLineAndCharacterOfPosition(target.getStart(source)).line + 1;
+    throw new Error(file + ":" + line + ": verified code cannot mutate a possibly shared input. Write through a fresh, unaliased local const.");
+  };
+  const write = (lhs: TS.Expression) => {
+    const target = unwrap(lhs);
+    if (ts.isIdentifier(target)) return;
+    if (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) writable(target.expression);
+    else throw new Error(file + ": unsupported verified assignment pattern");
+  };
   const refuse = (n: TS.Node): never => {
     const line = source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
     throw new Error(`${file}:${line}: verified code must rule out reference equality. Compare primitive fields, use a primitive key and avoid unchecked casts.`);
   };
   const visit = (n: TS.Node) => {
     if (n.kind === ts.SyntaxKind.AnyKeyword) refuse(n);
+    if (ts.isIdentifier(n) && ["BigInt", "Object", "String", "undefined"].includes(n.text)) {
+      const p = n.parent;
+      if ((ts.isVariableDeclaration(p) || ts.isParameter(p) || ts.isBindingElement(p) || ts.isImportSpecifier(p) && !p.isTypeOnly && !p.parent.parent.isTypeOnly
+        || ts.isFunctionDeclaration(p) || ts.isFunctionExpression(p) || ts.isClassDeclaration(p) || ts.isClassExpression(p)) && p.name === n) {
+        const line = source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
+        throw new Error(file + ":" + line + ": verified code cannot shadow the built-in " + n.text);
+      }
+    }
     if (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) {
       const from = types().getTypeAtLocation(n.expression);
       if (!primitive(from) && (from.flags & flags.Any || !types().isTypeAssignableTo(from, types().getTypeAtLocation(n)))) refuse(n);
@@ -820,13 +898,25 @@ function checkedExecution(file: string, code: string, generated: readonly Model[
     if (ts.isBinaryExpression(n) && ["===", "!==", "==", "!="].includes(n.operatorToken.getText(source))
       && !scalar(n.left) && !scalar(n.right)) refuse(n.operatorToken);
     if (ts.isCaseClause(n) && !scalar(n.expression) && !scalar(n.parent.parent.expression)) refuse(n.expression);
-    if (ts.isCallExpression(n) && n.arguments[0]) {
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment) write(n.left);
+    if (ts.isDeleteExpression(n)) write(n.expression);
+    if (ts.isPostfixUnaryExpression(n) || ts.isPrefixUnaryExpression(n) &&
+      (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)) write(n.operand);
+    if ((ts.isForOfStatement(n) || ts.isForInStatement(n)) && !ts.isVariableDeclarationList(n.initializer)) write(n.initializer);
+    if (ts.isCallExpression(n)) {
       const callee = unwrap(n.expression);
-      const key = ts.isElementAccessExpression(callee) && unwrap(callee.argumentExpression);
-      const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : key && ts.isStringLiteralLike(key) ? key.text : "";
-      if (["includes", "indexOf", "lastIndexOf", "has", "get", "add", "set", "delete"].includes(method) && !scalar(n.arguments[0])) refuse(n);
+      const method = methodOf(callee);
+      if (n.arguments[0] && ["includes", "indexOf", "lastIndexOf", "has", "get", "add", "set", "delete"].includes(method) && !scalar(n.arguments[0])) refuse(n);
+      if ((ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
+        && (!method || mutators.has(method))) {
+        writable(callee.expression);
+      }
     }
     const collection = ts.isNewExpression(n) ? unwrap(n.expression) : ts.isTypeReferenceNode(n) ? n.typeName : undefined;
+    if (ts.isNewExpression(n) && collection && ts.isIdentifier(collection) && ["Array", "Map", "Set"].includes(collection.text)) {
+      const declaration = types().getSymbolAtLocation(collection)?.valueDeclaration;
+      if (!declaration || !authored().isSourceFileDefaultLibrary(declaration.getSourceFile())) refuse(collection);
+    }
     if (collection && ts.isIdentifier(collection) && /^(?:Readonly)?(?:Map|Set)$/.test(collection.text)) {
       const key = types().getTypeArguments(types().getTypeAtLocation(n) as TS.TypeReference)[0];
       if (!key || !primitive(key)) refuse(n);
@@ -834,15 +924,6 @@ function checkedExecution(file: string, code: string, generated: readonly Model[
     ts.forEachChild(n, visit);
   };
   visit(source);
-  if (/@ts-/i.test(code)) {
-    const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, code);
-    for (let k = scanner.scan(); k !== ts.SyntaxKind.EndOfFileToken; k = scanner.scan()) {
-      if (k !== ts.SyntaxKind.SingleLineCommentTrivia && k !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
-      if (!/^\s*[/*]*\s*@ts-(ignore|expect-error|nocheck)/im.test(scanner.getTokenText())) continue;
-      const line = source.getLineAndCharacterOfPosition(scanner.getTokenStart()).line + 1;
-      throw new Error(file + ":" + line + ": verified code cannot rely on suppressed TypeScript diagnostics");
-    }
-  }
   const [issue] = authored().getSemanticDiagnostics(source);
   if (issue) {
     const line = source.getLineAndCharacterOfPosition(issue.start ?? 0).line + 1;

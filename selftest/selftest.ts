@@ -5165,6 +5165,14 @@ function eachCheckC() {
     fs.writeFileSync(path.join(root, "spec/approvalService.md"), "# Approval service\n");
     fs.writeFileSync(path.join(root, "spec/approvals.md"), "# Approvals\n");
     assert.deepEqual((await run(root)).failed, ["review"]);
+    const cargo = path.join(root, "Cargo.toml");
+    const prior = fs.readFileSync(path.join(root, "spec/lock.json"), "utf8");
+    const migrated = await run(root, "reviews", (row) => {
+      if (row.stage === "tests") fs.writeFileSync(cargo, "[package]");
+    });
+    assert.match(migrated.said("review", /^sources changed while the check ran/)?.detail ?? "", /Migration required/, migrated.text);
+    assert.equal(fs.readFileSync(path.join(root, "spec/lock.json"), "utf8"), prior);
+    fs.unlinkSync(cargo);
     const accepted = await run(root, "reviews");
     assert.deepEqual(accepted.failed, [], accepted.text);
     const before = fs.readFileSync(path.join(root, "spec/lock.json"), "utf8");

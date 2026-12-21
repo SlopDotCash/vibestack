@@ -16,6 +16,15 @@ export function exactTokens(file: string, source: TS.SourceFile, text: string, s
   }
 }
 
+export function exactLiterals(file: string, source: TS.SourceFile, root: TS.Node) {
+  const ts = tsApi();
+  const visit = (n: TS.Node) => {
+    if (ts.isNumericLiteral(n)) exactTokens(file, source, n.getText(source), n.getStart(source));
+    else ts.forEachChild(n, visit);
+  };
+  visit(root);
+}
+
 export function proofArithmetic(file: string, source: TS.SourceFile, types: () => TS.TypeChecker) {
   const ts = tsApi();
   const flags = ts.TypeFlags;
@@ -76,7 +85,7 @@ export function ${name}(value: number): number {
       }
     }
   };
-  exactTokens(file, source, source.text, 0);
+  exactLiterals(file, source, source);
   for (const m of source.text.matchAll(/\/\/@[^\r\n]*/g)) exactTokens(file, source, m[0].slice(3), m.index + 3);
   visit(source);
   if (!checks.length) return;

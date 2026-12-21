@@ -46,7 +46,7 @@ const RESOURCE_LIMIT = 30_000_000;
 // run.ts shares the machine's slots between units; each verifier consumes one.
 const DAFNY_FLAGS = ["--cores", "1", "--error-limit", "0", "--resource-limit", String(RESOURCE_LIMIT), "--show-snippets:false"];
 /** Flags for every Dafny command on a unit's file. */
-const TEXT_FLAGS = ["--unicode-char:true"];
+const textFlags = (utf16: boolean) => utf16 ? ["--unicode-char:false", "--allow-deprecation"] : ["--unicode-char:true"];
 /**
  * The part of Dafny's standard library LemmaScript's output names, as Dafny 4.11 declares it: the same declarations,
  * with the same specifications and opacity, so a proof reads them as it would there. The tools add it to every unit
@@ -594,8 +594,8 @@ export function readVerdict(out: string, dfy: string, file: string, regions: Reg
   return v;
 }
 
-const verifyArgs = (solverPath: string, libraryFile?: string) => [
-  "verify", ...TEXT_FLAGS, ...DAFNY_FLAGS, "--verification-time-limit", "0", "--solver-path", solverPath,
+const verifyArgs = (solverPath: string, utf16: boolean, libraryFile?: string) => [
+  "verify", ...textFlags(utf16), ...DAFNY_FLAGS, "--verification-time-limit", "0", "--solver-path", solverPath,
   ...(libraryFile ? ["--library", libraryFile] : []),
 ];
 
@@ -646,12 +646,12 @@ function materializeDoo(root: string, buf: Buffer): ProofLibraryDoo {
   return { path: dest, key };
 }
 
-async function buildProofLibrary(memory: Memory, libText: string, solverPath: string): Promise<ProofLibraryDoo | undefined> {
-  if (!inSteadyCheck()) return steady(() => buildProofLibrary(memory, libText, solverPath));
+async function buildProofLibrary(memory: Memory, libText: string, solverPath: string, utf16: boolean): Promise<ProofLibraryDoo | undefined> {
+  if (!inSteadyCheck()) return steady(() => buildProofLibrary(memory, libText, solverPath, utf16));
   if (memory.actionSignal?.aborted) return undefined;
   const libSource = `${STD_SEQ}\n\n${libText.trimEnd()}\n`;
   const sourceKey = hashText(libSource);
-  const inflightKey = `${memory.root}\0${memory.fresh ? "1" : "0"}\0${sourceKey}\0${solverPath}`;
+  const inflightKey = `${memory.root}\0${memory.fresh ? "1" : "0"}\0${sourceKey}\0${solverPath}\0${utf16}`;
   let inflight = proofLibBuilds.get(inflightKey);
   if (!inflight || inflight.controller.signal.aborted) {
     const controller = new AbortController();
@@ -664,7 +664,7 @@ async function buildProofLibrary(memory: Memory, libText: string, solverPath: st
       captureReceipt: (receipt) => { capturedReceipt = receipt; },
     };
     const promise = (async () => {
-      const buildArgs = ["build", "--target:lib", ...TEXT_FLAGS, ...DAFNY_FLAGS, "--verification-time-limit", "0", "--solver-path", solverPath];
+      const buildArgs = ["build", "--target:lib", ...textFlags(utf16), ...DAFNY_FLAGS, "--verification-time-limit", "0", "--solver-path", solverPath];
       const at = await entry(sharedMemory.root, "action", `dafny build ${PROOF_LIB_DOO}`, {
         program: await verifierIdentity(),
         answers: String(ANSWERS),
@@ -689,7 +689,7 @@ async function buildProofLibrary(memory: Memory, libText: string, solverPath: st
         const built = await exec(exe, execBuildArgs, tmp, undefined, undefined, controller.signal, 2, { global: true, slots: 4 });
         const dooFile = path.join(tmp, PROOF_LIB_DOO);
         if (built.status !== 0 || built.stopped || !fs.existsSync(dooFile)) return undefined;
-        const audited = await exec(exe, ["audit", ...TEXT_FLAGS, "--cores", "1", "proof_lib.dfy"], tmp, undefined, undefined, controller.signal, 2, { global: true, slots: 1 });
+        const audited = await exec(exe, ["audit", ...textFlags(utf16), "--cores", "1", "proof_lib.dfy"], tmp, undefined, undefined, controller.signal, 2, { global: true, slots: 1 });
         const auditOut = `${audited.stdout}${audited.stderr}`;
         if (audited.status !== 0 || audited.stopped || !/Dafny auditor completed with 0 findings/.test(auditOut)) return undefined;
         const buf = reproducibleDoo(fs.readFileSync(dooFile));
@@ -840,7 +840,7 @@ function absorb(into: Verdict, from: Verdict) {
  * Verify copies of generated definitions (`isolatedCopies`) in one run of Dafny, every assertion isolated. The verdict
  * names the originals, at their own lines; `copied` is the definitions that were copied.
  */
-async function verifyAgain(memory: Memory, dir: string, spliced: Spliced, file: string, tag: string, wanted: Map<string, (ensures: number[]) => number[][]>, solverPath: string, maxCores = 1, doo?: ProofLibraryDoo): Promise<{ verdict: Verdict; log: string; copied: Set<string> }> {
+async function verifyAgain(memory: Memory, dir: string, spliced: Spliced, file: string, tag: string, wanted: Map<string, (ensures: number[]) => number[][]>, solverPath: string, utf16: boolean, maxCores = 1, doo?: ProofLibraryDoo): Promise<{ verdict: Verdict; log: string; copied: Set<string> }> {
   const { dfy, regions } = spliced;
   let prefix = tag;
   while (dfy.includes(prefix)) prefix = `x${prefix}`;
@@ -860,7 +860,7 @@ async function verifyAgain(memory: Memory, dir: string, spliced: Spliced, file: 
   const csv = name.replace(/\.dfy$/, ".csv");
   const inputs: Record<string, Input> = { [name]: { text, key: text } };
   if (doo) inputs[PROOF_LIB_DOO] = { text: "", key: doo.key, binaryFrom: doo.path };
-  const { out, files } = await act(memory, "dafny", [...verifyArgs(solverPath, doo ? PROOF_LIB_DOO : undefined), "--isolate-assertions", "--log-format", `csv;LogFileName=${csv}`, "--filter-symbol", prefix, name],
+  const { out, files } = await act(memory, "dafny", [...verifyArgs(solverPath, utf16, doo ? PROOF_LIB_DOO : undefined), "--isolate-assertions", "--log-format", `csv;LogFileName=${csv}`, "--filter-symbol", prefix, name],
     path.join(dir, tag), inputs, { maxCores });
   const copyOf = new Map(copies.map((c) => [c.name, c.def]));
   const verdict = readVerdict(out, text, name, derivedRegions, (n) => copyOf.get(n) ?? n);
@@ -1010,7 +1010,7 @@ export function createBatchAuditor(): BatchAuditor {
       for (const item of items) item.resolve({ ran, fromBatch: false });
       return;
     }
-    const batchArgs = ["audit", ...TEXT_FLAGS, "--cores", "1", ...(doo ? ["--library", doo.path] : []), "--stdin"];
+    const batchArgs = ["audit", ...textFlags(items[0].args.includes("--unicode-char:false")), "--cores", "1", ...(doo ? ["--library", doo.path] : []), "--stdin"];
     exec(dafnyLauncher(), batchArgs, os.tmpdir(), undefined, chunks.join(""), signal, 2, { global: true, slots: 1 })
       .then((r) => {
         if (r.stopped && signal?.aborted) {
@@ -1068,7 +1068,7 @@ export function createBatchAuditor(): BatchAuditor {
           sigId = signalIds.get(sig) ?? nextSignalId++;
           signalIds.set(sig, sigId);
         }
-        const key = `${item.memory.root}\0${item.doo?.path ?? ""}\0${item.memory.fresh ? "1" : "0"}\0${sigId}`;
+        const key = `${item.memory.root}\0${item.doo?.path ?? ""}\0${item.memory.fresh ? "1" : "0"}\0${sigId}\0${item.args.includes("--unicode-char:false")}`;
         let bucket = buckets.get(key);
         if (!bucket) buckets.set(key, bucket = { items: [] });
         bucket.items.push({ ...item, resolve, reject });
@@ -1083,15 +1083,15 @@ export function createBatchAuditor(): BatchAuditor {
 }
 
 /** Findings of `dafny audit` in the unit's own file, other than the lemmas the tools add on purpose. */
-async function audit(memory: Memory, dir: string, dfy: string, file: string, allowed: Set<string>, doo?: ProofLibraryDoo, batchAuditor?: BatchAuditor, dfySharedKey?: string): Promise<{ findings: string[]; log: string }> {
-  const args = ["audit", ...TEXT_FLAGS, "--cores", "1", ...(doo ? ["--library", PROOF_LIB_DOO] : []), file];
+async function audit(memory: Memory, dir: string, dfy: string, file: string, allowed: Set<string>, utf16: boolean, doo?: ProofLibraryDoo, batchAuditor?: BatchAuditor, dfySharedKey?: string): Promise<{ findings: string[]; log: string }> {
+  const args = ["audit", ...textFlags(utf16), "--cores", "1", ...(doo ? ["--library", PROOF_LIB_DOO] : []), file];
   const files: Record<string, Input> = { [file]: { text: dfy, key: dfy, sharedKey: dfySharedKey } };
   if (doo) files[PROOF_LIB_DOO] = { text: "", key: doo.key, binaryFrom: doo.path };
   if (!batchAuditor || /^\s*module\b/m.test(dfy)) {
     const ran = await act(memory, "dafny", args, path.join(dir, "audit"), files);
     return parseAuditFindings(ran, file, allowed);
   }
-  if (!inSteadyCheck()) return steady(() => audit(memory, dir, dfy, file, allowed, doo, batchAuditor, dfySharedKey));
+  if (!inSteadyCheck()) return steady(() => audit(memory, dir, dfy, file, allowed, utf16, doo, batchAuditor, dfySharedKey));
   const inputs = Object.keys(files).sort();
   const subject = ["dafny", args[0], ...inputs].join(" ");
   const key = { answers: String(ANSWERS), args: JSON.stringify(args), ...Object.fromEntries(inputs.map((f) => [`input ${f}`, files[f].key])) };
@@ -1239,7 +1239,11 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   fs.mkdirSync(dir, { recursive: true });
   // A configuration of our own, so that one further up cannot redirect the proof or relax it, and a TypeScript
   // project of our own, so that the project's tsconfig.json cannot add files, globals or options to it.
-  const lscCfg = JSON.stringify({ "unread-annotations": "error", "run-log": false });
+  const utf16 = u.src && u.backend !== "direct-dafny";
+  const lscCfg = JSON.stringify({
+    "unread-annotations": "error", "run-log": false,
+    ...(utf16 ? { "string-semantics": "javascript-utf16", "dafny-library": "local" } : {}),
+  });
   const tsCfg = JSON.stringify({
     compilerOptions: { target: "es2023", lib: ["es2023"], module: "nodenext", strict: true, noEmit: true, allowImportingTsExtensions: true, types: [] },
     files: [u.unit],
@@ -1293,7 +1297,7 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   const { dfy } = spliced;
   const dfyHash = hashText(dfy);
   const tail = stripLibraryTail(spliced);
-  const doo = tail ? await buildProofLibrary(memory, offered.lib ?? fs.readFileSync(LIB_FILE, "utf8"), selectedSolver.path) : undefined;
+  const doo = tail ? await buildProofLibrary(memory, offered.lib ?? fs.readFileSync(LIB_FILE, "utf8"), selectedSolver.path, utf16) : undefined;
   const verifySpliced = doo && tail ? tail.stripped : spliced;
   const verifyDfyHash = verifySpliced === spliced ? dfyHash : hashText(verifySpliced.dfy);
   const verifyFiles: Record<string, Input> = { [file]: { text: verifySpliced.dfy, key: verifySpliced.dfy, sharedKey: verifyDfyHash } };
@@ -1301,11 +1305,11 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   const cores = () => typeof maxCores === "function" ? maxCores() : maxCores;
   // For LemmaScript units, check the exact generated-output relationship; Dafny verifies the same file with the pinned solver.
   const [audited, integrity, checked] = await allDone([
-    audit(memory, dir, verifySpliced.dfy, file, axiomNames, doo, batchAuditor, verifyDfyHash),
+    audit(memory, dir, verifySpliced.dfy, file, axiomNames, utf16, doo, batchAuditor, verifyDfyHash),
     isDirect
       ? Promise.resolve<Ran>({ ok: true, status: 0, out: "", stderr: "", files: {} })
       : act(memory, "lsc", ["gen-check", "--backend=dafny", u.unit], path.join(dir, "check"), { ...sources(unitText, u.meaning, unitTextHash), [file]: { text: dfy, key: dfy, sharedKey: dfyHash } }),
-    act(memory, "dafny", [...verifyArgs(selectedSolver.path, doo ? PROOF_LIB_DOO : undefined), file], path.join(dir, "verify"), verifyFiles, { maxCores: cores() }),
+    act(memory, "dafny", [...verifyArgs(selectedSolver.path, utf16, doo ? PROOF_LIB_DOO : undefined), file], path.join(dir, "verify"), verifyFiles, { maxCores: cores() }),
   ]);
   let log = `solver: Z3 ${selectedSolver.version} (${selectedSolver.path})\n${genOut}${integrity.out}${checked.out}`;
   const v = readVerdict(checked.out, verifySpliced.dfy, file, verifySpliced.regions);
@@ -1328,7 +1332,7 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
       return v.exhausted.has(key) || failedLines.size !== 1 || !failedLines.has(line);
     });
     if (toIsolate.length) {
-      const isolated = await verifyAgain(memory, dir, verifySpliced, file, "isolated", new Map(toIsolate.map((def) => [def, (ensures) => [ensures]])), selectedSolver.path, cores(), doo);
+      const isolated = await verifyAgain(memory, dir, verifySpliced, file, "isolated", new Map(toIsolate.map((def) => [def, (ensures) => [ensures]])), selectedSolver.path, utf16, cores(), doo);
       log += `\n---- each definition with a failure, every assertion isolated ----\n${isolated.log}`;
       for (const [k, def] of v.unproved) if (isolated.copied.has(def)) { v.unproved.delete(k); v.exhausted.delete(k); }
       for (const def of isolated.copied) v.failing.delete(def);
@@ -1344,7 +1348,7 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
     const alone = await verifyAgain(memory, dir, verifySpliced, file, "alone", new Map([...v.failing].filter(([def]) => !rests.has(def)).map(([def, failed]) => [def, (ensures) => {
       const first = Math.min(...failed);
       return ensures.filter((l) => l > first && !failed.has(l)).map((l) => [l]);
-    }])), selectedSolver.path, cores(), doo);
+    }])), selectedSolver.path, utf16, cores(), doo);
     if (alone.log) log += `\n---- each postcondition of a definition with a failure, checked on its own ----\n${alone.log}`;
     absorb(v, alone.verdict);
   }

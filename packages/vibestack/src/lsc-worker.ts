@@ -42,6 +42,7 @@ type LscOptions = Record<string, unknown> & {
 interface LscModules {
   extractModule(sourceFile: SourceFileLike, options: LscOptions, validateDependency: (dep: SourceFileLike) => void): unknown;
   resolveModule(raw: unknown): unknown;
+  assertNoLiveAliasMutations(resolved: unknown): unknown;
   narrowModule(resolved: unknown): unknown;
   autoHavocModule(narrowed: unknown): unknown;
   transformModuleDafny(typed: unknown): { typesFile?: { decls: unknown[] }; defFile: { decls: unknown[] } };
@@ -67,9 +68,10 @@ const loadLsc = (() => {
     const distDir = path.join(path.dirname(pkgFile), "tools", "dist");
     const loadDist = <T>(name: string) => import(pathToFileURL(path.join(distDir, name)).href) as Promise<T>;
     const tsMorph = createRequire(pkgFile)("ts-morph") as TsMorphModule;
-    const [extract, resolve, narrow, autohavoc, transform, peephole, dafnyEmit, dafnyCommands, config] = await Promise.all([
+    const [extract, resolve, aliases, narrow, autohavoc, transform, peephole, dafnyEmit, dafnyCommands, config] = await Promise.all([
       loadDist<{ extractModule: LscModules["extractModule"] }>("extract.js"),
       loadDist<{ resolveModule: LscModules["resolveModule"] }>("resolve.js"),
+      loadDist<{ assertNoLiveAliasMutations: LscModules["assertNoLiveAliasMutations"] }>("alias-check-pass.js"),
       loadDist<{ narrowModule: LscModules["narrowModule"] }>("narrow.js"),
       loadDist<{ autoHavocModule: LscModules["autoHavocModule"] }>("autohavoc.js"),
       loadDist<{ transformModuleDafny: LscModules["transformModuleDafny"] }>("transform.js"),
@@ -89,6 +91,7 @@ const loadLsc = (() => {
     return {
       extractModule: extract.extractModule,
       resolveModule: resolve.resolveModule,
+      assertNoLiveAliasMutations: aliases.assertNoLiveAliasMutations,
       narrowModule: narrow.narrowModule,
       autoHavocModule: autohavoc.autoHavocModule,
       transformModuleDafny: transform.transformModuleDafny,
@@ -328,13 +331,16 @@ function typedModule(lsc: LscModules, sourceFile: SourceFileLike, options: LscOp
   const validateDependency = stringModelValidator(lsc, sourceFile, options, configPath);
   validateDependency(sourceFile);
   const raw = lsc.extractModule(sourceFile, options, validateDependency);
-  const resolved = lsc.resolveModule(raw);
+  const resolved = lsc.assertNoLiveAliasMutations(lsc.resolveModule(raw));
   return lsc.autoHavocModule(lsc.narrowModule(resolved));
 }
 
 export async function resolvedContracts(file: string, text: string): Promise<unknown> {
   const lsc = await loadLsc();
-  const options = lsc.resolveOptions({ "unread-annotations": "error", "run-log": false, ...lsc.parseFileOptions(text, file) }, file);
+  const options = lsc.resolveOptions({
+    "unread-annotations": "error", "run-log": false, "string-semantics": "javascript-utf16", "dafny-library": "local",
+    ...lsc.parseFileOptions(text, file),
+  }, file);
   const project = new lsc.tsMorph.Project({ useInMemoryFileSystem: true, compilerOptions: {
     strict: true, target: lsc.tsMorph.ScriptTarget.ESNext, lib: ["lib.es2023.d.ts"], types: [], noEmit: true,
   } });

@@ -259,6 +259,26 @@ describe("single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoo
       };
       registerTarget(escapeSwift);
       await expect(emitTargetOwners(root, [spec], models)).rejects.toThrow(/unsafe path/);
+      const config = path.join(root, "vibestack.json");
+      const original = fs.readFileSync(config, "utf8");
+      registerTarget(mockSwift);
+      const moved = emitTargetOwners(root, [spec], models);
+      fs.writeFileSync(config, JSON.stringify({ defaults: { lang: "ts" } }));
+      await expect(moved).rejects.toThrow(/Target ownership changed/);
+      fs.writeFileSync(config, original);
+      const legacy = path.join(root, "ios/gen/old.rs");
+      const swift = path.join(root, "ios/gen/Counter.swift");
+      const previous = fs.readFileSync(swift, "utf8");
+      registerTarget({
+        ...mockSwift,
+        async emitOwner() {
+          await fs.promises.writeFile(legacy, "keep");
+          return { files: [{ path: "Counter.swift", content: "replacement" }] };
+        },
+      });
+      await expect(emitTargetOwners(root, [spec], models)).rejects.toThrow(/Migration required/);
+      expect(fs.readFileSync(legacy, "utf8")).toBe("keep");
+      expect(fs.readFileSync(swift, "utf8")).toBe(previous);
     } finally {
       if (priorSwift) registerTarget(priorSwift);
       else unregisterTarget("swift");
