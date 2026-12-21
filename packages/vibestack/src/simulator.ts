@@ -6,12 +6,12 @@ import type { LookupTable } from "@informalsystems/quint/dist/src/names/base.js"
 import type * as CliCommands from "@informalsystems/quint/dist/src/cliCommands.js";
 import type * as CliHelpers from "@informalsystems/quint/dist/src/cliHelpers.js";
 import type * as CliReporting from "@informalsystems/quint/dist/src/cliReporting.js";
-import type { Builder, EvalFunction } from "@informalsystems/quint/dist/src/runtime/impl/builder.js";
+import type { Builder, EvalFunction, buildExpr as buildQuintExpr } from "@informalsystems/quint/dist/src/runtime/impl/builder.js";
 import type { CachedValue } from "@informalsystems/quint/dist/src/runtime/impl/Context.js";
 import type { Rng } from "@informalsystems/quint/dist/src/rng.js";
 import type { VarStorage } from "@informalsystems/quint/dist/src/runtime/impl/VarStorage.js";
 import type { Evaluator } from "@informalsystems/quint/dist/src/runtime/impl/evaluator.js";
-import type { RuntimeValue } from "@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js";
+import type { RuntimeValue, RuntimeValueLambda as QuintLambdaValue } from "@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js";
 
 async function compactTrace(evaluator: Evaluator, mbt: boolean, batch?: QuintRun, probe = false) {
   const [{ rv, RuntimeValueVariant }, registers, itf] = await Promise.all([
@@ -147,12 +147,69 @@ function pureOperators(program: QuintProgram) {
   return (ex: QuintEx) => expression(ex, new Set());
 }
 
+function distinctExpressionIds(program: QuintProgram) {
+  const ids = new Set<bigint>(), definitions = new Set<bigint>();
+  const fresh = ({ id }: { id: bigint }) => {
+    if (ids.has(id)) return false;
+    ids.add(id);
+    return true;
+  };
+  const visit = (expr: QuintEx): boolean => {
+    if (!fresh(expr)) return false;
+    if (expr.kind === "app") return expr.args.every(visit);
+    if (expr.kind === "lambda") return expr.params.every(fresh) && visit(expr.expr);
+    if (expr.kind === "let") return fresh(expr.opdef) && visit(expr.opdef.expr) && visit(expr.expr);
+    return true;
+  };
+  for (const def of program.table.values()) {
+    if (def.kind === "param" || def.depth || definitions.has(def.id)) continue;
+    definitions.add(def.id);
+    if (!fresh(def) || def.kind === "def" && !visit(def.expr)) return false;
+  }
+  return visit(program.init) && visit(program.step) && visit(program.invariant);
+}
+
+function registerListFold(
+  builder: Builder,
+  expr: Extract<QuintEx, { kind: "app" }>,
+  buildExpr: typeof buildQuintExpr,
+  RuntimeValueLambda: typeof QuintLambdaValue,
+) {
+  if (expr.args.length !== 3 || builder.table.has(expr.id) || builder.memo.has(expr.id)) return;
+  const [input, initial, reducer] = expr.args;
+  const param = input.kind === "app" && input.opcode === "field" && input.args.length === 2 &&
+    input.args[1].kind === "str" && !builder.table.has(input.id) ? input.args[0] : input;
+  if (param.kind !== "name" || builder.table.get(param.id)?.kind !== "param" || reducer.kind !== "lambda" || reducer.params.length !== 2) return;
+  const fallback = buildExpr(builder, expr);
+  const read = buildExpr(builder, input), start = buildExpr(builder, initial), step = buildExpr(builder, reducer);
+  const failure = (result: ReturnType<EvalFunction>) =>
+    result.mapLeft((error) => error.reference === undefined ? { ...error, reference: expr.id } : error);
+  builder.memo.set(expr.id, (ctx) => {
+    const source = read(ctx);
+    if (source.isLeft()) return failure(source);
+    if (!("kind" in source.value) || source.value.kind !== "List") return fallback(ctx);
+    let acc = start(ctx);
+    if (acc.isLeft()) return failure(acc);
+    const lambda = step(ctx);
+    if (lambda.isLeft()) return failure(lambda);
+    const list = source.value.toList();
+    if (!list.size) return acc;
+    if (!(lambda.value instanceof RuntimeValueLambda)) return fallback(ctx);
+    const fold = lambda.value.toArrow();
+    for (const item of list) {
+      acc = fold(ctx, [acc.value, item]);
+      if (acc.isLeft()) return failure(acc);
+    }
+    return acc;
+  });
+}
+
 async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
   const { buildExpr } = await import("@informalsystems/quint/dist/src/runtime/impl/builder.js");
   const builder: Builder = evaluator["builder"];
   if (builder.table !== program.table) throw new Error("Quint evaluator layout changed");
   if ([...program.table.values()].some((d) => d.importedFrom?.kind === "instance")) return;
-  const { rv } = await import("@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js");
+  const { rv, RuntimeValueLambda } = await import("@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js");
   const RecordValue = rv.mkRecord([]).constructor as new (fields: ReturnType<RuntimeValue["toOrderedMap"]>) => RuntimeValue;
   const fields = new Map<string, WeakMap<RuntimeValue, ReturnType<EvalFunction>>>();
   type Recent = { state?: RuntimeValue; second: Map<RuntimeValue, ReturnType<EvalFunction>> };
@@ -209,6 +266,7 @@ async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
       return result;
     });
   };
+  let distinct: boolean | undefined;
   const safe = pureOperators(program);
   const visited = new Set<bigint>();
   const nullaryVariant = (ex: QuintEx) => {
@@ -247,6 +305,7 @@ async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
         return source.map(() => new RecordValue(record.set(key, update.value)));
       });
     }
+    if (updates && expr.opcode === "foldl" && (distinct ??= distinctExpressionIds(program))) registerListFold(builder, expr, buildExpr, RuntimeValueLambda);
     cacheProjection(expr, updates);
     if (!closed || builder.table.has(expr.id) || !["List", "Set", "Tup", "to", "Rec", "variant", "iuminus"].includes(expr.opcode)) return false;
     if (!builder.memo.has(expr.id)) {

@@ -145,8 +145,8 @@
       "sha256": "88844ba2adbc12d8389a95ca49a864ed62c419bc2f3bec3a40e8deb93c826350"
     },
     "packages/vibestack/src/testing/test/quint-runtime.test.ts": {
-      "count": 29,
-      "sha256": "7d721219df858d77037aace1ba5eec96854afea1fbd8babaf052b01cfccd085a"
+      "count": 30,
+      "sha256": "943c504533417568a8bffbfc6de0e4097debba632c5ebde2e61d8825d01a8083"
     },
     "packages/vibestack/src/testing/test/testing.test.ts": {
       "count": 29,
