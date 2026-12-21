@@ -24,6 +24,7 @@ import {
   projectName,
   readTree,
   specCommand,
+  syncCheckCommand,
   STUDIO_ROOT,
   studioCliTarball,
   studioPreview,
@@ -224,6 +225,7 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
       expect(() => devCommand(root)).toThrow(/Migration required/);
       expect(() => buildCommand(root)).toThrow(/Migration required/);
       expect(() => checkRunCommand(root)).toThrow(/Migration required/);
+      expect(() => syncCheckCommand(root)).toThrow(/Migration required/);
       expect(() => specCommand(root, ["check", "--json"])).toThrow(/Migration required/);
       expect(() => planPublish(root, { files: [], origins: [], force: true })).toThrow(/Migration required/);
       await expect(studioPreview(root)).rejects.toThrow(/Migration required/);

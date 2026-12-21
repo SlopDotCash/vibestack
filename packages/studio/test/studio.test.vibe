@@ -40,7 +40,14 @@ effect function client(url: string) {
     get: (route: string, headers: Record<string, string> = {}) => send(HttpClientRequest.get(url + route, { headers })),
     post: (route: string, body: unknown, headers: Record<string, string> = {}) =>
       send(HttpClientRequest.post(`${url}/api/${route}`, { headers: { "content-type": "application/json", ...headers }, body: HttpBody.text(toJson(body), headers["content-type"] ?? "application/json") })),
-    project: effect () => (try send(HttpClientRequest.get(`${url}/api/project`))).body as Snapshot,
+    project: effect () => {
+      const response = try send(HttpClientRequest.get(`${url}/api/project`))
+      try check(() => {
+        assert.equal(response.status, 200, response.text)
+        assert.ok(response.body?.session, "Project response is missing its Studio session")
+      })
+      return response.body as Snapshot
+    },
   }
 }
 
@@ -280,6 +287,18 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     ))
 
     // spec/index.md, "A sign-off is checked again when it ends": what waited for review is recorded, and the check is green.
+    try fs.writeFileString(`${root}/Cargo.toml`, '[package]\nname = "engine"\nversion = "0.1.0"\n')
+    const blocked = try post("accept", {})
+    const inspected = try project()
+    try fs.remove(`${root}/Cargo.toml`)
+    const unchanged = try project()
+    try check(() => {
+      assert.equal(blocked.status, 400)
+      assert.match(blocked.text, /Migration required/)
+      assert.deepStrictEqual(inspected.session, checked.session)
+      assert.deepStrictEqual(unchanged.session, checked.session)
+      assert.equal(unchanged.jobs.accept, undefined)
+    })
     try on(() => page.getByRole("button", { name: /^Review [0-9]+$/ }).click())
     const signed = try issue("Sign off", "signOff", "Sign off", "accept")
     const green = try settled()
@@ -1314,6 +1333,11 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const fs = try FileSystem.FileSystem
     try fs.writeFileString(`${root}/Cargo.toml`, '[package]\nname = "engine"\nversion = "0.1.0"\n')
     const refused = try post("check", {})
+    const refusedSync = try post("agent", { agent: "fake" })
+    try check(() => {
+      assert.equal(refusedSync.status, 400)
+      assert.match(refusedSync.text, /Migration required/)
+    })
     try fs.remove(`${root}/Cargo.toml`)
     const failed = try project()
     try check(() => assert.deepStrictEqual(
@@ -1323,6 +1347,24 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const retry = try post("check", {})
     try check(() => assert.equal(retry.status, 200))
     const afterCheck = try settled()
+    // spec/index.md, "A finished check gives its verdict"
+    const results = [{ stage: "tests", ok: true, summary: "passed", detail: "" }]
+    for (const { code, last } of [
+      { code: 1, last: { ok: false, checks: [], next: "fix setup" } },
+      { code: 1, last: { ok: true, results, next: "all green" } },
+      { code: 0, last: { ok: false, results, next: "failed" } },
+      { code: 0, last: { ok: true, results: [null], next: "all green" } },
+      { code: 0, last: { ok: true, results: [], next: "all green" } },
+    ]) {
+      try fs.writeFileString(`${root}/check-runner.mjs`, `console.log(JSON.stringify(${toJson(last)}))\nprocess.exitCode = ${code}\n`)
+      const status = (try post("check", {})).status
+      try check(() => assert.equal(status, 200))
+      const stopped = try until(project, (s) => s.jobs.check?.status !== "running", (s) => s.jobs)
+      try check(() => assert.deepStrictEqual(
+        [stopped.session.job, stopped.session.verdict, stopped.jobs.check?.status, stopped.check?.ok],
+        ["Idle", "Failing", "failed", false],
+      ))
+    }
     try post("app", { start: true })
     const afterApp = try until(project, (s) => Boolean(s.app.url), (s) => s.app)
     try post("app", { start: false })

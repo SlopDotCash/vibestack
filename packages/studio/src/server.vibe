@@ -15,7 +15,7 @@ import { promptFor } from "./doc.ts"
 import { Simulator } from "./graph.ts"
 import { proposals } from "./proposal.ts"
 import {
-  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
+  PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles, parseCheckLine, syncCheckCommand,
   planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ParsedCommand, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
 } from "./project.ts"
 import {
@@ -251,18 +251,28 @@ function appendAppLog(log: string[], line: string) {
 const sseFrame = (event: string, data: unknown) => `event: ${event}\ndata: ${stringifyJson(data)}\n\n`
 const viewJobs = (jobs: Partial<Record<Kind, Job>>): Partial<Record<Kind, JobView>> =>
   Object.fromEntries(Object.entries(jobs).map(([kind, { fiber: _fiber, ...j }]) => [kind, { ...j, log: [...j.log] }]))
-const parseJsonLine = (text: string): any => { try { return JSON.parse(text) } catch { return undefined } }
 
-function finishCheckResult(found: Check | undefined, custom: boolean, now: Check, job: Job, signOff: boolean): { check?: Check; verdict: Verdict } {
-  if (found?.next !== undefined) {
-    const finished: Check = { results: found.results, ok: found.ok, next: found.next, finished: Date.now() }
-    appendLog(job, found.next)
-    const verdict = verdictOf(finished.results, { signOff })
+function stageLine(now: Check, text: string): string | undefined {
+  const result = parseCheckLine(text)
+  if (!result || !("stage" in result)) return result ? undefined : text
+  now.results.push(result)
+  return `${result.stage === "skipped" ? "-" : result.ok ? "✓" : "✗"} ${result.stage} ${result.summary}`
+}
+
+function finishCheckResult(out: string, custom: boolean, now: Check, job: Job, signOff: boolean): { check?: Check; verdict: Verdict } {
+  const found = parseCheckLine(out)
+  if (found && "results" in found && found.next !== undefined) {
+    const stages = verdictOf(found.results, { signOff })
+    const verdict = stages === "Green" && (!found.ok || job.status !== "passed") ? "Failing" : stages
+    const next = verdict === "Failing" && found.next === "all green" ? "Check failed. Inspect the command output." : found.next
+    const finished: Check = { results: found.results, ok: verdict === "Green", next, finished: Date.now() }
+    appendLog(job, next)
     job.status = verdict === "Failing" ? "failed" : "passed"
     return { check: finished, verdict }
   }
   if (custom) {
-    const passed = job.status === "passed"
+    const passed = job.status === "passed" && found?.ok !== false && now.results.every((r) => r.ok)
+    if (!passed) job.status = "failed"
     const summary = passed ? "passed" : "failed"
     return {
       check: {
@@ -554,13 +564,8 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
       throw e
     }
     const { command: checkCmd, custom } = prepared
-    try run("check", "check", checkCmd, undefined, (text) => {
-      const result = parseJsonLine(text)
-      if (!result?.stage) return result ? undefined : text
-      now.results.push(result)
-      return `${result.stage === "skipped" ? "-" : result.ok ? "✓" : "✗"} ${result.stage} ${result.summary}`
-    }, (job, out) => effect {
-      const done = finishCheckResult(parseJsonLine(out), custom, now, job, signsOff(root))
+    try run("check", "check", checkCmd, undefined, (text) => stageLine(now, text), (job, out) => effect {
+      const done = finishCheckResult(out, custom, now, job, signsOff(root))
       if (done.check) check = done.check
       try act({ type: "checked", verdict: done.verdict })
     })
@@ -594,7 +599,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
   effect function sync(name: unknown) {
     const agent = typeof name === "string" && Object.hasOwn(agents, name) ? agents[name] : undefined
     if (!agent) throw new Refused({ status: 400, message: `no agent ${String(name)}` })
-    const check = checkCommand(root)
+    const check = syncCheckCommand(root)
     const prompt = promptFor(readManifest(root), { check })
     const signOff = { signOff: signsOff(root) }
     const owned = ownedFiles(root, signOff)
@@ -647,13 +652,15 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
       case "/api/agent":
         try sync(body.agent)
         return {}
-      case "/api/accept":
+      case "/api/accept": {
+        const command = specCommand(root, ["accept"])
         try act({ type: "signOff" })
-        try run("accept", "sign-off", specCommand(root, ["accept"]), undefined, (l) => l, () => effect {
+        try run("accept", "sign-off", command, undefined, (l) => l, () => effect {
           try act({ type: "signedOff" })
           try runCheck()
         })
         return {}
+      }
       case "/api/stop": {
         try act({ type: "stop" })
         // A stopped job's end was already stepped (spec/index.md, "A running job can be stopped, and then nothing is known of its result").

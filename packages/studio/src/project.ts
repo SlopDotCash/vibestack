@@ -55,8 +55,7 @@ export interface SpecCommandOptions {
  * 4. Global `vibestack` on `PATH` (for standalone non-Node repos)
  * 5. Fallback `pnpm dlx --package=<GitHub Release tarball> vibestack`
  */
-export const specCommand = trusted(function specCommand(root: string, args: string[], options?: SpecCommandOptions): [string, string[]] {
-  requireSupportedProject(root);
+const resolveSpecCommand = trusted(function resolveSpecCommand(root: string, args: string[], options?: SpecCommandOptions): [string, string[]] {
   for (const binName of [SPEC_BIN, VIBESTACK_BIN]) {
     const localBin = path.join(root, "node_modules", ".bin", binName);
     if (fs.existsSync(localBin)) return [localBin, args];
@@ -92,6 +91,11 @@ export const specCommand = trusted(function specCommand(root: string, args: stri
   if (globalBin) return [globalBin, args];
 
   return ["pnpm", ["dlx", `--package=${studioCliTarball(STUDIO_ROOT)}`, "vibestack", ...args]];
+}, [Error]);
+
+export const specCommand = trusted(function specCommand(root: string, args: string[], options?: SpecCommandOptions): [string, string[]] {
+  requireSupportedProject(root);
+  return resolveSpecCommand(root, args, options);
 }, [Error]);
 
 /** @throws {never} */
@@ -380,7 +384,7 @@ export const checkRunCommand = trusted(function checkRunCommand(root: string, fr
     const parsed = parseCommandString(configured);
     if (parsed) return { command: parsed, custom: true };
   }
-  const [command, args] = specCommand(root, frozen ? ["check", "--json", "--frozen"] : ["check", "--json"]);
+  const [command, args] = resolveSpecCommand(root, frozen ? ["check", "--json", "--frozen"] : ["check", "--json"]);
   return { command: { command, args, env: {} }, custom: false };
 }, [Error]);
 
@@ -426,9 +430,14 @@ export const checkCommand = trusted(function checkCommand(root: string): string 
   const hasSpecBin = fs.existsSync(path.join(root, "node_modules", ".bin", SPEC_BIN)) || !scripts.check?.startsWith("spec ");
   if (scripts.check && hasSpecBin) return "pnpm check";
   if (!fs.existsSync(path.join(root, "package.json"))) return "vibestack check";
-  const [program, args] = specCommand(root, ["check"]);
+  const [program, args] = resolveSpecCommand(root, ["check"]);
   const shown = program === NODE ? "node" : program;
   return [shown, ...args.map((arg) => (path.isAbsolute(arg) ? path.relative(root, arg) : arg))].join(" ");
+}, [Error]);
+
+export const syncCheckCommand = trusted(function syncCheckCommand(root: string): string {
+  requireSupportedProject(root);
+  return checkCommand(root);
 }, [Error]);
 
 /**
@@ -919,6 +928,30 @@ export const componentsOf = trusted(function componentsOf(root: string): Compone
 export interface JobView { label: string; status: "running" | "passed" | "failed" | "stopped"; started: number; finished?: number; log: string[] }
 /** The last check's results as they arrive; once it finished, its whole report and when. */
 export interface Check { results: Result[]; ok?: boolean; next?: string; finished?: number }
+
+const isStage = (input: unknown): input is Result => {
+  if (!input || typeof input !== "object") return false;
+  const r = input as Partial<Result>;
+  return typeof r.ok === "boolean" && typeof r.stage === "string" && typeof r.detail === "string" && typeof r.summary === "string"
+    && (r.where === undefined || typeof r.where === "string")
+    && (r.rules === undefined || (Array.isArray(r.rules) && r.rules.every((rule) => typeof rule?.file === "string" && typeof rule.key === "string")));
+};
+
+export const parseCheckLine = trusted(function parseCheckLine(text: string): Result | Check | undefined {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return; }
+  if (!parsed || typeof parsed !== "object") return;
+  if ("results" in parsed || "next" in parsed) {
+    const raw = parsed as Partial<Check>;
+    if (typeof raw.next === "string" && typeof raw.ok === "boolean" && Array.isArray(raw.results) && raw.results.length && raw.results.every(isStage)) {
+      return { ok: raw.ok, results: raw.results, next: raw.next };
+    }
+    return { ok: false, results: [] };
+  }
+  if (isStage(parsed)) return parsed;
+  if ("stage" in parsed || ("ok" in parsed && parsed.ok === false)) return { ok: false, results: [] };
+}, []);
+
 /** Everything the page (./page/) shows for a project, as ./server.vibe answers `GET /api/project`. */
 export interface Snapshot {
   project: { id: string; name: string; root: string };
