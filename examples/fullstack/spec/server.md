@@ -16,21 +16,21 @@ Each entry of the log records the client, the number, the edit the request
 carried and whether it was accepted, so that a later request with the same
 number can be told apart from a retry.
 
-```quint
-import todo.* from "./todo"
+```rules
+Use all of todo from "./todo".
 
-type Answered = { client: str, seq: int, op: Op, ok: bool }
-type Server = {
-  todos: List[Todo],
-  version: int,
-  log: List[Answered],
-}
+Record Answered has client of string, seq of integer, op of Op, ok of boolean.
+Kind Server means {
+  todos of List[Todo],
+  version of integer,
+  log of List[Answered],
+}.
 ```
 
 ### A new server has an empty list at version 0
 
-```quint
-pure val initial: Server = { todos: List(), version: 0, log: List() }
+```rules
+Value initial of Server equals { todos set to List(), version set to 0, log set to List() }.
 ```
 
 ### What the simulator tries
@@ -39,15 +39,15 @@ Two clients, the first three sequence numbers of each, and an edit of every
 kind: the creation of either of two to-dos, the second without a title and so
 always refused, and each other kind on the first.
 
-```quint
-pure val clientValues = Set("a", "b")
-pure val seqValues = Set(1, 2, 3)
-pure val opValues =
-  Set(Create({ id: "x", title: "milk" }))
-    .union(Set(Create({ id: "y", title: "" })))
-    .union(Set(SetDone({ id: "x", done: true })))
-    .union(Set(Rename({ id: "x", title: "eggs" })))
-    .union(Set(Remove({ id: "x" })))
+```rules
+Value clientValues equals Set("a", "b").
+Value seqValues equals Set(1, 2, 3).
+Value opValues equals
+  Set(Create({ id set to "x", title set to "milk" }))
+    .union(Set(Create({ id set to "y", title set to "" })))
+    .union(Set(SetDone({ id set to "x", done set to true })))
+    .union(Set(Rename({ id set to "x", title set to "eggs" })))
+    .union(Set(Remove({ id set to "x" }))).
 ```
 
 ## Story: Change the list over HTTP
@@ -63,12 +63,12 @@ it carries the edit the log records for its client and number: the shell
 answers it as accepted only if that edit was accepted, and refuses a request
 that reuses a number for a different edit.
 
-```quint
-pure def answered(s: Server, client: str, seq: int): bool =
-  s.log.some(h => h.client == client and h.seq == seq)
+```rules
+Check answered(s of Server, client of string, seq of integer) when
+  s.log.some(h gives h.client is client and h.seq is seq).
 
-pure def acceptedAs(s: Server, client: str, seq: int, op: Op): bool =
-  s.log.some(h => h.client == client and h.seq == seq and h.ok and h.op == op)
+Check acceptedAs(s of Server, client of string, seq of integer, op of Op) when
+  s.log.some(h gives h.client is client and h.seq is seq and h.ok and h.op is op).
 ```
 
 ### A new request whose edit makes sense is applied, raising the version by one
@@ -76,21 +76,21 @@ pure def acceptedAs(s: Server, client: str, seq: int, op: Op): bool =
 New means the log holds no request with its client and number. The request is
 logged as accepted, with its edit.
 
-```quint
-pure def allows(s: Server, client: str, seq: int, op: Op): bool =
-  not(answered(s, client, seq)) and opAllowed(s.todos, op)
+```rules
+Check allows(s of Server, client of string, seq of integer, op of Op) when
+  not(answered(s, client, seq)) and opAllowed(s.todos, op).
 
-pure def commit(client: str, s: Server, seq: int, op: Op): Server =
-  { todos: applyOp(s.todos, op), version: s.version + 1, log: s.log.append({ client: client, seq: seq, op: op, ok: true }) }
+Compute commit(client of string, s of Server, seq of integer, op of Op) returning Server using
+  { todos set to applyOp(s.todos, op), version set to s.version plus 1, log set to s.log.append({ client set to client, seq set to seq, op set to op, ok set to true }) }.
 ```
 
 ### A new request whose edit does not make sense is refused, which is logged with its edit and changes nothing else
 
 Such as ticking off a to-do another client has just removed.
 
-```quint
-pure def refusal(client: str, s: Server, seq: int, op: Op): Server =
-  { ...s, log: s.log.append({ client: client, seq: seq, op: op, ok: false }) }
+```rules
+Compute refusal(client of string, s of Server, seq of integer, op of Op) returning Server using
+  { copy of s, log set to s.log.append({ client set to client, seq set to seq, op set to op, ok set to false }) }.
 ```
 
 ### Every new request is answered by applying its edit if it makes sense and refusing it if not
@@ -99,10 +99,10 @@ The edit and the list alone decide which: a client cannot ask for refusal.
 A request the log already holds is not taken again; the shell answers it from
 the log.
 
-```quint
-pure def canRequest(s: Server, client: str, seq: int): bool = not(answered(s, client, seq))
-pure def request(s: Server, client: str, seq: int, op: Op): Server =
-  if (allows(s, client, seq, op)) commit(client, s, seq, op) else refusal(client, s, seq, op)
+```rules
+Check canRequest(s of Server, client of string, seq of integer) when not(answered(s, client, seq)).
+Compute request(s of Server, client of string, seq of integer, op of Op) returning Server using
+  if (allows(s, client, seq, op)) commit(client, s, seq, op) else refusal(client, s, seq, op).
 ```
 
 ### The version counts the changes
@@ -110,24 +110,24 @@ pure def request(s: Server, client: str, seq: int, op: Op): Server =
 A change here means one accepted edit, including setting a field to its
 current value. Refused requests and retries do not increment the version.
 
-```quint
-pure def alwaysTheVersionCountsTheChanges(s: Server): bool =
-  s.version == s.log.select(h => h.ok).length()
+```rules
+Check alwaysTheVersionCountsTheChanges(s of Server) when
+  s.version is s.log.select(h gives h.ok).length().
 ```
 
 ### No request is answered twice
 
-```quint
-pure def alwaysNoRequestIsAnsweredTwice(s: Server): bool =
-  s.log.every(a => s.log.select(b => b.client == a.client and b.seq == a.seq).length() == 1)
+```rules
+Check alwaysNoRequestIsAnsweredTwice(s of Server) when
+  s.log.every(a gives s.log.select(b gives b.client is a.client and b.seq is a.seq).length() is 1).
 ```
 
 ### Each request is logged once and raises the version by at most one
 
-```quint
-pure def stepEachRequestRaisesTheVersionByAtMostOne(before: Server, after: Server): bool =
-  after.log.length() == before.log.length() + 1
-    and (after.version == before.version or after.version == before.version + 1)
+```rules
+Check stepEachRequestRaisesTheVersionByAtMostOne(before of Server, after of Server) when
+  after.log.length() is before.log.length() plus 1
+    and (after.version is before.version or after.version is before.version plus 1).
 ```
 
 ### Two clients can both change the list, and a server that has accepted a change can also hold a refusal
@@ -135,11 +135,11 @@ pure def stepEachRequestRaisesTheVersionByAtMostOne(before: Server, after: Serve
 The refusal is asked of a server that has also accepted an edit, before or
 after it, so that it is not witnessed by a server that only ever refuses.
 
-```quint
-pure def sometimesTwoClientsChangedIt(s: Server): bool =
-  s.log.some(h => h.client == "a" and h.ok) and s.log.some(h => h.client == "b" and h.ok)
+```rules
+Check sometimesTwoClientsChangedIt(s of Server) when
+  s.log.some(h gives h.client is "a" and h.ok) and s.log.some(h gives h.client is "b" and h.ok).
 
-pure def sometimesARefusal(s: Server): bool = s.log.some(h => not(h.ok)) and s.version >= 1
+Check sometimesARefusal(s of Server) when s.log.some(h gives not(h.ok)) and s.version is at least 1.
 ```
 
 ## Story: A to-do keeps its id for ever
@@ -150,22 +150,22 @@ pure def sometimesARefusal(s: Server): bool = s.log.some(h => not(h.ok)) and s.v
 
 ### No two to-dos share an id
 
-```quint
-pure def alwaysIdsAreUnique(s: Server): bool =
-  s.todos.every(t => s.todos.select(u => u.id == t.id).length() == 1)
+```rules
+Check alwaysIdsAreUnique(s of Server) when
+  s.todos.every(t gives s.todos.select(u gives u.id is t.id).length() is 1).
 ```
 
 ### A to-do is never taken out of the list, and a removed one stays removed
 
-```quint
-pure def stepNoToDoIsForgotten(before: Server, after: Server): bool =
-  before.todos.every(t => after.todos.some(u => u.id == t.id and (u.deleted or not(t.deleted))))
+```rules
+Check stepNoToDoIsForgotten(before of Server, after of Server) when
+  before.todos.every(t gives after.todos.some(u gives u.id is t.id and (u.deleted or not(t.deleted)))).
 ```
 
 ### A to-do can be removed, leaving a tombstone
 
-```quint
-pure def sometimesATombstone(s: Server): bool = s.todos.some(t => t.deleted)
+```rules
+Check sometimesATombstone(s of Server) when s.todos.some(t gives t.deleted).
 ```
 
 ## Story: Reach the server over HTTP
@@ -176,14 +176,14 @@ pure def sometimesATombstone(s: Server): bool = s.todos.some(t => t.deleted)
 
 ### Each change to the list is posted to one address
 
-```quint
-import endpoint.* from "./kinds/endpoint"
-pure val eventsRoute: Endpoint = { method: Post, path: "/api/events", does: "request", as: "", machine: reflected }
+```rules
+Use all of endpoint from "./kinds/endpoint".
+Value eventsRoute of Endpoint equals { method set to Post, path set to "/api/events", does set to "request", as set to "", machine set to reflected }.
 ```
 
 ### The list is read, and followed as it changes, at addresses of their own
 
-```quint
-pure val snapshotRoute: Endpoint = { method: Get, path: "/api/snapshot", does: "", as: "", machine: reflected }
-pure val streamRoute: Endpoint = { method: Get, path: "/api/stream", does: "", as: "", machine: reflected }
+```rules
+Value snapshotRoute of Endpoint equals { method set to Get, path set to "/api/snapshot", does set to "", as set to "", machine set to reflected }.
+Value streamRoute of Endpoint equals { method set to Get, path set to "/api/stream", does set to "", as set to "", machine set to reflected }.
 ```

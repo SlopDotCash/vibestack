@@ -464,7 +464,7 @@ export function storyLinkProblems(root: string, stories: readonly QaStory[], mar
     problems.push(message);
   };
   const byId = new Map(stories.map((story) => [story.id, story]));
-  for (const { file, line, id, quint } of markup.bindings) {
+  for (const { file, line, id, quint, dispatch } of markup.bindings) {
     const story = byId.get(id);
     const at = file + ":" + line;
     if (!story) {
@@ -473,6 +473,8 @@ export function storyLinkProblems(root: string, stories: readonly QaStory[], mar
     }
     if (quint !== undefined && !story.rules.some((rule) => rule.defs.includes(quint))) {
       report(id, at + " data-quint " + JSON.stringify(quint) + " is not defined under " + id + ". Choose " + story.rules.flatMap((rule) => rule.defs).join(", "));
+    } else if (dispatch !== undefined && dispatch !== quint) {
+      report(id, at + " dispatches " + JSON.stringify(dispatch) + " but " + (quint ? "data-quint names " + JSON.stringify(quint) : "data-quint is missing") + ". Match the event and the action under " + id);
     }
   }
   for (const story of stories) {

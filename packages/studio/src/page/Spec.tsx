@@ -13,8 +13,9 @@ import {
   reviewCount, reviewOf, ruleBodyVisible, ruleChanged, setAllStoriesOpen, setDragging, setView, soleHeading, specLabel,
   storyChanged, stripQuote, structureVersion, takeTheirs, toggle, toggleRuleBody, ui, useStudioSelector, type EditableItem, type Working,
 } from "./studio.ts";
+import { describeRules, ruleTokens } from "../../../vibestack/src/formal-rules.ts";
 import { RuleProposal } from "./RuleProposal.tsx";
-import { Code, Dot, Icon, IconButton, InlineMarkdown, Markdown, Quint, Tooltip, type Mark } from "./text.tsx";
+import { Code, Dot, Icon, IconButton, InlineMarkdown, Markdown, Tooltip, type Mark } from "./text.tsx";
 import type { Result } from "../../../vibestack/src/pipeline.ts";
 
 type Drop = "before" | "after" | "into" | null;
@@ -336,6 +337,27 @@ const StoryCard = memo(function StoryCard({ spec, was: _was, stories, story, s, 
   );
 });
 
+const tokenStyles = {
+  verb: "font-semibold text-primary",
+  noun: "font-semibold text-foreground",
+  literal: "text-ok",
+  operator: "text-muted-foreground",
+  identifier: "text-foreground",
+  plain: "",
+};
+
+const Reading = memo(function Reading({ source, legacy, related }: { source: string; legacy: boolean; related: RuleMeta["related"] }) {
+  if (legacy) {
+    try { source = describeRules(source.split("\n"), "spec", 1).join("\n"); }
+    catch { return <p className="text-sm text-muted-foreground">This legacy expression needs a manual translation. Edit the source to inspect it.</p>; }
+  }
+  const names = new Map(related?.flatMap((r) => r.names.map((name) => [name, r.key] as const)));
+  return <div aria-label="Formal English" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap">
+    {ruleTokens(source).map(({ text, at, kind }) => kind === "plain" ? text :
+      <span key={at} data-term={kind} title={names.get(text)} className={tokenStyles[kind]}>{text}</span>)}
+  </div>;
+});
+
 const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey, ruleMeta }: { spec: Working; was: Outline; story: Story; rule: Rule; r: number; byKey: Map<string, Result[]>; ruleMeta: RuleMeta | undefined }) {
   const id = ui(spec.file, rule.id);
   const key = ruleKey(story.title, rule.title);
@@ -350,7 +372,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
   const items = useMemo(() => {
     const seen = new Map<string, number>();
     return itemsOf(rule.body).map((item) => {
-      const base = `${item.quint ? "q" : "p"}:${item.text}`;
+      const base = `${item.language ?? (item.quint ? "q" : "p")}:${item.text}`;
       const count = seen.get(base) ?? 0;
       seen.set(base, count + 1);
       return { ...item, key: count === 0 ? base : `${base}#${count}` };
@@ -397,7 +419,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
           </button>
         )}
         {!items.some((i) => i.quint) && (
-          <Tooltip label="No Quint block yet"><span role="img" aria-label="no Quint" className="font-mono text-xs text-warn">∅</span></Tooltip>
+          <Tooltip label="No formal rule yet"><span role="img" aria-label="no formal rule" className="font-mono text-xs text-warn">∅</span></Tooltip>
         )}
         {mark && <Dot mark={mark} label={label} />}
         <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-card pl-1.5 opacity-0 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100">
@@ -409,7 +431,16 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
 
       {Boolean(visibleItems.length > 0 || review || fails?.length || (showBody && ruleMeta?.components.length)) && (
         <div data-body className="flex flex-col gap-2 px-3 pb-3 pl-9">
-          {visibleItems.map((i) => (i.quint ? <Quint key={i.key} code={i.text} /> : <Markdown key={i.key} text={i.text} file={spec.file} className="text-sm text-muted-foreground" />))}
+          {visibleItems.map((i) => (i.quint ? <Reading key={i.key} source={i.text} legacy={!i.language} related={ruleMeta?.related} /> : <Markdown key={i.key} text={i.text} file={spec.file} className="text-sm text-muted-foreground" />))}
+          {showBody && ruleMeta?.related?.length ? <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span>Uses</span>
+            {ruleMeta.related.map((target) => (
+              <button key={nodeId(target.file, target.key)} type="button" className={cn(focusRing, "rounded-sm bg-muted px-1.5 py-1 hover:text-primary")}
+                title={target.file + " · " + target.key} onClick={() => reveal(target.file, target.key)}>
+                {target.names.map((n) => n.replace("::", "'s ")).join(", ")}
+              </button>
+            ))}
+          </div> : null}
           {showBody && formal && <RuleProposal key={spec.file + formal[1]} spec={spec} id={formal[1]} projection={formal[2] === "2"} />}
           {showBody && ruleMeta && ruleMeta.components.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
@@ -435,7 +466,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
 function RuleEditor({ id, rule, role }: { id: string; rule: Rule; role: RuleRole | undefined }) {
   const fallback = useMemo<EditableItem[]>(() => {
     const parsed = itemsOf(rule.body);
-    return parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text)) : [makeEditableItem(false, "")];
+    return parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text, item.language)) : [makeEditableItem(false, "")];
   }, [rule.body]);
   const items = S.items.get(id) ?? fallback;
   const set = (next: EditableItem[]) => { S.items.set(id, next); editRule(id, rule.title, next); redraw(); };
@@ -453,7 +484,7 @@ function RuleEditor({ id, rule, role }: { id: string; rule: Rule; role: RuleRole
         <div key={item.key} className={item.quint ? "overflow-hidden rounded-md border border-border bg-muted" : "group relative flex flex-col gap-1"}>
           {item.quint ? (
             <div className="flex items-center justify-between border-b border-border px-2.5 py-0.5 text-xs text-muted-foreground">
-              <span className="font-mono">Quint</span>
+              <span className="font-mono">{item.language ? "Formal English" : "Legacy source"}</span>
               <div className="flex items-center gap-0.5">
                 {k > 0 && <IconButton name="up" label="Move up" onClick={() => set([...items.slice(0, k - 1), item, items[k - 1], ...items.slice(k + 1)])} />}
                 <IconButton name="close" label="Remove block" align="right" danger onClick={() => set(items.filter((_, i) => i !== k))} />
@@ -465,13 +496,13 @@ function RuleEditor({ id, rule, role }: { id: string; rule: Rule; role: RuleRole
               {items.length > 1 && <IconButton name="close" label="Remove block" align="right" danger onClick={() => set(items.filter((_, i) => i !== k))} />}
             </div>
           )}
-          <TextBox value={item.text} code={item.quint} label={item.quint ? "Quint" : "Prose"} placeholder={item.quint ? "pure def …" : "Prose (optional)"}
+          <TextBox value={item.text} code={item.quint} label={item.language ? "Formal English" : item.quint ? "Legacy source" : "Prose"} placeholder={item.language ? "Check … when …." : item.quint ? "" : "Prose (optional)"}
             onChange={(v) => set(items.map((x, i) => (i === k ? { ...x, text: v } : x)))} />
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2 text-xs text-muted-foreground">
         <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => set([...items, makeEditableItem(false, "")])}><Icon name="plus" className="size-3.5" />Prose</Button>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => { set([...items, makeEditableItem(true, "")]); focusLater(`[data-uid="${cssEscape(id)}"] textarea[aria-label="Quint"]:last-of-type`); }}><Icon name="plus" className="size-3.5" />Quint</Button>
+        <Button data-story='spec/outline.md, "Story: Group rules under stories"' data-quint="editRule" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={items.some((i) => i.quint && i.language !== "rules")} onClick={() => { set([...items, makeEditableItem(true, "", "rules")]); focusLater(`[data-uid="${cssEscape(id)}"] textarea[aria-label="Formal English"]:last-of-type`); }}><Icon name="plus" className="size-3.5" />Rule</Button>
         <MoveMenu id={id} kind="rule" />
         <span className="flex-1" />
         <IconButton data-story='spec/outline.md, "Story: Group rules under stories"' data-quint="removeRule" name="trash" label="Delete rule" align="right" danger onClick={() => removeNode(id)} />

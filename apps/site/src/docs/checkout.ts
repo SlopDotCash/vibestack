@@ -125,8 +125,8 @@ export function checkoutReference(repository: string, revision: string, watch?: 
   need(read(order + "/gen/index.qnt").includes(requirement.quint), "lowered Quint");
   const story = one(discoverStories(root, { specs }).filter((s) => s.id === spec.file + ", " + JSON.stringify(rule.story)), "story");
   const { roles, dispatch, signedIn, sent } = roleOrigin(root);
-  const line = lineOf(spec.file, /^type Role\s*=/);
-  const role = read(order + "/" + spec.file).split("\n")[line - 1];
+  const [role, line] = one(spec.tangled.split("\n").flatMap((text, index) =>
+    /^type Role\s*=/.test(text) ? [[text, index + 1] as const] : []), "role declaration");
   need(role === "type Role = " + roles.join(" | ") && formal.actor.domain.kind === "enum" && formal.actor.domain.variants.join("|") === roles.join("|"), "role variants");
   const sections: CheckoutSection[] = [];
   const add = (id: string, title: string, text: string, source: CheckoutSource, ...related: string[]) => {

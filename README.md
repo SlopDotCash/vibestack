@@ -60,8 +60,9 @@ You describe the behavior in English. With a state record in place,
 [`vibestack propose`](SPEC.md#drafting-a-rule-from-english) can ask a local
 model for a controlled English action or check an offline reply. Vibestack
 compiles the controlled rule to Quint and reads the typed action back into
-canonical English. Compare that reading with your requirement before you
-save the rule. `vibestack review --project` repeats the comparison offline.
+canonical English. Compare that reading with your requirement. A complete
+draft for the saved words can be written with `--apply <confirmation>`.
+That preserves the original prose and leaves approval to the normal check. `vibestack review --project` repeats the comparison offline.
 
 The round trip checks the supported formal grammar. The meaning of your
 original prose still needs human review. Ordinary generation and checks
@@ -72,13 +73,14 @@ runs the machine, test the shell and report which properties were proved.
 
 ```mermaid
 flowchart LR
-  you(["You: stories"]) --> spec["spec/**/*.md<br/>stories · rules · Quint"]
-  spec -- generate --> gen["gen/<br/>TypeScript core · Effect adapter"]
+  you(["You: stories"]) --> spec["spec/**/*.md<br/>stories · formal rules"]
+  spec -- compile --> model["Quint model"]
+  model -- generate --> gen["gen/<br/>TypeScript core · Effect adapter"]
   gen --> shell["src/*.vibe<br/>VibeLang shell"]
   gen --> ui["src/*.tsx<br/>React interface"]
   shell --> tests["test/<br/>journeys · conformance"]
   ui --> tests
-  spec -. simulate .-> sim([counterexample or witness])
+  model -. simulate .-> sim([counterexample or witness])
   gen -. "Dafny + LemmaScript" .-> proof([proof for all states and inputs])
   tests -. "pnpm check" .-> review(["review, recorded by the check"])
 ```
@@ -88,9 +90,10 @@ flowchart LR
    not need the whole amount at once."
 2. **Rules.** Each story gets rules, one checkable sentence each: "A payment
    never exceeds the balance."
-3. **Model.** Under each rule, a few lines of [Quint](https://quint-lang.org)
-   say the same thing formally: the state, the events that change it, and when
-   each one is allowed.
+3. **Model.** Write [controlled English](SPEC.md#writing-a-rule-in-controlled-english)
+   under each heading. The compiler generates and checks the [Quint](https://quint-lang.org)
+   model for the state, events and their guards. Studio shows the formal
+   reading and the definitions it uses.
 4. **Generated machine.** `pnpm gen` writes `gen/` from the model: a TypeScript
    state machine, an Effect `Machine` service and React hooks. Nobody edits it.
 5. **App.** Code in `src/` does what a model cannot: storage, HTTP, the
@@ -317,6 +320,33 @@ set `"signOff": true` there to keep signing off each review.
 
 ### Check an older project before upgrading
 
+#### Moving to 0.7.0
+
+Keep the CLI, Studio and creator on the same release. Before changing
+versions, record a frozen check and `pnpm exec vibestack qa trace --json`,
+including unresolved reviews, unproved obligations, action counts, skipped
+cases and supported owners. Save a restorable copy including local changes.
+
+| Starting point | First checkpoint | Before adopting the new source format |
+|---|---|---|
+| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.0. |
+| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.0 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
+
+The syntax migration is optional. Run `pnpm exec vibestack english spec/index.md`
+from the project root, writing the output to a separate file outside
+`spec/`. Never redirect over the input. Check the exit status before
+replacing a file. Repeat for each module. Keep unsupported blocks as
+legacy source until their exact meaning can be expressed. Run `pnpm gen`,
+`pnpm check --frozen`, application tests, `pnpm exec vibestack qa run --changed`
+and a fresh trace. Compare the same definition names, contract outcomes,
+links, replay results and proof coverage with the baseline. Verify story
+controls against the live app and prototype. Check that documentation
+retains both TSX and VibeLang pages and working source links. Investigate
+every missing check or new review. A format conversion alone should not
+change a rule's generated body. Follow the rollback procedure below if it does.
+
+#### Preflight and rollback
+
 Save a restorable copy of the whole project, including ignored and untracked
 files, lockfiles, proof records, hooks and agent settings. Preserve file modes
 and links. Try the migration in a disposable copy first. With Node 26 and a
@@ -382,7 +412,8 @@ Preserve existing witnesses, driver observations and proof records. The bundled 
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
 | `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | After [preflight](#check-an-older-project-before-upgrading), initializes an existing repository (including non-Node Foundry, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
 | `pnpm exec vibestack review <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag>\|--project\|--reject\|--cancel [--rebase\|--apply <confirmation>] [--components <names>] [--port <n>] [--json]` | [Review a change](SPEC.md#reviewing-a-proposal) with its source, contracts and examples. Read back either version or apply a confirmed edit without signing off. |
-| `pnpm exec vibestack propose <spec> <rule.id\|story / rule> --request\|--offline <reply.json>\|--local <model:tag> [--components <names>] [--port <n>] [--json]` | [Draft a prose-only rule](SPEC.md#drafting-a-rule-from-english) or read an edit from stdin. [Inspect a proposed rule](SPEC.md#reviewing-a-proposal) without accepting it or changing files. |
+| `pnpm exec vibestack english <spec>` | Print the selected file with supported legacy declarations converted to rules. Reject a lossy conversion. |
+| `pnpm exec vibestack propose <spec> <rule.id\|story / rule> --request\|--offline <reply.json>\|--local <model:tag> [--components <names>] [--port <n>] [--apply <confirmation>] [--json]` | [Draft a prose-only rule](SPEC.md#drafting-a-rule-from-english) or read an edit from stdin. [Inspect a proposed rule](SPEC.md#reviewing-a-proposal) without accepting it. Only an explicit draft confirmation writes a rule. |
 | `pnpm exec vibestack preflight [<dir>] [--json]` | Check owners, prior contracts, generated files, commands and CI before any upgrade writes. Returns exit code 1 on migration risk. |
 | `pnpm exec vibestack upgrade <version> [--dry-run]` | After [preflight](#check-an-older-project-before-upgrading), upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins (leaving non-Node manifests untouched when no `package.json` or JS target is active) |
 | `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and Z3, the bundled TypeScript Quint evaluator, owner tools and stale worktrees. `--install` sets up Dafny and Z3 and adds Chromium for browser projects. |

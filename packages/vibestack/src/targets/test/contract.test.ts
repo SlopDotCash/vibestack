@@ -109,7 +109,7 @@ describe("bidirectional checked contracts", () => {
 
   it("compares the payment reply record by value in the live guard law and the proof", async () => {
     const draft = { phase: "Sending", principal: 1, ticket: 4, amount: 5, revision: 9 };
-    for (const [result, matches] of [["form", true], ["{ ...form, ticket: form.ticket }", true], ["{ ...form, ticket: ticket }", false]] as const) {
+    for (const [result, matches] of [["form", true], ["{ copy of form, ticket set to form.ticket }", true], ["{ copy of form, ticket set to ticket }", false]] as const) {
       const spec = original.replace("not(currentPayment(form, principal, ticket))) form", "not(currentPayment(form, principal, ticket))) " + result);
       const q = result === "form" ? current : await query(spec);
       const m = q.models.get("index")!;
@@ -217,7 +217,7 @@ describe("bidirectional checked contracts", () => {
 
   it("changes the dependency digest for a different inv implementation at identical signatures", async () => {
     const c = await inspect(current);
-    const modified = await query(original.replace("0 <= o.units and o.units <= maxUnits", "1 <= o.units and o.units <= maxUnits"));
+    const modified = await query(original.replace("0 is at most o.units and o.units is at most maxUnits", "1 is at most o.units and o.units is at most maxUnits"));
     const baseline = { dependencies: c.dependencies, digest: c.digest, roles: c.clauses.map((d) => d.role) };
     await expect(compareContract({ ...modified, baseline })).rejects.toThrow(/changed generated dependencies, including inv/);
     const conditional = await query(original + "\n### A positive opaque bound\n\n\x60\x60\x60quint\nconst ceiling: (int) => int\npure def lawCeiling(n: int): bool = 0 <= ceiling(n)\n\x60\x60\x60\n");

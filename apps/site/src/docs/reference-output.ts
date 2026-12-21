@@ -85,11 +85,12 @@ export function emitReference(
   renderer: Renderer, data: ReferenceManifest, previews: PreviewManifest, rendererKey: string,
 ) {
   localOutput(repo, dist);
-  const { pages, buckets } = referenceDirectory(data);
+  const { pages, buckets, languages } = referenceDirectory(data);
+  if (languages.some(({ declarations }) => !declarations)) throw new Error("Expected TSX and VibeLang declarations");
   const previous = readCache<PageCache>(repo, "pages");
   const cache: PageCache = { pages: {}, outputs: {} };
   const reserved = new Set([checkout]);
-  const stats = { rendered: 0, reused: 0, written: 0, removed: 0, shards: buckets.size };
+  const stats = { rendered: 0, reused: 0, written: 0, removed: 0, shards: buckets.size, languages };
   const common = hash(rendererKey + renderer.renderReference({ ...pages[0], blocks: [] }));
   const reserve = (route: string) => {
     if (!address.test(route) || reserved.has(route.toLowerCase())) throw new Error("Invalid or duplicate reference output " + route);

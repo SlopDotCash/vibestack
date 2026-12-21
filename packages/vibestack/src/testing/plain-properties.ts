@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Oracle } from "../conformance.ts";
 import { profile, type TestProfile } from "./profile.ts";
 
 const mode: TestProfile = (import.meta as ImportMeta & { env?: { MODE?: string } }).env?.MODE === "nightly" ? "nightly" : "normal";
@@ -15,7 +16,11 @@ export interface StandardSchemaLike<Output = unknown> {
   };
 }
 
+type EventField = string | readonly string[];
+
 export interface PlainStoreModule {
+  readonly adapter_rules?: Oracle<unknown, unknown>["adapter_rules"];
+  readonly adapter_fields?: Readonly<Record<string, Readonly<Record<string, EventField>>>>;
   readonly initial: unknown;
   readonly step: (state: any, event: any, by?: any) => any;
   readonly enabled: (state: any, event: any, by?: any) => boolean;
@@ -179,13 +184,30 @@ function collectParsedUnique(candidates: readonly unknown[], parse: (input: unkn
   return found;
 }
 
+function sampleField(type: EventField, n: number): unknown {
+  if (typeof type !== "string") return type[n % type.length];
+  switch (type) {
+    case "string": return n ? String(n) : "";
+    case "bigint": return String(n);
+    case "boolean": return !!n;
+    case "list": case "set": return [];
+    case "map": return {};
+    default: return n;
+  }
+}
+
 function discoverCandidateEvents(store: PlainStoreModule, sampleEvents?: readonly unknown[]): unknown[] {
   const candidates: unknown[] = [...(sampleEvents ?? [])];
-  if (store.admits) {
-    for (const eventType of Object.keys(store.admits)) {
+  const transitions = store.adapter_fields ?? store.adapter_rules?.transitions ?? store.admits;
+  if (transitions) {
+    for (const eventType of Object.keys(transitions)) {
       candidates.push({ type: eventType });
+      const fields = store.adapter_fields?.[eventType];
+      const entries = fields && Object.entries(fields);
+      if (entries?.length === 0) continue;
       for (const n of [0, 1, 2, 5]) {
-        candidates.push({ type: eventType, amount: n }, { type: eventType, value: n }, { type: eventType, delta: n });
+        if (!entries) candidates.push({ type: eventType, amount: n }, { type: eventType, value: n }, { type: eventType, delta: n });
+        else candidates.push({ type: eventType, ...Object.fromEntries(entries.map(([key, type]) => [key, sampleField(type, n)])) });
       }
     }
   }
@@ -347,14 +369,16 @@ export function describeStoreProperties(
       });
     }
 
-    it("inv(step(s, e)) preserves invariants and wire-valid states across reachable transitions", () => {
+    it("inv(step(s, e)) preserves invariants and wire-valid states across reachable transitions", ({ skip }) => {
       if (store.inv) expect(store.inv(store.initial)).toBe(true);
       const events = discoverCandidateEvents(store, options.sampleEvents);
-      if (events.length === 0) return;
+      if (!events.length) return skip("No valid events were sampled. Supply sampleEvents to describeStoreProperties.");
 
       const senders = discoverCandidateSenders(store, options.sampleSenders);
+      if (store.parseSender && !senders.length) return skip("No valid senders were sampled. Supply sampleSenders to describeStoreProperties.");
       const rng = new SeededRng(seed + 53);
       const walks = Math.max(1, Math.min(runs, 100));
+      let applied = 0;
 
       for (let w = 0; w < walks; w += 1) {
         let state = store.initial;
@@ -363,18 +387,22 @@ export function describeStoreProperties(
           const by = senders.length > 0 ? rng.pick(senders) : undefined;
           const isEnabled = store.parseSender ? store.enabled(state, evt, by) : store.enabled(state, evt);
           if (!isEnabled) continue;
-
+          applied++;
+          const type = String((evt as { type: string }).type);
+          const rule = store.adapter_rules?.transitions[type];
+          const at = rule ? store.adapter_rules!.source + ", " + JSON.stringify(rule) + " (" + type + ")" : type;
           const stepped = store.parseSender ? store.step(state, evt, by) : store.step(state, evt);
           const next = unwrapNextState(store, stepped);
-          if (store.inv) expect(store.inv(next)).toBe(true);
+          if (store.inv) expect(store.inv(next), at).toBe(true);
 
           const wired = wireValue(next);
           const reparsed = store.parseState(wired);
-          expect(reparsed).toBeDefined();
-          expect(deepEqual(reparsed, next)).toBe(true);
+          expect(reparsed, at).toBeDefined();
+          expect(deepEqual(reparsed, next), at).toBe(true);
           state = next;
         }
       }
+      if (!applied) skip("No sampled event was enabled. Supply a reachable case to describeStoreProperties.");
     });
   });
 }

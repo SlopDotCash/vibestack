@@ -47,7 +47,8 @@ const string = (item: unknown) => typeof item === "string";
 
 export function validRequirements(items: unknown): items is Requirements {
   return Array.isArray(items) && items.every((spec) => isRecord(spec) && string(spec.file) && string(spec.name)
-    && strings(spec.imports) && Array.isArray(spec.rules) && spec.rules.every((rule) => isRecord(rule) && string(rule.id)
+    && Array.isArray(spec.stories) && spec.stories.every((item) => isRecord(item) && string(item.title))
+    && strings(spec.imports) && Array.isArray(spec.rules) && spec.rules.every((rule) => isRecord(rule) && string(rule.id) && string(rule.key)
       && string(rule.quint) && string(rule.hash) && string(rule.story) && strings(rule.assumptions) && strings(rule.references)));
 }
 

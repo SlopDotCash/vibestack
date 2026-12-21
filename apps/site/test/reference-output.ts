@@ -17,23 +17,26 @@ export async function checkPages(previews: PreviewManifest) {
   mkdirSync(dist, { recursive: true });
   const template = readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
   const file = "src/control.vibe";
+  const ui = "src/Control.tsx";
   const attack = "</script><img src=x onerror=alert(1)>& $\u0026 $1 $' $\u0060 \u2028";
   const revision = previews.revision;
   const declarations: Record<string, Declaration> = {};
   const routes: Record<string, string> = {};
   for (let line = 1; line <= 50; line++) {
     const name = line < 3 ? "Alpha" : "Alpha" + line;
-    const id = file + "#" + line;
+    const source = line === 2 ? ui : file;
+    const id = source + "#" + line;
     const route = routeOf(id);
-    const url = GITHUB_URL + "/blob/" + revision + "/" + file + "#L" + line;
+    const url = GITHUB_URL + "/blob/" + revision + "/" + source + "#L" + line;
     routes[route] = id;
     declarations[id] = { id, route, name, owner: ".", kind: "function", evidence: "unknown",
-      signature: line === 1 ? attack : name, hash: hash(id), source: { file, line, end: line, url },
+      signature: line === 1 ? attack : name, hash: hash(id), source: { file: source, line, end: line, url },
       dependencies: [], tests: [], contracts: [], unknown: [] };
   }
   const data: ReferenceManifest = {
     revision, declarations, routes, redirects: {}, diagnostics: [], tools: { typescript: "", vibelang: "" }, digest: "",
-    files: { [file]: { owner: ".", kind: "source", emissions: {}, exports: {}, hash: hash(file), diagnostics: [] } },
+    files: Object.fromEntries([file, ui].map((source) => [source,
+      { owner: ".", kind: "source", emissions: {}, exports: {}, hash: hash(source), diagnostics: [] }])),
   };
   const run = () => emitReference(root, dist, template, [], { renderReference, prerenderReference }, data, previews, "layout");
   const read = (route: string) => readFileSync(path.join(dist, route + ".html"), "utf8");
@@ -44,8 +47,16 @@ export async function checkPages(previews: PreviewManifest) {
     return referencePayload(route + "/", raw)[0];
   };
   const item = declarations[file + "#1"];
-  expect(run()).toMatchObject({ rendered: 54, reused: 0, written: 55, shards: 1 });
+  const component = declarations[ui + "#2"];
+  delete declarations[component.id];
+  expect(run).toThrow(/TSX and VibeLang/);
+  declarations[component.id] = component;
+  expect(run()).toMatchObject({ rendered: 54, reused: 0, written: 55, shards: 1, languages: [
+    { name: "TSX", files: 1, declarations: 1 }, { name: "VibeLang", files: 1, declarations: 49 },
+  ] });
+  expect(read(component.route)).toContain("TSX · function");
   const first = read(item.route);
+  expect(first).toContain("VibeLang · function");
   expect(first).not.toContain("<img src=x");
   expect(first).toContain("&lt;/script&gt;");
   expect(readDocument(item.route).blocks).toContainEqual({ kind: "code", lang: "ts", text: attack });

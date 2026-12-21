@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Button, Card, CardFooter, CardTitle, Progress, cn, focusRing } from "@repo/ui";
 import { StateCanvas } from "./StateCanvas.tsx";
 import {
@@ -14,6 +14,7 @@ import {
   type DensityMode,
   type LayoutPartId,
   type RuleId,
+  type RuleSpec,
   type SpecRegistry,
   type StateId,
   type StudioCursor,
@@ -22,71 +23,22 @@ import {
   type TransitionId,
 } from "./studioData.ts";
 
-const QUINT_KEYWORD_SET = new Set([
-  "pure",
-  "def",
-  "val",
-  "type",
-  "if",
-  "else",
-  "and",
-  "or",
-  "not",
-  "implies",
-  "int",
-  "bool",
-]);
+const color = {
+  verb: "font-semibold text-primary",
+  noun: "font-semibold text-ok",
+  literal: "text-warn",
+  operator: "text-primary",
+  identifier: "underline decoration-muted-foreground/40 underline-offset-2",
+  plain: "",
+};
 
-const QuintSnippet = memo(function QuintSnippet({ code }: { readonly code: string }) {
-  const parts = useMemo(() => {
-    const out: ReactNode[] = [];
-    let offset = 0;
-    for (const hit of code.matchAll(/(\/\/.*)|("(?:[^"\\\n]|\\.)*")|\b(\d+)\b|\b([A-Za-z_]\w*)\b/g)) {
-      const start = hit.index;
-      if (start > offset) out.push(code.slice(offset, start));
-      const comment = hit[1];
-      const str = hit[2];
-      const num = hit[3];
-      const word = hit[4];
-      if (comment) {
-        out.push(
-          <span key={start} className="text-muted-foreground italic">
-            {comment}
-          </span>,
-        );
-      } else if (str) {
-        out.push(
-          <span key={start} className="text-ok">
-            {str}
-          </span>,
-        );
-      } else if (num) {
-        out.push(
-          <span key={start} className="text-warn">
-            {num}
-          </span>,
-        );
-      } else if (word && QUINT_KEYWORD_SET.has(word)) {
-        out.push(
-          <span key={start} className="text-primary">
-            {word}
-          </span>,
-        );
-      } else {
-        out.push(word);
-      }
-      offset = start + hit[0].length;
-    }
-    if (offset < code.length) out.push(code.slice(offset));
-    return out;
-  }, [code]);
-
+function RuleText({ rule }: { readonly rule: RuleSpec }) {
   return (
-    <pre className="rounded-md border border-border bg-muted/60 px-2.5 py-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-foreground">
-      <code>{parts}</code>
-    </pre>
+    <span className="block rounded-md border border-border bg-muted/60 px-2.5 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap text-foreground">
+      {rule.tokens.map(({ at, kind, text }) => kind === "plain" ? text : <span key={at} className={color[kind]}>{text}</span>)}
+    </span>
   );
-});
+}
 
 function StatusIndicator({ status }: { readonly status: StateId }) {
   const dotColor =
@@ -171,6 +123,8 @@ function OrderPreviewCard({
             >
               <Button
                 size="sm"
+                data-story={spec.specFile + ", " + JSON.stringify(spec.stories[target.storyId].title)}
+                data-quint={target.id}
                 variant={enabled ? control.variant : "secondary"}
                 disabled={!enabled}
                 className={cn(highlighted && "ring-2 ring-primary ring-offset-1 ring-offset-card")}
@@ -271,6 +225,9 @@ function StoriesPane({
                   <button
                     key={ruleId}
                     type="button"
+                    aria-label={rule.heading}
+                    data-story={spec.specFile + ", " + JSON.stringify(story.title)}
+                    data-quint={rule.name}
                     onClick={() => onSelectRule(ruleId)}
                     className={cn(
                       focusRing,
@@ -292,7 +249,7 @@ function StoriesPane({
                       />
                       <span className="text-xs font-medium text-foreground">{rule.heading}</span>
                     </div>
-                    {density === "quint" && <QuintSnippet code={rule.quint} />}
+                    {density === "rules" && <RuleText rule={rule} />}
                   </button>
                 );
               })}
@@ -331,7 +288,7 @@ function StatesInspector({
             {activeTransition.from} → {activeTransition.to}
           </span>
         </div>
-        <QuintSnippet code={spec.rules[activeTransition.ruleId].quint} />
+        <RuleText rule={spec.rules[activeTransition.ruleId]} />
       </div>
 
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">
@@ -413,7 +370,7 @@ export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
             aria-label="Spec density"
             className="flex items-center gap-0.5 rounded-md bg-muted p-0.5"
           >
-            {(["prose", "quint"] as const).map((mode) => (
+            {(["prose", "rules"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -427,7 +384,7 @@ export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {mode === "prose" ? "Prose" : "+ Quint"}
+                {mode === "prose" ? "Headings" : "Rules"}
               </button>
             ))}
           </div>
@@ -550,6 +507,8 @@ export function StudioWindow({ spec }: { readonly spec: SpecRegistry }) {
                 <button
                   key={t.id}
                   type="button"
+                  data-story={spec.specFile + ", " + JSON.stringify(spec.stories[t.storyId].title)}
+                  data-quint={t.id}
                   onClick={() => triggerTransition(t.id)}
                   className={cn(
                     focusRing,

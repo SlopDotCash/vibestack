@@ -582,6 +582,7 @@ export const meta = {
       });
 
       const storeMod = await import(pathToFileURL(path.join(dir, "gen/ledger.store.ts")).href);
+      expect(storeMod.adapter_fields).toEqual({ credit: { amount: "bigint", account: "string" }, reset: {} });
       const { authenticated, fileReceipt, fileDebt } = await import(pathToFileURL(path.join(dir, "gen/_machine.ts")).href);
       const admin = authenticated("Admin" as const);
       const user = authenticated("User" as const);

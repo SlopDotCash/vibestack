@@ -1792,7 +1792,8 @@ export const citations = (root: string, dirs = codeDirs(root)): Citation[] => {
     .flatMap((f) => cachedFileCitations(dir + f, path.join(root, dir, f), specDir)));
 };
 
-export function citationTargets(specs: readonly Pick<Spec, "file" | "stories" | "rules">[]) {
+type CitationSpec = { file: string; stories: readonly { title: string }[]; rules: readonly { story: string; key: string }[] };
+export function citationTargets(specs: readonly CitationSpec[]) {
   const valid = new Map<string, string[]>();
   const add = (spec: string, title: string, key: string) => {
     const target = spec + "\0" + title;
@@ -1810,8 +1811,7 @@ export function citationTargets(specs: readonly Pick<Spec, "file" | "stories" | 
   return valid;
 }
 
-export function missingCitations(specs: Spec[], found: Citation[]): string[] {
-  const valid = citationTargets(specs);
+export function missingCitations(specs: readonly CitationSpec[], found: Citation[], valid = citationTargets(specs)): string[] {
   const issues: string[] = [];
   for (const c of found) {
     const title = citationHeading(c, valid);

@@ -115,7 +115,7 @@ export function TopBar({ onPublish, onDiscard }: { onPublish: () => void; onDisc
         {S.view === "specs" && (
           <IconButton
             name="code"
-            label={S.density === "quint" ? "Hide Quint blocks (Prose only)" : "Show Quint blocks"}
+            label={S.density === "quint" ? "Hide formal rules (Prose only)" : "Show formal rules"}
             active={S.density === "quint"}
             onClick={() => setDensity(S.density === "quint" ? "prose" : "quint")}
           />

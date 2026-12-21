@@ -53,14 +53,14 @@ export interface Manifest {
 }
 
 const TODO = {
-  storyAdded: "Story → rules: write one ### rule for each thing it requires, each with its Quint; add a `sometimes` rule for each new kind of state it makes possible",
+  storyAdded: "Story → rules: write one ### rule for each thing it requires, each with its formal reading; add a `sometimes` rule for each new kind of state it makes possible",
   storyChanged: "Check that its rules say everything the story now asks for; write the missing ones",
   storyDeleted: "Check that its rules moved with it or went too, and that nothing relies on what they defined",
-  ruleAdded: "Rule → model: write Quint that says exactly what the sentence says, and no more",
-  ruleFormal: "Read its prose and Quint and make sure they say the same",
-  prose: "Rule → model: if the meaning changed, change the Quint to match; if only the wording changed, leave it",
+  ruleAdded: "Rule → model: write controlled English that says exactly what the sentence says, and no more",
+  ruleFormal: "Read its prose and formal rule and make sure they say the same",
+  prose: "Rule → model: if the meaning changed, change the formal rule to match; if only the wording changed, leave it",
   quint: "Model → rule: rewrite the sentence so that a reader of the prose alone is not misled",
-  both: "Prose and Quint both changed: make sure they moved to the same place",
+  both: "Prose and formal rule both changed: make sure they moved to the same place",
   regrouped: "Check that it belongs to its new story, and that the story it left still has the rules it needs",
   respec: "It moved to another spec: import, or move with it, the definitions it relies on and that rely on it",
   renamed: "Its heading changed, so its review key did: cite it by the new heading in tests and src/",

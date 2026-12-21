@@ -16,6 +16,7 @@ type Order = { status: string; units: number; due: number; paid: number };
 type Action = { type: "pay"; amount: number } | { type: "submit" };
 type Role = "Shopper" | "Staff";
 type Machine = {
+  adapter_rules: { source: string; transitions: Record<string, string>; guards: Record<string, string>; schemas: Record<string, string> };
   step: (state: Order, event: Action, role: Role) => Order;
   enabled: (state: Order, event: Action, role: Role) => boolean;
   inv: (state: Order) => boolean;
@@ -64,6 +65,11 @@ describe("declaration and integer boundaries", () => {
     const event = d.types.find((t) => t.name === "Event")!;
     expect(order.ts).toContain(declareType(event));
     expect(order.ts.match(/export function canPay\(/g)).toHaveLength(1);
+    expect(api.adapter_rules.source).toBe("spec/index.md");
+    expect(api.adapter_rules.transitions.pay).toBe(order.ir.origin("pay")!.rule);
+    expect(api.adapter_rules.guards.pay).toBe(order.ir.origin("canPay")!.rule);
+    expect(api.adapter_rules.schemas.Order).toBe(order.ir.origin("Order")!.rule);
+    expect(order.render("proof_")).not.toContain("adapter_rules");
     expect(api.sameOrder(checkout, { ...checkout })).toBe(true);
     expect(api.sameOrder(checkout, { ...checkout, paid: 5 })).toBe(false);
     for (const adapter of [effectAdapterTs, effectAdapterVibe]) {

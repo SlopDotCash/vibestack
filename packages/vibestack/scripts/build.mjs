@@ -1,56 +1,15 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-import process from "node:process";
+import { compile } from "./compile.mjs";
 import { collectFiles, syncFile, syncTree } from "./sync.mjs";
 
 const pkgRoot = path.resolve(import.meta.dirname, "..");
 const repoRoot = path.resolve(pkgRoot, "../..");
 const srcDir = path.join(pkgRoot, "src");
 const distDir = path.join(pkgRoot, "dist");
-const cacheDir = path.join(pkgRoot, ".cache");
-const stageDist = path.join(cacheDir, "dist-stage");
-const buildInfo = path.join(cacheDir, "build.tsbuildinfo");
 const assetsDir = path.join(pkgRoot, "assets");
 
-const tscBin = createRequire(import.meta.url).resolve("typescript/bin/tsc");
-
-function pruneStaleStageOutputs(dir, rel = "") {
-  if (!fs.existsSync(dir)) return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const nextRel = rel ? path.join(rel, entry.name) : entry.name;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      pruneStaleStageOutputs(full, nextRel);
-      if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
-    } else if (entry.name.endsWith(".js") || entry.name.endsWith(".d.ts")) {
-      const stem = nextRel.replace(/(?:\.d\.ts|\.js)$/, ".ts");
-      if (!fs.existsSync(path.join(srcDir, stem))) {
-        fs.rmSync(full, { force: true });
-      }
-    }
-  }
-}
-
-fs.mkdirSync(stageDist, { recursive: true });
-pruneStaleStageOutputs(stageDist);
-
-execFileSync(
-  process.execPath,
-  [
-    tscBin,
-    "-p",
-    path.join(pkgRoot, "tsconfig.build.json"),
-    "--outDir",
-    stageDist,
-    "--incremental",
-    "--tsBuildInfoFile",
-    buildInfo,
-  ],
-  { cwd: pkgRoot, stdio: "inherit" },
-);
-
+const stageDist = await compile(pkgRoot);
 const distFiles = collectFiles(stageDist);
 distFiles.set(path.join("proof", "lib.dfy"), path.join(srcDir, "proof/lib.dfy"));
 for (const source of ["conformance.ts", "machine.ts"]) distFiles.set(source, path.join(srcDir, source));

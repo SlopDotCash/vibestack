@@ -390,7 +390,7 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     const scoped = !proof ? typeWalks(typedefs, name, prefix, true) : prefix === "" ? types : prefix === `${name}_` ? proofTypes : typeWalks(typedefs, name, prefix);
     const print = printer({ types: scoped, inferred, importedConstantType, importedDeclaredType, ref, helper, bind, variants, definitions: new Set([...localNames, ...cameFrom.keys()]), simulatorOnly, proof,
       sealing: proof ? undefined : sealing({ funs, vals, sig, inferred, variants }, scoped) });
-    return typescript({ header: proof ? bundleHeader : header, typedefs: localTypedefs, vals, funs, sig, typeOf, doc: docs ? doc : () => "", local, source, module: name }, roles, scoped, print, helper, proof ? undefined : declaredModule);
+    return typescript({ header: proof ? bundleHeader : header, typedefs: localTypedefs, vals, funs, sig, typeOf, doc: docs ? doc : () => "", rule: (d) => origin(d)?.rule, local, source, module: name }, roles, scoped, print, helper, proof ? undefined : declaredModule);
   };
   const ts = render("", true, false);
 

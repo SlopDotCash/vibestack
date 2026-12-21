@@ -1,4 +1,5 @@
 import { text, link, paragraph, table } from "./reference-blocks.ts";
+import { isVibe } from "./reference-inputs.ts";
 import { bucket, checkout, components, directory, home, type ReferenceDoc, type SearchEntry } from "./reference-shared.ts";
 import type { ReferenceManifest } from "./reference.ts";
 
@@ -11,6 +12,13 @@ export function referenceDirectory(data: ReferenceManifest) {
   const pages: ReferenceDoc[] = [];
   const groups = [];
   let count = 0;
+  const languages = [
+    { name: "TSX", pattern: /\.tsx$/ },
+    { name: "VibeLang", pattern: isVibe },
+  ].map(({ name, pattern }) => ({
+    name, files: Object.keys(data.files).filter((file) => pattern.test(file)).length,
+    declarations: Object.values(data.declarations).filter((item) => pattern.test(item.source.file)).length,
+  }));
   for (const item of Object.values(data.declarations)) {
     const letter = bucket(item.name);
     const rows = buckets.get(letter) ?? [];
@@ -45,11 +53,13 @@ export function referenceDirectory(data: ReferenceManifest) {
     blocks: [
       paragraph(text("Browse " + count + " declarations from " + Object.keys(data.files).length +
         " files. Follow each declaration to its source, contracts and dependencies.")),
+      table(["Source", "Indexed files", "Declaration pages"], languages.map(({ name, files, declarations }) =>
+        [[text(name)], [text(String(files))], [text(String(declarations))]])),
       paragraph(link("Explore component states", components), text(" · "), link("Trace a checkout", checkout)),
       paragraph(text("The compiler reported " + errors + (errors === 1 ? " error" : " errors") + " and " +
         warnings + (warnings === 1 ? " warning." : " warnings.") + " Source citations identify code. Verification results require separate evidence.")),
       table(["Name", "Declarations"], groups),
     ],
   });
-  return { buckets, pages };
+  return { buckets, pages, languages };
 }

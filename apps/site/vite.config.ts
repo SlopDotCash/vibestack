@@ -20,13 +20,16 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
 
-function repositoryInputs(): readonly string[] {
+function repositoryInputs() {
   const turbo = readJson(path.join(REPOSITORY, "turbo.json"));
   const tasks = isRecord(turbo) ? turbo.tasks : undefined;
   const task = isRecord(tasks) ? tasks[REPOSITORY_TASK] : undefined;
   const inputs = isRecord(task) && Array.isArray(task.inputs) ? task.inputs : [];
-  const rooted = inputs.filter((input): input is string => typeof input === "string" && input.startsWith(TURBO_ROOT));
-  if (rooted.length === 0 || rooted.length !== inputs.length) throw new Error(`turbo.json's ${REPOSITORY_TASK} must list each repository file the site reads, from ${TURBO_ROOT}`);
+  const rooted = (prefix: string) => inputs.filter((input): input is string => typeof input === "string" && input.startsWith(prefix))
+    .map((input) => input.slice(prefix.length));
+  const included = rooted(TURBO_ROOT);
+  const excluded = rooted("!" + TURBO_ROOT);
+  if (!included.length || included.length + excluded.length !== inputs.length) throw new Error(`turbo.json's ${REPOSITORY_TASK} must list each repository file the site reads, from ${TURBO_ROOT}`);
   const inputsFor = (name: string): unknown[] => {
     const entry = isRecord(tasks) ? tasks["@repo/site#" + name] : undefined;
     return isRecord(entry) && Array.isArray(entry.inputs) ? entry.inputs : [];
@@ -34,7 +37,8 @@ function repositoryInputs(): readonly string[] {
   const tests = inputsFor("test");
   const derived = inputsFor("build").filter((input): input is string =>
     typeof input === "string" && input.startsWith(TURBO_ROOT) && tests.includes(input));
-  return [...rooted, ...derived].map((input) => input.slice(TURBO_ROOT.length));
+  return (file: string) => derived.some((input) => path.matchesGlob(file, input.slice(TURBO_ROOT.length))) ||
+    included.some((input) => path.matchesGlob(file, input)) && !excluded.some((input) => path.matchesGlob(file, input));
 }
 
 function workspaceDirectories(): readonly string[] {
@@ -45,7 +49,7 @@ function workspaceDirectories(): readonly string[] {
   );
 }
 
-let cachedInputs: readonly string[] | undefined;
+let cachedInputs: ReturnType<typeof repositoryInputs> | undefined;
 let cachedOwners: readonly string[] | undefined;
 const watchedRepoFiles = new Set<string>();
 
@@ -109,14 +113,14 @@ const repositoryInputsListed: Plugin = {
   name: "repository-inputs-listed",
   apply: "build",
   buildEnd() {
-    const inputs = (cachedInputs ??= repositoryInputs());
+    const listed = (cachedInputs ??= repositoryInputs());
     const owners = (cachedOwners ??= [SITE, ...workspaceDirectories()]);
     const allIds = [...new Set([...this.getModuleIds(), ...watchedRepoFiles])];
     const unlisted = allIds
       .map((id) => id.replace(/\?.*$/, ""))
       .filter((file) => path.isAbsolute(file) && !file.split(path.sep).includes("node_modules") && !owners.some((owner) => file.startsWith(`${owner}${path.sep}`)))
       .map((file) => path.relative(REPOSITORY, file))
-      .filter((file) => !inputs.some((input) => path.matchesGlob(file, input)));
+      .filter((file) => !listed(file));
     if (unlisted.length > 0) this.error(`The site reads ${unlisted.join(", ")}, which turbo.json's ${REPOSITORY_TASK} does not list: a change there would not rebuild the site`);
   },
 };

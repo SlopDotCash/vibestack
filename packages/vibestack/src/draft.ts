@@ -81,7 +81,7 @@ export function draftContext(file: string, texts: Record<string, string>, key: s
     " Example without inputs, “Allow spending exactly when the wallet is unfrozen and the balance is positive. Subtract one and keep the frozen flag.” " +
     JSON.stringify(multiple);
   const request = sha("draft/v1", base, key, original, instruction, JSON.stringify(basis));
-  return { file, texts, source, key, end, text: original, base, basis, request, instruction };
+  return { file, texts, source, key, end, text: original, saved: original === rule.prose.trim(), base, basis, request, instruction };
 }
 
 export function draftRequest(ctx: Context) {
@@ -93,6 +93,12 @@ export function draftRequest(ctx: Context) {
     assumptions: list(line, 32),
   });
   return { request: ctx.request, instruction: ctx.instruction, dictionary: ctx.basis, schema };
+}
+
+export function draftSource(ctx: Context, sentences: string[]) {
+  const lines = plainText(ctx.file, ctx.source).split("\n");
+  lines.splice(ctx.end, 0, "", "```formal", ...sentences, "```");
+  return lines.join(ctx.source.includes("\r\n") ? "\r\n" : "\n");
 }
 
 export async function reviewDraft(ctx: Context, raw: string, origin: Origin) {
@@ -115,9 +121,7 @@ export async function reviewDraft(ctx: Context, raw: string, origin: Origin) {
   }
   if (p.mappings.length !== ctx.basis.requirements.length) fail("map every source range once");
   if (p.sentences.some((s) => /[`~]/.test(s))) fail("expected controlled sentences without fences");
-  const lines = plainText(ctx.file, ctx.source).split("\n");
-  lines.splice(ctx.end, 0, "", "```formal", ...p.sentences, "```");
-  const source = lines.join("\n");
+  const source = draftSource(ctx, p.sentences);
   const spec = parseSpec("", ctx.file, source);
   const rule = spec.rules.find((r) => r.key === ctx.key)?.formal ?? fail("missing draft");
   if (rule.clauses.some((c) => c.references.some((ref) => ref.startsWith("call/")))) fail("drafts cannot call helpers");
@@ -138,11 +142,15 @@ export async function reviewDraft(ctx: Context, raw: string, origin: Origin) {
     if (c.role === "identity" || c.role === "refusal" || c.sentence === "Keep none." || c.sentence === "Emit nothing.") continue;
     if (!mapped.has(c.id)) fail("missing source phrase for " + c.id);
   }
+  const receipt = sha(digest, proposed, quint);
+  const ready = !open.size && ctx.saved && !p.assumptions.length;
   return {
-    ...review, decision: open.size ? "unresolved" as const : "review" as const, receipt: sha(digest, proposed, quint),
+    ...(ready ? { confirmation: sha("draft/apply/v1", receipt, draftSource(ctx, proposed.split("\n"))) } : {}),
+    ...review, decision: open.size ? "unresolved" as const : "review" as const, receipt,
     rule: rule.id, grammar: rule.version, proposed, roundTrip: { matches, quint, projected }, mappings, open: [...open],
     next: open.size ? clarify
-      : "Review the draft. Save the formal block under the selected heading, then propose by rule ID to check accepted and refused examples.",
+      : ready ? "Review every requirement and pass --apply with the confirmation to save this draft. Then run check."
+        : "Resolve assumptions and save the intended wording before applying a draft.",
   };
 }
 
@@ -156,5 +164,6 @@ export function showDraft(r: Awaited<ReturnType<typeof reviewDraft>>) {
     "Unresolved", ...(r.open.length ? r.open : ["None reported. Check each phrase against the draft."]),
     ...(r.roundTrip ? ["", "Generated Quint", r.roundTrip.quint, "", "Read back from typed Quint", r.roundTrip.projected] : []),
     "The source and review ledger are unchanged. No cases were evaluated.", r.next,
+    ...("confirmation" in r && r.confirmation ? ["Confirmation " + r.confirmation] : []),
   ].join("\n");
 }

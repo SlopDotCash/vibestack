@@ -3,7 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../../vibestack/src/config.ts";
 import { Worker } from "node:worker_threads";
-import { specName } from "../../vibestack/src/parse.ts";
+import { directDependencies, type ReviewSpec } from "../../vibestack/src/review.ts";
+import { parseSpec, specName } from "../../vibestack/src/parse.ts";
 import { escapeRegex } from "../../vibestack/src/run.ts";
 import type { ComponentIndex } from "../../vibestack/src/stories/emit.ts";
 import { codeDirs, short, type Citation } from "../../vibestack/src/util.ts";
@@ -55,6 +56,7 @@ export interface RuleMeta {
   defs: string[];
   transition?: { name: string; from?: string; to?: string; sender?: string; guard?: string };
   exprPreview?: string;
+  related?: { names: string[]; file: string; key: string }[];
   components: { id: string; name: string; file: string; symbols: string[] }[];
   tests: string[];
 }
@@ -134,6 +136,8 @@ interface ParsedRuleBlock {
   heading: string;
   key: string;
   quint: string;
+  preview?: string;
+  related?: RuleMeta["related"];
   defs: string[];
 }
 
@@ -388,8 +392,8 @@ function parseDeclChunk(chunk: string, block: ParsedRuleBlock, out: ParsedSpecDa
   out.defs.push({ name, params, returnType, body, story: block.story, ruleKey: block.key, ruleHeading: block.heading, quint: chunk });
 }
 
-function parseSpecMarkdown(file: string, text: string): { outline: ReturnType<typeof outlineOf>; parsed: ParsedSpecData } {
-  const outline = outlineOf(file, text);
+function parseSpecMarkdown(file: string, text: string, spec: ReviewSpec | undefined, specs: ReviewSpec[], outline = outlineOf(file, text)): { outline: ReturnType<typeof outlineOf>; parsed: ParsedSpecData } {
+  const byKey = new Map(spec?.rules.map((r) => [r.key, r]));
   const parsed: ParsedSpecData = {
     imports: [], types: [], enums: new Map(), records: new Map(),
     vals: [], defs: [], fairs: new Map(), withins: new Map(), ruleBlocks: [],
@@ -400,8 +404,13 @@ function parseSpecMarkdown(file: string, text: string): { outline: ReturnType<ty
     for (const rule of story.rules) {
       const rHeading = rule.title.trim();
       const rKey = ruleKey(sTitle, rHeading);
-      const quint = itemsOf(rule.body).filter((i) => i.quint).map((i) => i.text).join("\n\n");
+      const source = byKey.get(rKey);
+      const quint = source?.code ?? itemsOf(rule.body).filter((i) => i.quint && !i.language).map((i) => i.text).join("\n\n");
       const block: ParsedRuleBlock = { story: sTitle, storyKey: sKey, heading: rHeading, key: rKey, quint, defs: [] };
+      if (source && spec) {
+        block.preview = source.sentences?.find((s) => s.trim()) ?? source.formal?.clauses[1]?.sentence;
+        block.related = directDependencies(spec, source, specs).map((d) => ({ names: d.names, file: d.spec.file, key: d.rule.key }));
+      }
       parsed.ruleBlocks.push(block);
       if (!quint) continue;
       for (const chunk of splitDeclarations(quint)) parseDeclChunk(chunk, block, parsed);
@@ -882,13 +891,14 @@ function enrichMeta(
         linkedComps.push({ id: c.id, name: c.name, file: c.file, symbols });
       }
     }
-    const firstLine = block.quint.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("//"));
+    const firstLine = block.preview;
     rules[block.key] = {
       key: block.key,
       story: block.story,
       heading: block.heading,
       role,
       defs: block.defs,
+      related: block.related,
       ...(firstEdge ? { transition: { name: firstEdge.name, from: firstEdge.from, to: firstEdge.to, sender: firstEdge.sender, guard: firstEdge.guard } } : {}),
       ...(firstLine ? { exprPreview: Array.from(firstLine).slice(0, 120).join("") } : {}),
       components: linkedComps,
@@ -939,9 +949,15 @@ export function graphOfSpec(
   text: string,
   components?: ComponentIndex,
   journeys?: Citation[],
+  resolved?: { spec: ReviewSpec | undefined; specs: ReviewSpec[]; outline: ReturnType<typeof outlineOf> },
 ): SpecModelGraph {
   const module = safeModuleName(file, specDir);
-  const { outline, parsed } = parseSpecMarkdown(file, text);
+  let spec = resolved?.spec;
+  if (!resolved) {
+    try { spec = parseSpec("", file, text, specDir); }
+    catch { spec = undefined; }
+  }
+  const { outline, parsed } = parseSpecMarkdown(file, text, spec, resolved?.specs ?? (spec ? [spec] : []), resolved?.outline);
   const initialVal = parsed.vals.find((v) => v.name === "initial");
   const initialParsed = initialVal ? parseQuintValue(initialVal.body) : undefined;
   const initialObj = initialParsed && typeof initialParsed === "object" && !Array.isArray(initialParsed)

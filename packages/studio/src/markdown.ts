@@ -4,7 +4,7 @@ import { scanSpec } from "../../vibestack/src/scan.ts";
 import type { Outline, Rule, Story } from "../gen/outline.ts";
 
 /** A run of prose, or the code of one quint block. */
-export interface Item { quint: boolean; text: string }
+export interface Item { quint: boolean; text: string; language?: "formal" | "rules" }
 
 /** The key a story has in the review ledger, `## <title>`, and a rule's, `<story> / <heading>`. */
 export const storyKey = (title: string) => `## ${title.trim()}`;
@@ -101,14 +101,16 @@ export function itemsOf(body: string): Item[] {
   const items: Item[] = [];
   let inQuint = false;
   for (const { text, kind } of scanSpec(body)) {
-    if (kind === "open quint") items.push({ quint: (inQuint = true), text: "" });
+    const language = kind === "open" && /^\s*(?:`{3,}|~{3,})\s*(formal|rules)\s*$/.exec(text)?.[1];
+    if (language === "formal" || language === "rules") items.push({ quint: (inQuint = true), language, text: "" });
+    else if (kind === "open quint") items.push({ quint: (inQuint = true), text: "" });
     else if (kind === "close" && inQuint) { inQuint = false; items.push({ quint: false, text: "" }); }
     else {
       if (!items.length) items.push({ quint: false, text: "" });
       items[items.length - 1].text += text + "\n";
     }
   }
-  return items.map((i) => ({ quint: i.quint, text: i.quint ? i.text.replace(/\s+$/, "") : i.text.trim() })).filter((i) => i.text);
+  return items.map((i) => ({ ...i, text: i.quint ? i.text.replace(/\s+$/, "") : i.text.trim() })).filter((i) => i.text);
 }
 
 const fenceFor = (code: string) => "`".repeat(Math.max(3, ...(code.match(/`{3,}/g) ?? []).map((m) => m.length + 1)));
@@ -116,7 +118,7 @@ const fenceFor = (code: string) => "`".repeat(Math.max(3, ...(code.match(/`{3,}/
 export const bodyOf = (items: Item[]) => items.filter((i) => i.text.trim()).map((i) => {
   if (!i.quint) return `\n${i.text.trim()}\n`;
   const f = fenceFor(i.text);
-  return `\n${f}quint\n${i.text.replace(/\s+$/, "")}\n${f}\n`;
+  return `\n${f}${i.language ?? "quint"}\n${i.text.replace(/\s+$/, "")}\n${f}\n`;
 }).join("") + "\n";
 /** A story's text, or a spec's introduction, from what was typed. */
 export const textBody = (text: string) => (text.trim() ? `\n${text.trim()}\n\n` : "\n");

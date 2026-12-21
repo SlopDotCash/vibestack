@@ -2,7 +2,7 @@
 // copies of test/fixture, whose generated tests a second Vitest runs as a package's `pnpm test` would.
 import { afterAll, assert, describe, expect, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Layer, Schema, SchemaTransformation } from "effect";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -175,6 +175,10 @@ describe("model-based testing", () => {
   it("handles emitting oracles, verifies state at every step, reports path on failure, and always tears down", async () => {
     type EmitState = { count: number };
     const emitOracle = {
+      adapter_rules: {
+        source: "spec/meter.md", transitions: { bump: "Story: Count / Bump adds one" },
+        guards: { bump: "Story: Count / Only A may bump" },
+      },
       initial: { count: 0 } as EmitState,
       enabled: (s: EmitState, _e: { type: "bump" }, by: "A" | "B") => s.count < 2 && by === "A",
       step: (s: EmitState, _e: { type: "bump" }, by: "A" | "B") =>
@@ -206,6 +210,10 @@ describe("model-based testing", () => {
       assertCoverage: true,
     });
     expect(report.coverage.transitions).toEqual({ total: 1, accepted: ["bump"], refused: ["bump"], uncovered: [] });
+    expect(report.rules).toEqual([{
+      event: "bump", source: "spec/meter.md", rule: "Story: Count / Bump adds one", guard: "Story: Count / Only A may bump",
+      accepted: true, refused: true,
+    }]);
     expect(setups).toBe(teardowns);
 
     let brokenTeardowns = 0;
@@ -229,6 +237,15 @@ describe("model-based testing", () => {
     };
     await expect(runModel(doorOracle, noopDoorAdapter, { events: [{ type: "open" }], assertCoverage: true }))
       .rejects.toThrow(/Model test uncovered transitions.*close, lock, unlock/);
+    const linked = { ...doorOracle, adapter_rules: { source: "spec/door.md", transitions: {
+      open: "Story: Doors / Open", close: "Story: Doors / Close",
+    }, guards: {} } };
+    expect(planModel(linked, [{ type: "open" }]).coverage.transitions.uncovered).toEqual(["close"]);
+    await expect(runModel(linked, noopDoorAdapter, { events: [{ type: "open" }], assertCoverage: true }))
+      .rejects.toThrow('close [spec/door.md, "Story: Doors / Close"]');
+    await expect(runModel(linked, { ...noopDoorAdapter, events: {
+      ...noopDoorAdapter.events, open: () => { throw new Error("stuck"); },
+    } }, { events: doorEvents })).rejects.toThrow('[spec/door.md, "Story: Doors / Open"]');
     await expect(runModel(doorOracle, noopDoorAdapter, { events: [] }))
       .rejects.toThrow(/Model test requires at least one event/);
 
@@ -366,6 +383,13 @@ describe.concurrent("generated tests", () => {
       `contractTest("clamped", subject["clamped"], "invariant");`, `contractTest("halved", subject["halved"], "inverse");`,
     ]);
     expect(await generateTests(dir)).toEqual({ written: [], unchanged: files, removed: [], skipped });
+    expect(tree(out)).toEqual(first);
+    const contract = files[0];
+    const drifted = first[contract].replace('"inverse"', '"missing"');
+    expect(drifted).not.toEqual(first[contract]);
+    expect(Buffer.byteLength(drifted)).toBe(Buffer.byteLength(first[contract]));
+    fs.writeFileSync(path.join(out, contract), drifted);
+    expect((await generateTests(dir)).written).toEqual([contract]);
     expect(tree(out)).toEqual(first);
 
     const plain = fs.mkdtempSync(path.join(tmpdir(), "vibestack-plain-contract-"));
@@ -615,6 +639,11 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
       const adapterTest = fs.readFileSync(path.join(dir, ".cache/generated/tests/gen/order.effect.test.ts"), "utf8");
       expect(adapterTest).toContain('schemaTests("User", Schemas["User"]);');
       expect(adapterTest).toContain('schemaTests("Order", Schemas["Order"]);');
+      fs.appendFileSync(path.join(dir, "gen/order.effect.vibe"), "export const adapter_rules: Rules = metadata\n");
+      expect((await generateTests(dir)).written).toEqual(["gen/order.effect.test.ts"]);
+      const linked = fs.readFileSync(path.join(dir, ".cache/generated/tests/gen/order.effect.test.ts"), "utf8");
+      expect(linked).toContain('adapter_rules.schemas["Order"]');
+      expect(linked).toContain('schemaTests("Order", Schemas["Order"])');
       expect(fs.readFileSync(path.join(dir, ".cache/generated/tests/src/reexport.schema.test.ts"), "utf8")).toContain('schemaTests("First", subject["First"]);');
 
       fs.writeFileSync(path.join(dir, "src/dep.ts"), 'import { Schema } from "effect";\nexport const Second = Schema.String;\n');
@@ -646,7 +675,24 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
+    const plain = fixture("plain-stores");
+    fs.writeFileSync(path.join(plain, "vibestack.json"), JSON.stringify({ defaults: { lang: "ts", runtime: "plain" } }));
+    fs.mkdirSync(path.join(plain, "spec"));
+    for (const name of ["index", "stopped"]) {
+      fs.writeFileSync(path.join(plain, "spec", name + ".md"), [
+        "# Tally", "## Story: Count", "### Add a quantity", "```rules",
+        "Record Tally has count of integer.", "Value initial of Tally equals { count set to 0 }.",
+        name === "stopped" ? "Check canAdd(t of Tally, quantity of integer) when t.count is less than 0." : "",
+        "Compute add(t of Tally, quantity of integer) returning Tally using { count set to t.count plus quantity }.",
+        "Check alwaysZero(t of Tally) when t.count is at most 0.", "```", "",
+      ].join("\n\n"));
+    }
+    execFileSync(process.execPath, [path.join(root, "packages/vibestack/src/spec.ts"), "gen", plain]);
+    const walked = await vitest(plain, {}, undefined, "normal", ["--reporter=verbose", "store.test.ts"]);
+    expect(walked.status, walked.said).toBe(1);
+    expect(walked.said).toContain('spec/index.md, "Story: Count / Add a quantity" (add)');
+    expect(walked.said).toContain("No sampled event was enabled");
+  }, 120_000);
 
   it("handles `import { from }`, unclosed parens in JSX, and stdout/stderr separation in testing/check", async () => {
     const dir = fs.mkdtempSync(path.join(tmpdir(), "vibestack-check-audit-"));

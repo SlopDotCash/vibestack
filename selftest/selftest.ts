@@ -49,6 +49,7 @@ import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetD
 import { checkAlchemy, checkLint, checkPnpm, checkSkillLinks, checkStack, installDafnyArchive, otherPackageManager, stackProblems } from "../packages/vibestack/src/doctor.ts";
 import { buildTokenProject } from "../packages/vibestack/src/design/project.ts";
 import { GITIGNORE_ENTRIES } from "../packages/vibestack/src/upgrade.ts";
+import { lowerRules, englishSpec } from "../packages/vibestack/src/formal-rules.ts";
 import { designTokens, vibelangHmrGuard } from "../packages/vibestack/src/vite.ts";
 
 process.env.PATH = [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter);
@@ -265,6 +266,11 @@ function ensurePristine(): Promise<void> {
       recursive: true, mode: fs.constants.COPYFILE_FICLONE,
       filter: (source) => source !== path.join(EXAMPLE, "src/web"),
     });
+    const source = read("spec/index.md", dir);
+    const legacy = source.replace(/^```rules\n([^]*?)\n```$/gm, (_, text: string) =>
+      [F + "quint", ...lowerRules(text.split("\n"), "spec/index.md", 1), F].join("\n"));
+    assert.equal(englishSpec("spec/index.md", legacy), source);
+    fs.writeFileSync(path.join(dir, "spec/index.md"), legacy);
     for (const [file, text] of Object.entries(PACKAGE)) fs.writeFileSync(path.join(dir, file), text);
     fs.symlinkSync(nodeModules, path.join(dir, "node_modules"), "dir");
     for (const spec of readSpecs(dir)) if (!isStd(spec.file)) acceptReviews(dir, spec);
@@ -3894,7 +3900,7 @@ pure val amountValues = Set(0, 1)`;
     const root = await copyOfProject();
     const edit = (file: string, change: (s: string) => string) => fs.writeFileSync(path.join(root, file), change(fs.readFileSync(path.join(root, file), "utf8")));
     assert.deepEqual(pendingItems(root), []);
-    const original = read("spec/index.md", EXAMPLE);
+    const original = read("spec/index.md", root);
     edit("spec/index.md", (s) => s.replace("so that I can buy\n> several things in one go.", "so that I can buy\n> many things at once."));
     assert.deepEqual(pendingItems(root), ["Story: Fill a draft: story changed"]);
     edit("spec/index.md", () => original.replace("pure val unitPrice = 5", "pure val unitPrice = 7"));
@@ -4059,7 +4065,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.deepEqual([story.failed, proof.failed], [["review"], ["proof", "review"]], story.text + proof.text);
     assert.deepEqual([ledger(unformalized), ledger(unproved)], [before, before]);
     const storyFrozen = await run(unformalized, "frozen");
-    assert.deepEqual([storyFrozen.failed, storyFrozen.said("review", /^spec\/index\.md: \d+ item\(s\) to reconcile, every story needs rules and every rule a quint block before anything can be recorded\n/)?.ok,
+    assert.deepEqual([storyFrozen.failed, storyFrozen.said("review", /^spec\/index\.md: \d+ item\(s\) to reconcile, every story needs rules and every rule a formal definition before anything can be recorded\n/)?.ok,
       storyFrozen.said("review", /a check would rewrite it|which a check with --frozen does not record/), ledger(unformalized)], [["review"], false, undefined, before], storyFrozen.text);
   });
 
@@ -4739,6 +4745,15 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
       assert.deepEqual(broken.failed, ["prototype"], broken.text);
       assert.match(broken.said("prototype", /broken story link/)?.detail ?? "", why);
       assert.match(broken.next, /vibestack qa trace/);
+    }
+    fs.writeFileSync(page, button(id, "pay"));
+    for (const event of ["pay", "cancel"]) {
+      const handler = 'onClick={() => send({ type: "' + event + '" })}';
+      fs.writeFileSync(path.join(root, "src/Pay.tsx"), "export const Pay = () => " + button(id, "pay").replace("<button", "<button " + handler) + ";");
+      const result = await check(root, false, undefined, "normal", { only: ["prototype"] });
+      const stage = result.results.find((r) => r.stage === "prototype");
+      assert.equal(stage?.ok, event === "pay", result.results.map(show).join("\n"));
+      if (event !== "pay") assert.match(stage!.detail ?? "", /dispatches "cancel".*data-quint names "pay"/);
     }
   });
 

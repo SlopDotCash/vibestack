@@ -283,6 +283,20 @@ if (!command) {
 } else if (command === "--help" || command === "-h") {
   if (stripDoubleDash(rest).length === 0) console.log((await import("./commands.ts")).USAGE);
   else await printUsageError();
+} else if (command === "english") {
+  if (!needsNode26()) {
+    const files = stripDoubleDash(rest);
+    if (files.length !== 1) await printUsageError();
+    else try {
+      const { englishSpec } = await import("./formal-rules.ts");
+      const { authoredSpecs } = await import("./projection.ts");
+      const file = files[0];
+      process.stdout.write(englishSpec(file, authoredSpecs(fs.realpathSync("."), file)[file]));
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  }
 } else if (command === "review" || command === "propose" || command === "contract") {
   if (!needsNode26()) {
     try {

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { compilerCache } from "../src/docs/reference-context.ts";
-import { compileVibe, type Diagnostic } from "../src/docs/reference-inputs.ts";
+import { compileVibe, hash, sourceInputs, type Diagnostic } from "../src/docs/reference-inputs.ts";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,7 +11,7 @@ import { buildReference, referenceRoutes, routeOf, validateReference } from "../
 import { referencePage } from "../src/docs/reference-page.ts";
 
 it("pins compiler declarations, contracts and owner-specific test references without inferring a proof", { timeout: 120_000 }, () => {
-  const data = buildReference(path.resolve(import.meta.dirname, "../../.."));
+  const data = buildReference(sourceInputs(path.resolve(import.meta.dirname, "../../..")));
   const { revision, declarations, files, routes } = validateReference(data, data.revision);
   const get = (id: string) => {
     const item = declarations[id];
@@ -20,6 +20,15 @@ it("pins compiler declarations, contracts and owner-specific test references wit
   };
   const order = "examples/order/";
   const service = get(order + "src/app.vibe#OrderBook");
+  const app = get("template/apps/app/src/App.tsx#App");
+  const typed = get("template/apps/app/src/greeter.vibe#typed");
+  const arrived = get("template/apps/app/src/via.auth.vibe#arrived");
+  expect(app.dependencies).toContain(typed.id);
+  expect(typed.consumers).toContain(app.id);
+  expect(typed.dependencies).toContain(arrived.id);
+  expect(arrived.consumers).toContain(typed.id);
+  expect(typed.summary).toContain("An event typed into the page");
+  expect(app.summary).toContain("The greeter");
   expect(service.signature).toContain("send<E extends Event>");
   expect(service.signature).toContain('Sender<(typeof admits)[E["type"]][number]>');
   expect(service.kind).toBe("Service");
@@ -97,8 +106,25 @@ it("pins compiler declarations, contracts and owner-specific test references wit
   expect(() => referenceRoutes([upper], { routes: { "/docs/reference/../bad": upper.id } })).toThrow(/route/);
   const render = (route: string) => referencePage(data, route)?.blocks.map((block) => renderToStaticMarkup(createElement(MarkdownBlock, { block }))).join("");
   expect(render(service.route)).toContain("send&lt;E extends Event&gt;");
+  expect(render(payment.route)).toContain("Story: Check out · A payment never exceeds the balance");
+  expect(render(payment.route)).toContain("Allow exactly when");
+  expect(render(app.route)).toContain('href="' + typed.route + '"');
+  expect(render(typed.route)).toContain('href="' + app.route + '"');
+  expect(render(typed.route)).toContain('href="' + arrived.route + '"');
   expect(render(balance.route)).toContain("No proof or test result");
   expect(() => validateReference(data, "other")).toThrow(/Stale/);
+  const validate = () => validateReference({ ...data, digest: hash(JSON.stringify({ ...data, digest: undefined })) }, revision);
+  const consumers = typed.consumers;
+  delete typed.consumers;
+  expect(validate).toThrow(/dependency/);
+  typed.consumers = consumers;
+  const file = files[typed.source.file];
+  const declaration = typed.source.file + ".d.ts";
+  const mapped = file.emissions[declaration];
+  delete file.emissions[declaration];
+  expect(validate).toThrow(/Missing mapped VibeLang/);
+  file.emissions[declaration] = mapped;
+  expect(validate().revision).toBe(revision);
   balance.signature += "</code><script>bad()</script>";
   expect(render(balance.route)).toContain("&lt;script&gt;");
   expect(() => validateReference(data, revision)).toThrow(/Stale/);

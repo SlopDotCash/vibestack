@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Lexer, type MarkedToken, type Tokens } from "marked";
 import { indexedRequirements } from "vibestack/qa";
+import { readSpecs, ruleTokens } from "vibestack/formal";
+import { ruleText } from "./reference-inputs.ts";
+import type { ExtractedQuintRule } from "virtual:order-quint";
 import type { Plugin, ViteDevServer } from "vite";
 import { EXPLAINER_URL, repositoryFileUrl } from "../links.ts";
 import { checkoutFile, checkoutGroup, checkoutPage } from "./checkout-page.ts";
@@ -53,22 +56,10 @@ const DOC_SOURCES: readonly DocSource[] = [
   { file: "SPEC.md", base: "/docs/spec", group: "Spec format", intro: "Overview", omit: [] },
 ];
 
-const ORDER_STORIES: Readonly<Record<string, string>> = {
-  "fill-draft": "Story: Fill a draft",
-  checkout: "Story: Check out",
-  "hold-order": "Story: Put an order on hold",
+const ORDER_RULES = {
+  "r-add": "addItem", "r-due": "alwaysDueMatchesUnits", "r-submit": "submit", "r-pay": "pay",
+  "r-paid": "alwaysPaidWithinDue", "r-pending": "alwaysPendingHasBalance", "r-paid-off": "sometimesPaid", "r-hold": "hold",
 };
-
-const ORDER_RULES: readonly (readonly [string, string, string])[] = [
-  ["r-add", "fill-draft", "Items can only be added to a draft"],
-  ["r-due", "fill-draft", "The amount due is always the price of the units"],
-  ["r-submit", "checkout", "Only a non-empty draft can be submitted"],
-  ["r-pay", "checkout", "A payment never exceeds the balance"],
-  ["r-paid", "checkout", "The amount paid is never negative and never more than is due"],
-  ["r-pending", "checkout", "A pending order still has a balance"],
-  ["r-paid-off", "checkout", "An order can be paid off"],
-  ["r-hold", "hold-order", "Staff can put a pending order on hold and release it again"],
-];
 
 function decoded(text: string): string {
   return text.replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([A-Za-z][A-Za-z\d]{1,31}));/g, (entity, decimal?: string, hex?: string, name?: string) => {
@@ -233,7 +224,8 @@ function chainOf(source: string) {
 
 function orderModule(watch: (file: string) => void) {
   const root = path.join(REPOSITORY, ORDER);
-  const modules = indexedRequirements(root);
+  const specs = readSpecs(root);
+  const modules = indexedRequirements(root, specs);
   for (const spec of modules) {
     const source = spec.file.startsWith("std/") ? path.join(REPOSITORY, "packages/vibestack/src") : root;
     watch(path.join(source, spec.file));
@@ -241,20 +233,18 @@ function orderModule(watch: (file: string) => void) {
   watch(path.join(root, "package.json"));
   watch(path.join(root, "vibestack.json"));
   const order = modules.find((spec) => spec.file === "spec/index.md");
-  if (!order) throw new Error(ORDER + "/spec/index.md has no order module");
-  return order;
-}
-
-function buildOrderQuintModule(watch: (file: string) => void): string {
-  const order = orderModule(watch);
-  const rules: Record<string, { readonly kind: "transition" | "always" | "sometimes"; readonly quint: string }> = {};
-  for (const [id, storyId, heading] of ORDER_RULES) {
-    const quint = order.rules.find((rule) => rule.story === ORDER_STORIES[storyId] && rule.heading === heading)?.quint;
-    if (!quint) missing(ORDER + '/spec/index.md, "' + heading + '"');
-    const kind = quint.startsWith("pure def always") ? "always" : quint.startsWith("pure def sometimes") ? "sometimes" : "transition";
-    rules[id] = { kind, quint };
+  const source = specs.find((spec) => spec.file === "spec/index.md");
+  if (!order || !source) throw new Error(ORDER + "/spec/index.md has no order module");
+  const rules: Record<string, ExtractedQuintRule> = {};
+  for (const [id, name] of Object.entries(ORDER_RULES)) {
+    const matches = order.rules.filter((rule) => rule.definitions.includes(name));
+    if (matches.length !== 1) missing(ORDER + "/spec/index.md, one definition of " + name);
+    const { story, heading, quint, key, definitions } = matches[0];
+    const rule = source.rules.find((item) => item.key === key) ?? missing(key);
+    const kind = name.startsWith("always") ? "always" : name.startsWith("sometimes") ? "sometimes" : "transition";
+    rules[id] = { kind, story, heading, quint, definitions, name, tokens: ruleTokens(ruleText(rule)) };
   }
-  return `export const ORDER_QUINT_RULES = ${JSON.stringify(rules)};\n`;
+  return { rules, stories: source.stories };
 }
 
 function emitPagesLiteral(pages: readonly unknown[], assets: ReadonlyMap<string, string>): { readonly imports: readonly string[]; readonly literal: string } {
@@ -369,24 +359,12 @@ function compileDocs(watch: (file: string) => void) {
     };
   });
 
-  const orderSpec = readRepo(`${ORDER}/spec/index.md`);
   const orderLock = readRepo(`${ORDER}/spec/lock.json`);
   const orderShell = readRepo(`${ORDER}/src/app.vibe`);
   const orderJourney = readRepo(`${ORDER}/test/app.test.vibe`);
-  const specTokens = lex(orderSpec);
-  const afterHeading = (heading: string, take: (token: MarkedToken) => boolean): readonly [MarkedToken, MarkedToken] => {
-    const at = specTokens.findIndex((token) => token.type === "heading" && token.text === heading);
-    const found = specTokens.slice(at + 1).find(take);
-    const headToken = specTokens[at];
-    if (at === -1 || !headToken || !found) missing(`${ORDER}/spec/index.md, "${heading}"`);
-    return [headToken, found];
-  };
-  const markdownOf = (tokens: readonly MarkedToken[]) => tokens.map((token) => token.raw.trimEnd()).join("\n\n");
-  const STORY = "Story: Check out";
-  const RULE = "A payment never exceeds the balance";
-  const [storyHeading, storyQuote] = afterHeading(STORY, (token) => token.type === "blockquote");
-  const [ruleHeading, ruleProse] = afterHeading(RULE, (token) => token.type === "paragraph");
-  const ruleQuint = orderModule(watch).rules.find((rule) => rule.story === STORY && rule.heading === RULE)?.quint;
+  const { rules, stories } = orderModule(watch);
+  const { story: STORY, heading: RULE, tokens, quint } = rules["r-pay"];
+  const story = stories.find((item) => item.title === STORY)?.prose.trim() || missing(STORY);
 
   const pipeline = [
     {
@@ -394,21 +372,21 @@ function compileDocs(watch: (file: string) => void) {
       label: "Story",
       caption: "A story says what a person wants from the app, in their own words. This is the order example's checkout.",
       file: "spec/index.md",
-      text: markdownOf([storyHeading, storyQuote]),
+      text: "## " + STORY + "\n\n" + story,
     },
     {
       id: "rule",
       label: "Rule",
-      caption: "Under the story, each rule is one sentence you can check by reading it.",
+      caption: "Read the payment rule in controlled English. It names the actor, the allowed amount and the fields a payment changes.",
       file: "spec/index.md",
-      text: markdownOf([ruleHeading, ruleProse]),
+      text: "### " + RULE + "\n\n" + tokens.map((token) => token.text).join(""),
     },
     {
       id: "model",
-      label: "Quint",
-      caption: "Under the rule, Quint says the same thing exactly: when a payment is allowed, and what it changes.",
+      label: "Generated model",
+      caption: "The compiler translates the payment rule into a Quint guard and transition. The source link opens the English rule.",
       file: "spec/index.md",
-      text: ruleQuint || missing("Quint model"),
+      text: quint || missing("Quint model"),
     },
     {
       id: "gen",
@@ -453,7 +431,7 @@ function compileDocs(watch: (file: string) => void) {
 
   const checkout = readCheckout(REPOSITORY, watch);
   pages.push(checkoutPage(checkout));
-  return { pages, assets, pipeline, stages, relies, reference: Boolean(checkout?.evidence) };
+  return { pages, assets, pipeline, rules, stages, relies, reference: Boolean(checkout?.evidence) };
 }
 
 type CompiledDocs = ReturnType<typeof compileDocs>;
@@ -589,7 +567,7 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
       let code: string | undefined;
       if (id === RESOLVED_DOCS_ID) code = buildDocsModule(getCompiledDocs(watch));
       else if (id === RESOLVED_DOCS_NAV_ID) code = buildDocsNavModule(getCompiledDocs(watch));
-      else if (id === RESOLVED_ORDER_QUINT_ID) code = buildOrderQuintModule(watch);
+      else if (id === RESOLVED_ORDER_QUINT_ID) code = `export const ORDER_QUINT_RULES = ${JSON.stringify(getCompiledDocs(watch).rules)};\n`;
       else if (id.startsWith(RESOLVED_DOCS_FILE_PREFIX)) {
         const file = id.slice(RESOLVED_DOCS_FILE_PREFIX.length);
         if (isDocFile(file)) code = buildDocsFileModule(file, getCompiledDocs(watch));

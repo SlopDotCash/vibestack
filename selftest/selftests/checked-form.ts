@@ -181,7 +181,7 @@ function staleInputs(compile: Compile, ui: string, base: string) {
     fs.writeFileSync(file, text);
   };
   replace(path.join(base, plan.spec), (text) => text.replace("greater than 0 cents", "greater than 1 cents"), stale);
-  replace(path.join(base, "spec/kinds/endpoint.md"), (text) => text.replace("e.method == Get", "e.method == Put"), stale);
+  replace(path.join(base, "spec/kinds/endpoint.md"), (text) => text.replace("e.method is Get", "e.method is Put"), stale);
   replace(path.join(ui, "tsconfig.json"), (text) => text.replace('"jsx":', '"paths":{"@repo/ui":["./src/checked.tsx"]},"jsx":'), /reviewed @repo/);
   replace(path.join(base, "tsconfig.base.json"), (text) => text.replace('"target":', '"paths":{"@repo/ui":["./packages/ui/src/checked.tsx"]},"target":'), /reviewed @repo/);
   replace(path.join(ui, "package.json"), (text) => text.replace("./src/index.ts", "./src/checked.tsx"), /reviewed @repo/);

@@ -110,9 +110,16 @@ declare module "virtual:docs-file/SPEC.md" {
 }
 
 declare module "virtual:order-quint" {
+  import type { ruleTokens } from "vibestack/formal";
+
   export interface ExtractedQuintRule {
     readonly kind: "transition" | "always" | "sometimes";
     readonly quint: string;
+    readonly heading: string;
+    readonly story: string;
+    readonly name: string;
+    readonly definitions: readonly string[];
+    readonly tokens: ReturnType<typeof ruleTokens>;
   }
 
   export const ORDER_QUINT_RULES: Readonly<Record<string, ExtractedQuintRule>>;

@@ -1,15 +1,13 @@
 import fs from "node:fs";
-import path from "node:path";
-import { authoredSpecs, compileProjection, localText } from "./projection.ts";
+import { authoredSpecs, applySource, compileProjection, localText } from "./projection.ts";
 import { contractBindings, contractDeclaration, inspectContract } from "./contract.ts";
 import { lowerAction, type FormalAction } from "./formal-action.ts";
 import { readSpecs, type Spec } from "./parse.ts";
-import { requireSupportedProject } from "./preflight.ts";
 import { clean, inspectProposal, projectContext, type Origin } from "./proposal.ts";
 import { readStoryMarkup } from "./qa/markup.ts";
 import { assertNoSecrets } from "./redact.ts";
 import { dependencies, pending, pendingContracts, readReviewLock, ruleMeaning } from "./review.ts";
-import { codeDirs, digest, owner, readSrc, sha, writeWhole } from "./util.ts";
+import { codeDirs, digest, owner, readSrc, sha } from "./util.ts";
 
 function select(specs: Spec[], file: string, id: string) {
   const found = specs.flatMap((spec) => spec.rules.filter((rule) => rule.formal?.id === id).map((rule) => ({ spec, rule })));
@@ -102,28 +100,11 @@ export async function compareEdit(base: Base, ctx: Awaited<ReturnType<typeof req
   };
   const confirmation = sha("review/apply/v1", safeReview(comparison), digest(source));
   return { comparison, confirmation, apply: (token: string) => token === confirmation && !comparison.open.length &&
-    !!comparison.changedWitnesses.length && source !== base.source && applyEdit(base, source) };
+    !!comparison.changedWitnesses.length && source !== base.source && applySource(base.root, file, base.source, source, () => current(base)) };
 }
 
 export async function projectAction(base: Base) {
   const { original, projected, matches, quint, clauses } = await compileProjection(base.texts, base.action);
   return { saved: base.saved, revision: base.base, original, projected, matches, quint, clauses,
     decision: "read-only", accepted: false, written: false, proof: "pending" };
-}
-
-function applyEdit(base: Base, source: string) {
-  requireSupportedProject(base.root);
-  const target = path.join(base.root, base.saved.file);
-  const lock = target + ".review-lock";
-  let fd: number;
-  try { fd = fs.openSync(lock, "wx", 0o600); }
-  catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw e;
-  }
-  try {
-    if (!current(base) || localText(base.root, base.saved.file) !== base.source) return false;
-    writeWhole(target, source, { mode: fs.statSync(target).mode & 0o777 });
-    return true;
-  } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
 }

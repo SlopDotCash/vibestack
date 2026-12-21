@@ -8,8 +8,8 @@ What a page can say, for the specs of any page that says it.
 
 ### A page says hello to a name
 
-```quint
-type Said = Hello({ to: str })
+```rules
+Kind Said means Hello({ to of string }).
 
-pure def hello(name: str): Said = Hello({ to: name })
+Compute hello(name of string) returning Said using Hello({ to set to name }).
 ```

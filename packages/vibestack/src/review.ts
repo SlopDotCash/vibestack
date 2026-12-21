@@ -148,7 +148,7 @@ function ruleCacheFor<T>(root: RuleCache<T>, specs: readonly ReviewSpec[], spec:
   return byRule;
 }
 
-function directDependencies(spec: ReviewSpec, rule: Rule, specs: readonly ReviewSpec[], byName: Map<string, ReviewSpec>): DirectDep[] {
+export function directDependencies(spec: ReviewSpec, rule: Rule, specs: readonly ReviewSpec[], byName = specsByName(specs)): DirectDep[] {
   const byRule = ruleCacheFor(directDepsCache, specs, spec);
   const cached = byRule.get(rule);
   if (cached) return cached;
@@ -297,7 +297,7 @@ const ASKS = {
   "story has no rules": "write one ### rule for each thing the story requires",
   "new story": "check that its rules say everything it asks for",
   "story changed": "check its rules still say everything it asks for",
-  "not formalized": "add a quint block that says what the prose says",
+  "not formalized": "add a rules or formal block that captures this requirement",
   "new": "confirm the prose and the model say the same thing",
   "prose and model both changed": "confirm they still agree",
   "prose changed": "update the model to match, or confirm it already does",
