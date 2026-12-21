@@ -201,7 +201,7 @@ describe.concurrent("create-vibestack CLI", () => {
       },
     });
     expect(cliHelp).toContain("Usage: pnpm cli <command> [options]");
-    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack init --yes\n  pnpm install\n  pnpm exec vibestack doctor --install\n  git add --all && git commit -m \"Install\"\n  pnpm check\n  pnpm dev\n");
+    expect(out).toContain("\n  cd \"My Cool App\"\n  pnpm install\n  pnpm exec vibestack init --yes\n  pnpm install\n  pnpm --filter @my-cool-app/design-system build\n  pnpm exec vibestack doctor --install\n  git add --all && git commit -m \"Install\"\n  pnpm check\n  pnpm dev\n");
     expect(out).toContain("pnpm dev serves Studio on http://localhost:4321 and the app on http://localhost:5173");
     expect(out).toContain("pnpm cli device puts the app on your phone, from the QR code it prints, or with --ios or --android in a simulator or emulator, with hot reload.");
     expect(out).toContain("https://vibestack.fun/docs");
@@ -306,7 +306,8 @@ describe.concurrent("create-vibestack CLI", () => {
   }));
 
   test("writes vibestack.json and scaffolds clean TypeScript without .vibe files when --mode typescript is specified", () => withTempDir(async (cwd) => {
-    await runNode([cliPath, "plain-ts-app", "--mode", "typescript", "--no-install"], cwd);
+    const out = await runNode([cliPath, "plain-ts-app", "--mode", "typescript", "--no-install"], cwd);
+    expect(out).not.toContain("/design-system build");
     const target = path.join(cwd, "plain-ts-app");
     expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
       mode: "typescript",
@@ -392,10 +393,12 @@ describe.concurrent("create-vibestack CLI", () => {
     fs.writeFileSync(path.join(kit, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
     fs.writeFileSync(path.join(design, "package.json"), JSON.stringify({ name: "@kit/tokens", private: true }));
     fs.writeFileSync(path.join(design, "tokens.json"), "{}");
-    const PATH = stubPnpm(cwd, 'if [ "$1" = --filter ] && [ "$2" != @repo/design-system ]; then exit 1; fi');
+    const PATH = stubPnpm(cwd, 'if [ "$1" = --filter ]; then exit 1; fi');
 
     await runNode([cliPath, "kit-project", "--target", "named-kit", "--no-dev"], cwd, { PATH, CREATE_VIBESTACK_TARGETS_DIR: targets });
     expect(readJson(path.join(cwd, "kit-project", "packages", "design-system", "package.json"))).toMatchObject({ name: "@kit/tokens" });
+    const out = await runNode([cliPath, "manual-kit", "--target", "named-kit", "--no-install"], cwd, { CREATE_VIBESTACK_TARGETS_DIR: targets });
+    expect(out).not.toContain("pnpm --filter");
   }));
 
   test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {

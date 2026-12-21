@@ -80,6 +80,18 @@ describe("drafting controlled English from a prose-only rule", () => {
     expect(r.mappings[1].clauses[0].generated).toMatchObject({ line: 19 });
     expect(showDraft(r)).toContain("No cases were evaluated.");
     expect(ctx.texts[file]).toBe(voting);
+    const instruction = draftRequest(ctx).instruction;
+    const sample = instruction.match(/“([^”]+)” (\{.+\})$/);
+    if (!sample) throw new Error("missing list example");
+    const sensor = [
+      "# Readings", "## State", "### Sensor", "```rules",
+      "Record Sensor has readings of List[integer], active of boolean.",
+      "Value initial of Sensor equals { readings set to List(), active set to true }.", "```",
+      "## Story: Collect readings", "### Sample limit", sample[1],
+    ].join("\n");
+    const demo = await read(JSON.parse(sample[2]), draftContext(file, { [file]: sensor }, "Story: Collect readings / Sample limit"));
+    expect(demo).toMatchObject({ rule: "lab.collect", open: [], roundTrip: { matches: true } });
+    expect(demo.roundTrip?.quint).toContain("s.readings.append(sample)");
   });
 
   it("uses the bounded version 1 grammar and leaves a one-way requirement and questions unresolved", async () => {

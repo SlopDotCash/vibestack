@@ -186,6 +186,17 @@ async function installFoundryDependencies(command: CreateCommand): Promise<void>
   }
 }
 
+function tokenBuild(command: CreateCommand) {
+  const dir = path.join(command.targetDir, "packages", "design-system");
+  if (!fs.existsSync(path.join(dir, "tokens.json"))) return;
+  const name = `${workspacePackagePrefix(command)}design-system`;
+  if (command.target.kind !== "builtin") {
+    const pkg: unknown = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    if (isRecord(pkg) && typeof pkg.name === "string" && pkg.name !== name) return;
+  }
+  return ["--filter", name, "build"] as const;
+}
+
 async function installAndSetup(command: CreateCommand): Promise<void> {
   const { targetDir, vibestackVersion } = command;
   const hasNodeManifest = fs.existsSync(path.join(targetDir, "package.json"));
@@ -226,13 +237,12 @@ async function installAndSetup(command: CreateCommand): Promise<void> {
       }
       await runEcosystemSetup("pnpm", BOS_FORMAT, targetDir, BOS_FORMAT_COMMAND);
     }
-    const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
-    const buildTokens = ["--filter", `${workspacePackagePrefix(command)}design-system`, "build"] as const;
+    const buildTokens = tokenBuild(command);
     const [tokensStatus, toolsStatus] = await Promise.all([
-      hasTokens ? runPnpmAsync(buildTokens, targetDir) : Promise.resolve(0),
+      buildTokens ? runPnpmAsync(buildTokens, targetDir) : 0,
       runPnpmAsync(INSTALL_TOOLS, targetDir),
     ]);
-    if (tokensStatus !== 0) {
+    if (buildTokens && tokensStatus !== 0) {
       throw new Error(`pnpm ${buildTokens.join(" ")} exited with status ${tokensStatus}.`);
     }
     if (toolsStatus !== 0) {
@@ -291,12 +301,14 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
   const check = hasNodeManifest ? "pnpm check" : `${runner} check`;
   const matchingRelease = command.vibestackVersion === releaseTarball("vibestack", PACKAGE_VERSION) || command.vibestackVersion === VIBESTACK_LATEST_URL;
   const install = evmInstall(command);
+  const buildTokens = hasNodeManifest && !command.install ? tokenBuild(command) : undefined;
   const noInstallSteps = hasNodeManifest
     ? [
         "  pnpm install",
         `  ${INIT_COMMAND}`,
         "  pnpm install",
         ...(generatesBosTypes(command.targetDir) ? [`  ${BOS_TYPES_COMMAND}`] : []),
+        ...(buildTokens ? [`  pnpm ${buildTokens.join(" ")}`] : []),
         `  ${INSTALL_TOOLS_COMMAND}`,
         ...(freshBosShell(command) ? [`  ${BOS_FORMAT_COMMAND}`] : []),
         ...(install ? [`  ${install}`, "  pnpm run contracts:prepare"] : []),

@@ -75,7 +75,7 @@ export async function localProposal(ctx: Input, model: string, port: number, sig
   const { instruction, schema: format, dictionary } = "key" in ctx ? draftRequest(ctx) : proposalRequest(ctx);
   const { requirements, ...current } = ctx.basis;
   const prompt = JSON.stringify("key" in ctx
-    ? { responseSchema: format, ...dictionary, expectedMappings: requirements.map((s) => s.index) }
+    ? { ...dictionary, expectedMappings: requirements.map((s) => s.index) }
     : { responseSchema: format, current, requirements, suggestedEdits: "suggestedEdits" in dictionary ? dictionary.suggestedEdits : undefined });
   clean(prompt);
   const answer = await send("generate", {
