@@ -159,6 +159,63 @@ describe("pinned Quint runtime", () => {
     }
   });
 
+  it("preserves ordered list folds, repeated captures, empty inputs and the first failing element", async () => {
+    const model = await compile(`type Row = { xs: List[int], total: int }
+      pure def inner(xs: List[int], v: int): int = xs.foldl(v, (a, b) => a * 10 + b)
+      pure def outer(r: Row): int =
+        r.xs.foldl(r.total, (a, b) => {
+          pure val offset = b + a
+          inner(r.xs, offset)
+        })
+      var row: Row
+      action init = row' = { xs: List(), total: 8 }
+      action step = { nondet d = Set(1, 2, 3).oneOf()
+        row' = { xs: List(d, 1, d), total: outer(row) } }
+      val good = row.total >= 8`);
+    for (const seed of [0n, 42n]) for (const mbt of [true, false]) {
+      expect((await compareEvaluator(model, { ...options, seed, mbt })).status).toBe("ok");
+      await compareEvaluator(model, { ...options, seed, mbt, samples: 17, traces: 5 });
+    }
+    const prefix = `pure def anyAbove(xs: List[int]): bool = xs.foldl(false, (a, b) => a or (16 / b > 1))
+      var n: int
+      action init = n' = 1
+      action step = n' = n + 1
+      val good = anyAbove(List(`;
+    expect((await compareEvaluator(await compile(prefix + "n, 0))"), options)).status).toBe("ok");
+    await compareFailure(await compile(prefix + "20, 0, n))"), "runtime", "QNT503");
+    await compareFailure(await compile(`pure def empty(xs: List[int], d: int): int = xs.foldl(9 / d, (a, b) => a + b)
+      var n: int
+      action init = n' = 1
+      action step = n' = n - 1
+      val good = empty(List(), n) > 0`), "runtime", "QNT503");
+    for (const alias of ["initial", "init", "reducer"]) {
+      const aliased = await compile(`pure def sumOf(xs: List[int]): int = xs.foldl(0, (a, b) => a + b)
+        var n: int
+        action init = n' = 1
+        action step = n' = sumOf(List(n, 2))
+        val good = n >= 0`);
+      const init = aliased.table.get(aliased.init.id);
+      if (init?.kind !== "def" || init.expr.kind !== "app" || init.expr.opcode !== "assign") throw new Error("expected initializer");
+      const literal = init.expr.args[1];
+      expect(literal.kind).toBe("int");
+      let changed = false;
+      for (const def of aliased.table.values()) {
+        if (def.kind !== "def" || def.name !== "sumOf" || def.expr.kind !== "lambda") continue;
+        const body = def.expr.expr;
+        if (body.kind !== "app" || body.opcode !== "foldl" || body.args[2].kind !== "lambda") continue;
+        if (alias === "initial") Object.assign(body.args[1], { id: body.id });
+        else if (alias === "init") Object.assign(body.args[1], { id: literal.id });
+        else Object.assign(body.args[2], { id: body.args[1].id });
+        changed = true;
+      }
+      expect(changed).toBe(true);
+      if (alias !== "reducer") {
+        const result = await compareEvaluator(aliased, options);
+        expect(result.payloads[0].states[1]).toMatchObject({ n: big(alias === "initial" ? 3 : 4) });
+      } else await compareFailure(aliased, "runtime", "QNT501");
+    }
+  });
+
   it("reports the first failing record or value before an absent replacement key in compiled input", async () => {
     for (const [source, value, expected] of [
       ["r", "n", "QNT501"],
