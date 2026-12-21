@@ -50,7 +50,10 @@ async function runPool<T>(limit: number, jobs: readonly (() => Promise<T>)[]): P
 
 describe("the documents name what exists", { concurrency: 4 }, () => {
   const DOCS = ["AGENTS.md", "SPEC.md", "README.md", "CONTRIBUTING.md", ...filesUnder(project, ".agents/skills").filter((file) => file.endsWith(".md"))];
-  const manifest = (dir: string): Record<string, Record<string, string> | undefined> => JSON.parse(read(path.join(dir, "package.json")));
+  type Manifest = Partial<Record<"dependencies" | "devDependencies" | "scripts" | "exports", Record<string, string>>> & {
+    pnpm?: { overrides?: Record<string, string> };
+  };
+  const manifest = (dir: string): Manifest => JSON.parse(read(path.join(dir, "package.json")));
   const within = (dir: string) => fs.existsSync(path.join(project, dir)) ? fs.readdirSync(path.join(project, dir), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => `${dir}/${e.name}`) : [];
 
   const trackedEntries = async () => {
@@ -585,17 +588,26 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("each example pins Effect, VibeLang, Vite and Vitest where the tools do", () => {
-    const pins = (dir: string) => Object.entries({ ...manifest(dir).dependencies, ...manifest(dir).devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
-    const root = Object.fromEntries(pins(""));
-    const nodeExamples = within(EXAMPLES);
+    const pins = ({ dependencies, devDependencies }: Manifest) => Object.entries({ ...dependencies, ...devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
+    const root = Object.fromEntries(pins(manifest("")));
+    const template = parseDocument(read("template/pnpm-workspace.yaml"));
     for (const dir of within(EXAMPLES)) {
+      assert.ok(fs.existsSync(path.join(project, dir, "package.json")), dir + " needs a package manifest");
+      const pkg = manifest(dir);
+      for (const [name, version] of pins(pkg)) assert.equal(version, root[name], `${dir}: ${name} ${version}, the tools ${root[name]}`);
+      const { dependencies, devDependencies, pnpm } = pkg;
+      if (dependencies?.["@alchemy.run/cloudflare"] || devDependencies?.["@alchemy.run/cloudflare"]) {
+        for (const peer of ["@effect/platform-bun", "@effect/platform-node-shared", "@effect/sql-d1", "unenv"]) {
+          const pin = template.getIn(["overrides", peer]);
+          assert.equal(typeof pin, "string", "missing template override for " + peer);
+          assert.equal(pnpm?.overrides?.[peer], pin, dir + " must match the template override for " + peer);
+        }
+      }
       const ignored = read(`${dir}/.gitignore`).split("\n");
       for (const output of ["node_modules/", "gen/", ".cache/", ".spec-cache/", ".studio/", ".turbo/", "test/__traces__/"]) {
         assert.ok(ignored.includes(output), `${dir} ignores ${output} outside this repository`);
       }
     }
-    for (const dir of nodeExamples) assert.ok(fs.existsSync(path.join(project, dir, "package.json")), dir + " needs a package manifest");
-    assert.deepEqual(nodeExamples.flatMap((dir) => pins(dir).filter(([name, version]) => root[name] !== version).map(([name, version]) => `${dir}: ${name} ${version}, the tools ${root[name]}`)), []);
   });
 
   test("each selftest task is cached by what its tests read: the documents by every file they can name, each example by its own and the tools, the rest by all but the other examples; no workspace task by the selftest; every test runs in exactly one task, a new one in the rest, and each task of verify in exactly one job of CI, or two whose filters split its packages", async () => {
