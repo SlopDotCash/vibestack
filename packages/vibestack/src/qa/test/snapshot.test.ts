@@ -86,6 +86,61 @@ it("checks nested themes, generated Tailwind members, new and removed files agai
   expect(plan().shadow?.fallback).toBe("unresolved dependency");
 });
 
+it("invalidates a passing QA result for implicit and explicit Tailwind sources", () => {
+  const { root, plan, put, remove } = fixture();
+  const current = () => plan().stories.find((entry) => entry.story.id === story)!;
+  const pass = () => {
+    recordQaReceipt(root, { storyId: story, branch: "main", status: "pass", fingerprint: current().fingerprint, testFiles: ["test/submit.test.ts"] });
+    expect(current().status).toBe("cached");
+  };
+  const card = "cards/size.html";
+  put("src/base.css", '@import "tailwindcss";\n@source "./";\n@source not "../ignored";');
+  pass();
+  put(card, '<p class="w-[117px]"></p>');
+  expect(current().status).toBe("stale");
+  pass();
+  put("ignored/size.html", '<p class="w-[128px]"></p>');
+  expect(current().status).toBe("cached");
+  put(card, '<p class="w-[129px]"></p>');
+  expect(current().status).toBe("stale");
+  pass();
+  remove(card);
+  expect(current().status).toBe("stale");
+  put("src/base.css", '@import "tailwindcss" source(none);\n@source "../cards";');
+  pass();
+  put("other/size.html", '<p class="w-[132px]"></p>');
+  expect(current().status).toBe("cached");
+  put("cards/size.astro", '<p class="w-[133px]"></p>');
+  expect(current().status).toBe("stale");
+  for (const name of ["cards/size", "cards/size.njk"]) {
+    put(name, '<p class="w-[135px]"></p>');
+    pass();
+    put(name, '<p class="w-[136px]"></p>');
+    expect(current().status).toBe("stale");
+  }
+  pass();
+  for (const file of ["other/size.njk", "cards/.env", "cards/.cache/size", "cards/generated/output"]) put(file, "private");
+  expect(current().status).toBe("cached");
+  put(".gitignore", "cards/");
+  put("other/.gitignore", "size.html");
+  expect(current().status).toBe("cached");
+  put("cards/.gitignore", "size.njk");
+  expect(current().status).toBe("stale");
+  pass();
+  put("cards/.gitignore", "size.astro");
+  expect(current().status).toBe("stale");
+  pass();
+  remove("cards/.gitignore");
+  expect(current().status).toBe("stale");
+  pass();
+  fs.symlinkSync("../../outside", path.join(root, "cards/.gitignore"));
+  expect(current().status).toBe("stale");
+  remove("cards/.gitignore");
+  expect(current().status).toBe("cached");
+  fs.symlinkSync("../../outside", path.join(root, "cards/link"));
+  expect(current().status).toBe("stale");
+});
+
 it("indexes body changes independently of imported prose, bindings, aliases and symlinks", async () => {
   const { root, put, plan, disk, remove } = fixture();
   const initial = plan();
