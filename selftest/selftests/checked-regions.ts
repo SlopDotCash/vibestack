@@ -40,7 +40,7 @@ const reply = {
   controls: {
     Card: { ...echo, name: "Reply", quint: "deliver" },
     Progress: {
-      ...echo, name: "Waiting for reply", quint: "ask",
+      ...echo, name: "Waiting for a reply", quint: "ask",
       rule: "The page says hello once a name is typed, and again while nothing is in flight and nothing was heard",
     },
     ErrorMessage: { ...echo, name: "Reply failed", quint: "lose" },

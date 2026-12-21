@@ -12,6 +12,7 @@ import { ready, useMachine } from "../gen/app.react.ts";
 import { App, type AppProps } from "../src/App.tsx";
 import { greeter, linked } from "../src/greeter.vibe";
 import { linkTo, nameIn } from "../src/link.ts";
+import "../src/main.css";
 
 const opened: { container: HTMLDivElement; root: Root; runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> }[] = [];
 function SharedGreeting({ runtime }: Pick<(typeof opened)[number], "runtime">) {
@@ -130,7 +131,7 @@ it("Say hello from a link, then one name after another, until the store is full"
 // spec/app/echo.md, "Story: Hear back"
 it("Hear back without changing the greeting, then start a fresh hello", async () => {
   await open(linkTo("Ada"));
-  const ask = page.getByRole("button", { name: "Ask for a reply" });
+  const ask = page.getByRole("button", { name: "Ask for a reply", exact: true });
   await expect.element(ask).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
   await expect.element(ask).toHaveAttribute("data-quint", "ask");
   const endpoint = new URL("/echo/0.json", location.origin).href;
@@ -143,8 +144,8 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     });
   };
   await send(ask, 1);
-  const reply = page.getByRole("status", { name: "Reply" });
-  const card = page.getByRole("region", { name: "Reply" });
+  const reply = page.getByRole("status", { name: "Reply", exact: true });
+  const card = page.getByRole("region", { name: "Reply", exact: true });
   await expect.element(card).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
   await expect.element(card).toHaveAttribute("data-quint", "deliver");
   await expect.element(reply).toHaveTextContent("Hello back!");
@@ -152,12 +153,13 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
   await expect.element(reply).toHaveAttribute("data-quint", "deliver");
   await expect.element(ask).not.toBeInTheDocument();
   expect(storedGreeter()).toEqual({ name: "Ada", count: 1 });
-  await act(() => userEvent.type(page.getByRole("textbox", { name: "Name" }), "Grace{Enter}"));
+  await act(() => userEvent.type(page.getByRole("textbox", { name: "Name", exact: true }), "Grace{Enter}"));
   await expect.element(ask).toBeEnabled();
   await expect.element(reply).not.toBeInTheDocument();
 
   // spec/app/echo.md, "The page says hello once a name is typed, and again while nothing is in flight and nothing was heard"
-  const retry = page.getByRole("button", { name: "Try again" });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  const alert = page.getByRole("alert", { name: "Reply failed", exact: true });
   const network: CDPSession = cdp();
   await network.send("Network.enable");
   try {
@@ -165,7 +167,6 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     await send(ask, 2);
     await expect.element(retry).toBeEnabled();
     await expect.element(retry).toHaveFocus();
-    const alert = page.getByRole("alert", { name: "Reply failed" });
     await expect.element(alert).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
     await expect.element(alert).toHaveAttribute("data-quint", "lose");
     await expect.element(alert).toHaveTextContent("No reply yet. Try again.");
@@ -198,16 +199,23 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     await expect.poll(() => held.length).toBe(count);
     expect(wires[count - 1]).toEqual({ method: "GET", url: endpoint, body: false, privateHeaders: [] });
   };
-  const progress = page.getByRole("status", { name: "Request in progress" });
-  const start = async (button: typeof ask) => {
+  const progress = page.getByRole("status", { name: "Request in progress", exact: true });
+  const bar = page.getByRole("progressbar", { name: "Waiting for a reply", exact: true });
+  const start = async (action: "ask" | "resend") => {
+    const button = action === "ask" ? ask : retry;
     const count = held.length + 1;
     await act(() => userEvent.click(button));
     await wait(count);
+    await expect.element(button).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+    await expect.element(button).toHaveAttribute("data-quint", action);
     await expect.element(button).toBeDisabled();
     await expect.element(button).toHaveAttribute("aria-busy", "true");
     await expect.element(progress).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+    await expect.element(progress).toHaveAttribute("data-quint", "ask");
+    await expect.element(bar).toBeVisible();
+    await expect.element(alert).not.toBeInTheDocument();
+    await expect.element(reply).not.toBeInTheDocument();
     expect(progress.element().textContent).toBe("Waiting for a reply…");
-    const bar = page.getByRole("progressbar", { name: "Waiting for a reply" });
     await expect.element(bar).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
     await expect.element(bar).toHaveAttribute("data-quint", "ask");
     await expect.element(bar).not.toHaveAttribute("aria-valuenow");
@@ -224,19 +232,22 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
   network.on("Fetch.requestPaused", watch);
   try {
     await network.send("Fetch.enable", { patterns: [{ urlPattern: new URL("/echo/*", location.origin).href }] });
-    const name = page.getByRole("textbox", { name: "Name" });
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
     await act(() => userEvent.type(name, "Katherine{Enter}"));
-    await start(ask);
-    await expect.element(progress).toHaveAttribute("data-quint", "ask");
+    await start("ask");
     await act(async () => {
       await lose(null);
       await wait(2);
       await lose('{"id":1,"reply":"Wrong hello"}');
     });
     await expect.element(retry).toBeEnabled();
+    await expect.element(retry).toHaveFocus();
+    await expect.element(retry).not.toHaveAttribute("aria-busy");
+    await expect.element(alert).toBeVisible();
+    await expect.element(bar).not.toBeInTheDocument();
     await expect.element(reply).not.toBeInTheDocument();
     expect(storedGreeter()).toEqual({ name: "Katherine", count: 3 });
-    await start(retry);
+    await start("resend");
     await act(async () => {
       await lose('{"id":0,"reply":""}');
       await wait(4);
@@ -244,20 +255,27 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     });
     await expect.element(retry).toBeEnabled();
     await expect.element(retry).toHaveFocus();
+    await expect.element(retry).not.toHaveAttribute("aria-busy");
+    await expect.element(alert).toBeVisible();
+    await expect.element(bar).not.toBeInTheDocument();
     await expect.element(progress).not.toBeInTheDocument();
     await expect.element(reply).not.toBeInTheDocument();
     expect(held).toHaveLength(4);
-    await start(retry);
+    await start("resend");
     await act(() => userEvent.type(name, "Dorothy{Enter}"));
     await expect.element(ask).toBeEnabled();
     await expect.element(progress).not.toBeInTheDocument();
-    await start(ask);
+    await start("ask");
     const before = attempts();
     await act(async () => {
       await network.send("Fetch.continueRequest", { requestId: held[5] });
       await expect.poll(attempts).toBe(before + 1);
     });
     expect(held).toHaveLength(6);
+    await expect.element(progress).not.toBeInTheDocument();
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.element(alert).not.toBeInTheDocument();
+    await expect.element(retry).not.toBeInTheDocument();
     await expect.element(reply).toHaveTextContent("Hello back!");
     expect(storedGreeter()).toEqual({ name: "Dorothy", count: 4 });
   } finally {
