@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { describe, expect, test } from "vitest";
 import { EVERYTHING_DEV_CLI_PIN, shellRelease } from "../src/everything-dev/bos-init.ts";
 
@@ -23,13 +23,18 @@ const pin = process.env.CREATE_VIBESTACK_LIVE_VIBESTACK ? ["--vibestack-version"
 
 async function scaffold(install: boolean): Promise<{ cwd: string; target: string; out: string }> {
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-live-")));
-  const { stdout, stderr } = await run(process.execPath, [cliPath, "my-counter", "--target", "everything-dev", "--no-dev", ...(install ? [] : ["--no-install"]), ...pin], {
-    cwd,
-    env,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return { cwd, target: path.join(cwd, "my-counter"), out: stdout + stderr };
+  try {
+    const { stdout, stderr } = await run(process.execPath, [cliPath, "my-counter", "--target", "everything-dev", "--no-dev", ...(install ? [] : ["--no-install"]), ...pin], {
+      cwd,
+      env,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return { cwd, target: path.join(cwd, "my-counter"), out: stdout + stderr };
+  } catch (error) {
+    fs.rmSync(cwd, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 describe.skipIf(!live)("the pinned bos init (live)", () => {
@@ -56,13 +61,25 @@ describe.skipIf(!live)("the pinned bos init (live)", () => {
       const pnpm = (args: readonly string[], dir = target) => run("pnpm", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
       await pnpm(["lint"]);
       await pnpm(["typecheck"]);
-      await pnpm(["test"], path.join(target, "api"));
-      const checked = await pnpm(["check"]).then(({ stdout }) => stdout, (error: { stdout: string }) => error.stdout);
-      // Every stage passes, so a local check records the new spec's sign-off.
+      const report = path.join(cwd, "api-tests.json");
+      await pnpm(["test", "--reporter=json", "--outputFile=" + report], path.join(target, "api"));
+      const api: unknown = JSON.parse(fs.readFileSync(report, "utf8"));
+      expect(api).toMatchObject({
+        success: true,
+        numPendingTests: 0,
+        numTodoTests: 0,
+        testResults: expect.arrayContaining([expect.objectContaining({
+          name: path.join(target, "api", "test", "counter.test.ts"),
+          status: "passed",
+          assertionResults: expect.arrayContaining([expect.objectContaining({ title: "the counter journey", status: "passed" })]),
+        })]),
+      });
+      const checked = stripVTControlCharacters((await pnpm(["check"])).stdout);
       expect(checked.split("\n").filter((line) => line.startsWith("✗")), checked).toEqual([]);
       expect(checked).toMatch(/^✓ proof /m);
       expect(checked).toMatch(/^✓ traces /m);
       expect(checked).toMatch(/^✓ tests /m);
+      expect(checked.match(/^next: .*$/gm)?.at(-1)).toBe("next: all green");
       await pnpm(["lint"]);
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });

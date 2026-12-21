@@ -13,6 +13,9 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import process from "node:process";
+import { setInterval } from "node:timers";
+import { URL } from "node:url";
 
 const fixture = JSON.parse(fs.readFileSync(new URL("everything-dev-shell.json", import.meta.url), "utf8"));
 const args = process.argv.slice(2);
