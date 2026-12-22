@@ -283,7 +283,7 @@ function compileDocs(watch: (file: string) => void) {
       const dims = pngDimensions(abs);
       return { src: placeholder, ...(dims ?? {}) };
     }
-    return { src: `https://raw.githubusercontent.com/lalalune/vibestack/HEAD/${normalized}` };
+    return { src: `https://raw.githubusercontent.com/SlopDotCash/vibestack/HEAD/${normalized}` };
   };
 
   interface Draft {

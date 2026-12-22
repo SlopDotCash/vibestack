@@ -705,13 +705,14 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
   });
 
   it("pins latest only from a successful tag response for this release channel", async () => {
-    const releases = "https://github.com/lalalune/vibestack/releases";
+    const releases = "https://github.com/SlopDotCash/vibestack/releases";
     const tag = releases + "/tag/v0.5.0";
     const pinned = releases + "/download/v0.5.0/vibestack-0.5.0.tgz";
     const original = globalThis.fetch;
     try {
       for (const [url, status] of [
         [tag, 404], ["https://else.invalid/a/b/releases/tag/v0.5.0", 200],
+        ["https://github.com/lalalune/vibestack/releases/tag/v0.5.0", 200],
         ["https://github.com/a/b/releases/tag/v0.5.0", 200], [tag + "/other", 200],
       ] as const) {
         globalThis.fetch = () => Promise.resolve(Object.defineProperty(new Response(null, { status }), "url", { value: url }));

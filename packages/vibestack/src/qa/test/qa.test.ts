@@ -1251,6 +1251,9 @@ describe("qa CLI commands", () => {
     expect(rerunJson.skipped).toBe(false);
     expect(rerunJson.ranTestFiles).toEqual(["test/create.test.ts"]);
     expect(rerunJson.plan.stories).toBeUndefined();
+    const summary = await invoke(["run", "--changed", "--no-cache", "--summary"], root);
+    expect(summary.code, summary.stderr).toBe(0);
+    expect(summary.stdout).toContain("1/1 stories passed (1 test files, 1 cached skipped)");
 
     // `--flag=value` syntax and `--note "--foo"` values starting with `--` work cleanly.
     const rec = await invoke(["record", "--story=Export report", "--status=pass", "--note", "--verified-by-qa", "--json"], root);

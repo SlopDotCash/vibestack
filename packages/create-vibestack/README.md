@@ -1,11 +1,11 @@
 # create-vibestack
 
-Create a new [Vibestack](https://github.com/lalalune/vibestack) project from the starter template or an official example.
+Create a new [Vibestack](https://github.com/SlopDotCash/vibestack) project from the starter template or an official example.
 
 ## Usage
 
 ```sh
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
 ```
 
 The project directory supplies the npm-style name. For example, `"My App"` creates a root package named `my-app`
@@ -34,7 +34,7 @@ workflows only at a repository's root, and the next steps say that repository's 
 ### Open-set targets and version locking
 
 For built-in targets, examples, modules and retired checks, see the
-[compatibility table](https://github.com/lalalune/vibestack#check-an-older-project-before-upgrading)
+[compatibility table](https://github.com/SlopDotCash/vibestack#check-an-older-project-before-upgrading)
 in the matching Vibestack release. Use its creator and CLI together.
 `--vibestack-version` changes the dependency pin. The creator still supplies
 its own templates. Keep working pins until the target CLI's extracted

@@ -213,7 +213,7 @@ describe("plan.ts flag resolution", () => {
 
     for (const raw of ["0.9.0", "0.4.4", "v0.4.4", "0.4.4-rc.1", "v0.4.4-preview-2.1"]) {
       const version = raw.replace(/^v/, "");
-      const expected = `https://github.com/lalalune/vibestack/releases/download/v${version}/vibestack-${version}.tgz`;
+      const expected = `https://github.com/SlopDotCash/vibestack/releases/download/v${version}/vibestack-${version}.tgz`;
       expect(parseArgs(["app", "--vibestack-version", raw], CWD, VERSION))
         .toMatchObject({ kind: "create", explicitVibestackVersion: expected, vibestackVersion: expected });
     }
@@ -224,7 +224,7 @@ describe("plan.ts flag resolution", () => {
     for (const value of ["^0.4.4", "vibestack@0.4.4", "npm:@acme/tool@0.4.4", "https://example.org/v0.4.4/tool.tgz"]) {
       expect(select(value)).toMatchObject({ kind: "create", explicitVibestackVersion: value, vibestackVersion: value });
     }
-    expect(select("latest")).toMatchObject({ vibestackVersion: "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz" });
+    expect(select("latest")).toMatchObject({ vibestackVersion: "https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack.tgz" });
     fs.mkdirSync(path.join(cwd, "v0.4.4"));
     expect(select("v0.4.4")).toMatchObject({ vibestackVersion: `file:${path.join(cwd, "v0.4.4")}` });
   }));

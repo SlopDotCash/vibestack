@@ -178,6 +178,29 @@ describe("drafting controlled English from a prose-only rule", () => {
 });
 
 describe("the English source of a machine", () => {
+  it.each([
+    ["pure def ready(x: int,\n    y: int,\n    z: int): bool =\n  x + y == z", "Check ready(x of integer,\n    y of integer,\n    z of integer) when\n  x plus y is z."],
+    ["pure def total(x: int,\n  y: int): int = x + y", "Compute total(x of integer,\n  y of integer) returning integer using x plus y."],
+    ["pure def opposite(x: bool, y: bool): bool = x == not(y)", "Check opposite(x of boolean, y of boolean) when x is equal to not(y)."],
+    ["pure def unequal(x: bool, y: bool): bool = x !=(y)", "Check unequal(x of boolean, y of boolean) when x is not(y)."],
+    ["pure def save(copy: Ballot): Ballot = { ...copy, enabled: true }", "Compute save(copy of Ballot) returning Ballot using { copy of copy, enabled set to true }."],
+    ["pure def saved(copy: Ballot,\n  b: bool): Ballot =\n  { ...copy, enabled: b }", "Compute saved(copy of Ballot,\n  b of boolean) returning Ballot using\n  { copy of copy, enabled set to b }."],
+    ["type Review = { copy: bool }", "Record Review has copy of boolean."],
+    ['pure val message = "is equal to not(x), copy of s"', 'Value message equals "is equal to not(x), copy of s".'],
+  ])("preserves the model and source lines for %s", (quint, english) => {
+    const source = voting.replace("pure def secretHelper(x: int): bool = x > 0", quint);
+    const translated = englishSpec(file, source);
+    expect(translated).toContain(english + "\nNote type Hidden");
+    expect(parseSpec("", file, translated).code).toBe(parseSpec("", file, source).code);
+  });
+
+  it("refuses an incomplete signature without consuming the next declaration", () => {
+    const rule = (body: string) => parseSpec("", file, "# Door\n## Enter\n### Gate\n```rules\n" + body + "\n```");
+    for (const next of ["Value a equals 1.", "Check another(y of integer) when true.", "x of integer) when true.", "  y of integer"])
+      expect(() => rule("Check ready(x of integer,\n" + next)).toThrow(/index\.md:5:/);
+    expect(() => rule("Check ready(x of integer,\n  y: int) when true.")).toThrow(/index\.md:6:/);
+  });
+
   it("keeps every source line and resolves imports at their original columns", () => {
     const original = voting.replace("type Ballot", 'import helpers.* from "./helpers"\r\ntype Ballot')
       .replace("pure def secretHelper", 'pure val label = "greater than 0. is not /*"\r\npure def secretHelper');

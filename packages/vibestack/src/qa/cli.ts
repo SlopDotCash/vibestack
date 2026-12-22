@@ -870,8 +870,9 @@ async function executeQaRun(
     out(`${JSON.stringify(payload, null, 2)}\n`);
   } else {
     const passedCount = recorded.length - failedCount;
+    const cachedSkipped = plan.stories.filter((entry) => entry.status === "cached" && !entry.selected).length;
     if (missing) err(missing.error + "\n");
-    out(`qa run: ${passedCount}/${recorded.length} stories passed (${testFiles.length} test files, ${plan.summary.cached} cached skipped) in ${durationMs}ms\n`);
+    out(`qa run: ${passedCount}/${recorded.length} stories passed (${testFiles.length} test files, ${cachedSkipped} cached skipped) in ${durationMs}ms\n`);
     for (const warning of plan.warnings) err(`warning: ${warning}\n`);
     for (const receipt of recorded) {
       if (receipt.status === "fail" && receipt.note) err("  ✗ " + receipt.storyId + " " + receipt.note + "\n");

@@ -79,16 +79,18 @@ describe("version-check semver, cache, and project detection", () => {
     });
 
     const moving = makeTempDir("vs-ver-moving-");
-    writeJson(path.join(moving, "package.json"), {
-      name: "moving-app",
-      devDependencies: { vibestack: "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz" },
-    });
     writeJson(path.join(moving, "node_modules/vibestack/package.json"), { name: "vibestack", version: "0.3.0" });
-    expect(detectProjectVibestack(moving)).toMatchObject({
-      mode: "installed",
-      version: "0.3.0",
-      movingLatestUrl: true,
-    });
+    for (const owner of ["lalalune", "SlopDotCash"]) {
+      writeJson(path.join(moving, "package.json"), {
+        name: "moving-app",
+        devDependencies: { vibestack: `https://github.com/${owner}/vibestack/releases/latest/download/vibestack.tgz` },
+      });
+      expect(detectProjectVibestack(moving)).toMatchObject({
+        mode: "installed",
+        version: "0.3.0",
+        movingLatestUrl: true,
+      });
+    }
 
     const linked = makeTempDir("vs-ver-link-");
     writeJson(path.join(linked, "package.json"), {

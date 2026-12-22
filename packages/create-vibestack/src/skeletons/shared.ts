@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { evmInstallArgs, vibestackPackageSpec, workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
+import { evmInstallArgs, VIBESTACK_LATEST_URL, vibestackPackageSpec, workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -278,12 +278,10 @@ export interface CheckWorkflowOptions {
   readonly afterCheck?: readonly string[];
 }
 
-const VIBESTACK_LATEST_TARBALL = "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz";
-
 function resolveCiVibestackSpec(version: string | undefined): { readonly spec: string; readonly cacheTag: string } {
   const raw = version?.trim() ?? "";
   if (raw.length === 0 || /^(?:file|link|workspace):/i.test(raw) || raw.startsWith(".") || raw.startsWith("/")) {
-    return { spec: VIBESTACK_LATEST_TARBALL, cacheTag: "latest" };
+    return { spec: VIBESTACK_LATEST_URL, cacheTag: "latest" };
   }
   if (/^https?:\/\//i.test(raw)) {
     const versionMatch = /\/v(\d+[0-9A-Za-z._-]*)\//.exec(raw);

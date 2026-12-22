@@ -1,4 +1,4 @@
-export const GITHUB_URL = "https://github.com/lalalune/vibestack";
+export const GITHUB_URL = "https://github.com/SlopDotCash/vibestack";
 export const SKILL_URL = "https://vibestack.fun/SKILL.md";
 export const SHAW_URL = "https://x.com/shawmakesmagic";
 export const EXPLAINER_ID = "explainer";

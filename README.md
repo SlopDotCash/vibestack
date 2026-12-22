@@ -138,14 +138,14 @@ For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) o
 
 ```bash
 # New project (or scaffold an example: order | dashboard | fullstack | assistant)
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
 cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install (Dafny, Chromium), and offers to start this itself
 
 # For a new project only. Check compatibility before opening an existing project.
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
 ```
 
-> Packages are distributed as `.tgz` tarballs on [GitHub Releases](https://github.com/lalalune/vibestack/releases) (the unscoped `vibestack` name on npm belongs to an unrelated package). pnpm and npx keep what they first downloaded from a `latest` URL and may run it again after a newer release; to run a given release, name its tarball, as in `https://github.com/lalalune/vibestack/releases/download/v<version>/create-vibestack-<version>.tgz`. In a built-in scaffold, `pnpm studio` launches Studio from the project's Vibestack release.
+> Packages are distributed as `.tgz` tarballs on [GitHub Releases](https://github.com/SlopDotCash/vibestack/releases) (the unscoped `vibestack` name on npm belongs to an unrelated package). pnpm and npx keep what they first downloaded from a `latest` URL and may run it again after a newer release; to run a given release, name its tarball, as in `https://github.com/SlopDotCash/vibestack/releases/download/v<version>/create-vibestack-<version>.tgz`. In a built-in scaffold, `pnpm studio` launches Studio from the project's Vibestack release.
 
 `create-vibestack my-app` (with no flags) scaffolds the default full-stack VibeLang + Effect + React + Alchemy workspace. The directory name sets the root package name (`my-app`) and the scope of workspace packages such as `@my-app/app` and `@my-app/ui`. Pass flags to target other languages, runtimes, Web3, or native platforms:
 
@@ -219,10 +219,10 @@ an existing project. Verify the matching Studio archive separately and set
 
 ```bash
 # for the new project above
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
 
 # for an existing compatible project with spec/
-npx --yes --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio ./path/to/project
+npx --yes --package="https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio ./path/to/project
 
 # In the standard scaffold, launch Studio and the app together
 pnpm dev
@@ -252,7 +252,7 @@ commands are for a repository adopting Vibestack for the first time.
 `vibestack init` detects the project type. To override it, use `--lang vibelang|ts|solidity|swift|kotlin|specs-only`, `--mode vibelang|typescript|specs-only` or `--exclude <dirs>`.
 
 ```bash
-pnpm add -D "https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz"
+pnpm add -D "https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz"
 pnpm exec vibestack init
 pnpm exec vibestack doctor --install
 pnpm exec spec new
@@ -320,7 +320,7 @@ set `"signOff": true` there to keep signing off each review.
 
 ### Check an older project before upgrading
 
-#### Moving to 0.7.0
+#### Moving to 0.7.1
 
 Keep the CLI, Studio and creator on the same release. Before changing
 versions, record a frozen check and `pnpm exec vibestack qa trace --json`,
@@ -329,8 +329,18 @@ cases and supported owners. Save a restorable copy including local changes.
 
 | Starting point | First checkpoint | Before adopting the new source format |
 |---|---|---|
-| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.0. |
-| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.0 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
+| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.1. |
+| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.1 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
+| 0.7.0 | Preflight 0.7.1 and upgrade the CLI and Studio together. | Recheck existing rules before retrying conversions with wrapped parameters, names such as `copy` or equality to a negated expression. The conversion keeps the original model and line numbers. |
+
+Older CLIs can reject the redirect from `lalalune/vibestack` to
+`SlopDotCash/vibestack` when resolving `latest`. After preflight, preview
+the exact release from the new location. Review the plan before repeating
+the command without `--dry-run`.
+
+```sh
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/download/v0.7.1/vibestack-0.7.1.tgz vibestack upgrade 0.7.1 --dry-run
+```
 
 The syntax migration is optional. Run `pnpm exec vibestack english spec/index.md`
 from the project root, writing the output to a separate file outside
@@ -357,7 +367,7 @@ The checker also works with just `dist/preflight.js`, `dist/config.js` and a
 `package.json` declaring `"type": "module"` in a separate directory.
 
 For a release URL, choose an exact version first, even when following
-`latest`. Download `https://github.com/lalalune/vibestack/releases/download/v<version>/vibestack-<version>.tgz`,
+`latest`. Download `https://github.com/SlopDotCash/vibestack/releases/download/v<version>/vibestack-<version>.tgz`,
 verify its SHA-256 against that release and extract it outside the project.
 Run the checker above from that same package before changing any pins.
 If that release lacks the checker, stop and obtain a verified scanner for
@@ -373,7 +383,7 @@ supply the standalone Studio package. Verify its own matching archive.
 
 An older installed upgrader can change dependency pins before delegating to
 a new version. Run the extracted checker first. If it reports issues, keep
-the [0.5.0 installer](https://github.com/lalalune/vibestack/releases/download/v0.5.0/vibestack-0.5.0.tgz)
+the [0.5.0 installer](https://github.com/SlopDotCash/vibestack/releases/download/v0.5.0/vibestack-0.5.0.tgz)
 and your original lockfiles until each listed check has a replacement.
 The report lists command locations for manual inspection. It cannot infer
 what a custom script or remote service does. Inspect wrappers, copied CI,
@@ -386,7 +396,7 @@ If anything fails, restore the saved copy to a clean location, reinstall
 from the original frozen lockfile and verify the previous checks. A version
 downgrade alone can leave edits in manifests, generated files and hooks.
 
-Use the same [Studio](https://github.com/lalalune/vibestack/releases/download/v0.5.0/vibestack-studio-0.5.0.tgz) and [project creator](https://github.com/lalalune/vibestack/releases/download/v0.5.0/create-vibestack-0.5.0.tgz) release while migrating. A newer creator still uses its own templates when you override `--vibestack-version`.
+Use the same [Studio](https://github.com/SlopDotCash/vibestack/releases/download/v0.5.0/vibestack-studio-0.5.0.tgz) and [project creator](https://github.com/SlopDotCash/vibestack/releases/download/v0.5.0/create-vibestack-0.5.0.tgz) release while migrating. A newer creator still uses its own templates when you override `--vibestack-version`.
 
 | Surface | Choices or checks to replace | Scope |
 | --- | --- | --- |
@@ -409,7 +419,7 @@ Preserve existing witnesses, driver observations and proof records. The bundled 
 
 | Command | Does |
 | --- | --- |
-| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
+| `pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
 | `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | After [preflight](#check-an-older-project-before-upgrading), initializes an existing repository (including non-Node Foundry, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
 | `pnpm exec vibestack review <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag>\|--project\|--reject\|--cancel [--rebase\|--apply <confirmation>] [--components <names>] [--port <n>] [--json]` | [Review a change](SPEC.md#reviewing-a-proposal) with its source, contracts and examples. Read back either version or apply a confirmed edit without signing off. |
 | `pnpm exec vibestack english <spec>` | Print the selected file with supported legacy declarations converted to rules. Reject a lossy conversion. |
@@ -427,7 +437,7 @@ Preserve existing witnesses, driver observations and proof records. The bundled 
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
-| `pnpm dlx --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio [<dir>]` | After [preflight](#check-an-older-project-before-upgrading), launch the verified Studio release matching the project's CLI |
+| `pnpm dlx --package="https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio [<dir>]` | After [preflight](#check-an-older-project-before-upgrading), launch the verified Studio release matching the project's CLI |
 | `pnpm dev` | In the standard scaffold, writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
 | `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https]` | In a scaffolded app: serves the app on the local network with hot reload and prints its address, on macOS its Bonjour `.local` address too, and a QR code for a phone on the same Wi-Fi; with no network address it serves `127.0.0.1` alone. A server of the same app already on the network is reused, not started twice, and nothing is built; otherwise it builds what the app uses, with `//#gen`, and while it serves, a saved spec regenerates `gen/`. When `adb` is installed it runs `adb reverse`, for the app's port and the local ports its Vite config proxies to, on each attached Android device and each one attached later, and removes those forwards when it stops; with none attached it prints the command. A run that reuses a server forwards only the devices attached then and leaves those forwards in place, so the emulator keeps reaching it; a `pnpm cli device` run that started that server removes them when it stops. `--ios` opens `http://localhost:<port>/` in an iOS Simulator (the booted one, else Simulator's current device, else the newest iPhone), booting it; `--android` runs `adb reverse` and sends a VIEW intent for that address to the attached emulator or USB phone, else boots the only AVD first; with several to choose from it names them and asks for `--target`. Both need `--host` on loopback, `0.0.0.0` or no `--host`, and refuse `--https`, since a browser already treats `localhost` as secure. Devices boot before anything is built. It never stops a device. Checked in an iOS Simulator and an Android emulator, not on a phone: a saved `.tsx` edit or design token reaches the page as a hot update that keeps what was typed. A saved `.vibe` edit reaches it as a hot update that `src/main.tsx` takes without running again, which neither reloads the page nor loses what was typed or where focus was, there and in desktop Chromium; the machine's state is the new layer's, carried over only as far as that layer stores it, as `stored` does in the browser. `--https` serves over HTTPS, for what a browser allows only on a secure page, with a self-signed certificate that `openssl` makes and `.cache/device-tls/` keeps. Chrome on an Android emulator warns, opens the page from that warning and keeps hot updates; Safari in the iOS Simulator shows an internal error instead of a warning until the Simulator trusts the certificate (`xcrun simctl keychain booted add-root-cert .cache/device-tls/cert.pem`), then opens it and keeps hot updates; a phone's browser was not checked. Saving the Vite config restarts the server on the same port, still regenerating `gen/`. While it runs, anyone on that network can read the project's files through it; `--host 127.0.0.1` serves the simulators alone, and does not reuse a server that answers on the network: it starts another on the next free port, or refuses the `--port` it was given; `--host 0.0.0.0` prints the network addresses it serves |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |

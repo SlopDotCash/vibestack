@@ -466,7 +466,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       validateWorkflow(workflow, { node: false });
       const pinned = !vibestackVersion.startsWith(".");
       const suffix = pinned ? "download/v" + vibestackVersion + "/vibestack-" + vibestackVersion + ".tgz" : "latest/download/vibestack.tgz";
-      expect(workflow).toContain(`CLI_SOURCE: "https://github.com/lalalune/vibestack/releases/${suffix}"`);
+      expect(workflow).toContain(`CLI_SOURCE: "https://github.com/SlopDotCash/vibestack/releases/${suffix}"`);
       expect(workflow.includes('path: ~/.local/vibestack-cli')).toBe(pinned);
       expect(workflow.includes('--prefer-online "$CLI_SOURCE"')).toBe(!pinned);
       return workflow;

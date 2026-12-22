@@ -277,7 +277,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     for (const file of archive) {
       const text = read(prefix + file);
       assert.doesNotMatch(file, /(^|\/)\./);
-      assert.doesNotMatch(text, /github\.com\/lalalune\/vibestack\/(blob|tree)\/(?![a-f0-9]{40}\/)/, file);
+      assert.doesNotMatch(text, /github\.com\/(?:lalalune|SlopDotCash)\/vibestack\/(blob|tree)\/(?![a-f0-9]{40}\/)/, file);
       const linked = (target: string) => assert.ok(pages.has(target.split("#")[0] || route(file)), file + " links to " + target);
       for (const [, target] of text.matchAll(/"route":"(\/[^"]+)"/g)) linked(target);
       for (const [, data] of text.matchAll(/^<ComponentPreview spec=\{(.*)\} \/>$/gm)) {
@@ -379,8 +379,8 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   test("pushes queue verification without a filter runner and PRs require a successful filter", () => {
     const workflow = parseDocument(read(".github/workflows/ci.yml")).toJS();
     assert.match(workflow.concurrency.group, /github\.run_attempt == '1' && github\.ref \|\| github\.run_id/);
-    assert.equal(workflow.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository == 'lalalune/vibestack' && github.run_attempt == '1') }}");
-    const offline = "github.event_name == 'push' && github.repository == 'lalalune/vibestack' && contains(github.event.head_commit.message, '[no deploy]')";
+    assert.equal(workflow.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository_id == '1455938965' && github.run_attempt == '1') }}");
+    const offline = "github.event_name == 'push' && github.repository_id == '1455938965' && contains(github.event.head_commit.message, '[no deploy]')";
     for (const name of ["deploy-site", "deploy-examples"]) {
       const { concurrency } = parseDocument(read(".github/workflows/" + name + ".yml")).toJS();
       assert.equal(concurrency.group, name + "-${{ " + offline + " && format('verify-{0}', github.run_attempt == '1' && github.ref || github.run_id) || github.ref }}");
@@ -391,17 +391,17 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.match(exercise, /if \[\[ "\$ex" == order \]\]; then\s+pnpm exec playwright install --only-shell chromium\s+pnpm exec vibelang\s+else\s+pnpm build\s+fi\s+pnpm exec vitest run -c deploy\/vitest\.config\.ts/);
     type Step = { id?: string; name?: string; if?: string; run?: string; uses?: string; with?: Record<string, unknown> };
     const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string; steps: Step[] }> = workflow.jobs;
-    assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' && github.repository != 'lalalune/vibestack' }}");
+    assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' && github.repository_id != '1455938965' }}");
     assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
     const linux = jobs["verify-linux"];
-    assert.equal(linux?.if, "${{ github.repository == 'lalalune/vibestack' }}");
+    assert.equal(linux?.if, "${{ github.repository_id == '1455938965' }}");
     assert.equal(linux["runs-on"], "ubuntu-latest");
     assert.equal(linux.needs, undefined);
     assert.equal(linux.strategy, undefined);
     const windows = jobs["native-windows"];
     assert.equal(windows["runs-on"], "windows-latest");
     assert.equal(windows.needs, "changes");
-    assert.equal(windows.if.replace(/\s+/g, " ").trim(), "${{ !cancelled() && (github.event_name == 'push' || github.repository == 'lalalune/vibestack' || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true'))) }}");
+    assert.equal(windows.if.replace(/\s+/g, " ").trim(), "${{ !cancelled() && (github.event_name == 'push' || github.repository_id == '1455938965' || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true'))) }}");
     assert.equal(jobs.changes.steps[1].if, "github.event_name == 'pull_request'");
     for (const job of [linux, windows]) assert.deepEqual(job.steps.slice(0, 2), jobs.changes.steps);
     const docs = jobs["verify-docs"].steps.slice(1);
@@ -411,13 +411,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.equal(linux.steps[5].if, "steps.filter.outputs.docs_only != 'true'");
     for (const name of linuxSteps) assert.equal(linux.steps.find((step) => step.name === name)?.if, "${{ !cancelled() && steps.setup.outcome == 'success' }}", name);
     const simulation = "vibestack-precompute-simulations";
-    assert.ok(jobs[simulation].if.includes("github.repository != 'lalalune/vibestack'"));
+    assert.ok(jobs[simulation].if.includes("github.repository_id != '1455938965'"));
     for (const [name, job] of Object.entries(jobs)) {
       if (name === "changes" || name === "verify-docs" || job === linux || job === windows) continue;
       const condition = job.if.replace(/\s+/g, " ");
       const push = name === simulation
         ? "github.event_name == 'push'"
-        : "(github.event_name == 'push' && github.repository != 'lalalune/vibestack')";
+        : "(github.event_name == 'push' && github.repository_id != '1455938965')";
       assert.ok(condition.startsWith("${{ !cancelled() && (" + push + " || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true'"), name);
     }
   });
@@ -555,6 +555,13 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.equal(result.status, 0, result.stderr);
       return read("output", root);
     };
+    for (const JOB of ["verify-tools-1", "verify-tools-2", "verify-tools-3"]) {
+      const options = (install: string) => run(step(setup, "resolve-options").run, {
+        JOB, VERIFICATION: "true", INSTALL_DAFNY: install, INSTALL_CHROMIUM: "",
+      });
+      assert.match(await options(""), /^install-dafny=true$/m, JOB + " can receive a proof test");
+      assert.match(await options("false"), /^install-dafny=false$/m);
+    }
     const paths = async (job: string, id: string) => {
       const script = step(setup, "spec-cache").run.replace(/\$\{\{[^}]+\}\}/g, "value");
       const result = await run(script, { JOB: job, GITHUB_JOB: id });
@@ -1044,7 +1051,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const { version }: { version: string } = JSON.parse(read("packages/vibestack/package.json"));
     assert.equal(parseDocument(read("pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]), version);
     assert.equal(parseDocument(read("template/pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]),
-      `https://github.com/lalalune/vibestack/releases/download/v${version}/vibestack-${version}.tgz`);
+      `https://github.com/SlopDotCash/vibestack/releases/download/v${version}/vibestack-${version}.tgz`);
     for (const owner of ["app", "cli", "design-system", "ui"]) for (const task of ["build", "typecheck"]) {
       const id = `@repo/${owner}#${task}`;
       assert.ok(tasks.get(id)?.dependencies.includes("vibestack#build"), `${id} needs Vibestack ${version} exports`);

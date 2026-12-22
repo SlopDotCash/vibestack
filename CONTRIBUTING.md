@@ -266,10 +266,11 @@ explicit update in their own repository.
 
 Set the matching `version` in `packages/vibestack/package.json`, `packages/studio/package.json`, and
 `packages/create-vibestack/package.json`. For every prerelease, stable release and patch,
-set `catalog.vibestack` in the root `pnpm-workspace.yaml` to that exact version.
+set `catalog.vibestack` in the root `pnpm-workspace.yaml` to that exact version
+and update the release URL in `template/pnpm-workspace.yaml` to match.
 Run `pnpm install --lockfile-only --ignore-scripts` from the repository root and
 review the `pnpm-lock.yaml` diff. The template packages must still link to the
-local CLI so Turbo builds its exports before they use them. Commit all five
+local CLI so Turbo builds its exports before they use them. Commit all six
 files together, merge to `main`, and push the tag `v<version>` from it.
 `.github/workflows/release.yml` does the rest, attaching versioned and unversioned tarballs to the GitHub Release
 for that tag. Prereleases are marked separately. Check the exact release assets
@@ -286,7 +287,7 @@ three manifests at that commit. It checks out the tagged commit for the
 build and tests. It verifies the tag again before publication. A draft or
 published release blocks the retry. Never move the tag.
 
-The breaking change shipped in [v0.6.0](https://github.com/lalalune/vibestack/releases/tag/v0.6.0).
+The breaking change shipped in [v0.6.0](https://github.com/SlopDotCash/vibestack/releases/tag/v0.6.0).
 Use the exact published assets for that baseline when rehearsing patch upgrades.
 Changing the manifests alone leaves the candidate unpublished.
 For projects that need the retired targets, keep all three `v0.5.0` archives and the consumer's
@@ -609,6 +610,8 @@ on duplicated code. Their configured scopes are in `knip.config.js`,
 `--frozen`, so a pull request whose `spec/lock.json` misses a review fails
 instead of recording it in the runner's checkout.
 
+The workflows identify the upstream repository by its GitHub ID so that
+an ownership change keeps the same verification and deployment queues.
 Pull requests and pushes to this repository's `main` request one Ubuntu
 runner and one Windows runner together. Both inspect the PR merge against
 its base on their own runner. Documentation-only PRs run `pnpm selftest:docs`
@@ -626,7 +629,11 @@ verification-only run in a separate group, leaving live deployments alone.
 
 In other repositories the `changes` job routes documentation-only changes
 through `verify-docs` and selects TypeScript, native, Solidity and differential
-checks for other pull requests. Nightly runs exercise the larger differential
+checks for other pull requests. Any tool shard can receive proof tests,
+so each installs Dafny. QA keeps its source scan stable when Vitest
+creates temporary browser trace archives beside the tests. Edits to
+tests and saved Bombadil cases still invalidate an in-progress scan.
+Nightly runs exercise the larger differential
 budget, Foundry and macOS native checks.
 The release reuses a successful push run for the tagged commit only if the
 required Linux jobs and the Windows native job each have complete results.
@@ -636,7 +643,7 @@ the prototype and application journeys before packaging. Both paths check
 the three package versions, test inventory and package suites.
 
 This repository runs its root specs in the ordinary check. Consumer
-workflows can reuse `lalalune/vibestack/.github/actions/setup@vX` and invoke
+workflows can reuse `SlopDotCash/vibestack/.github/actions/setup@vX` and invoke
 `pnpm exec spec ci precompute-simulations` across four simulation jobs that
 balance modules across shards (by structural complexity by default, or an
 optional `--weights <json>` map, with `--list` to inspect the assignment), as

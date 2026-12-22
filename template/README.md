@@ -1,6 +1,6 @@
 # my-vibestack-app
 
-Built with [Vibestack](https://github.com/lalalune/vibestack) ([docs](https://vibestack.fun/docs)): stories, rules and Quint state machines in `spec/`, verified TypeScript and Effect adapters out, and a React interface on `@repo/ui` and `@repo/design-system`.
+Built with [Vibestack](https://github.com/SlopDotCash/vibestack) ([docs](https://vibestack.fun/docs)): stories, rules and Quint state machines in `spec/`, verified TypeScript and Effect adapters out, and a React interface on `@repo/ui` and `@repo/design-system`.
 
 ## Getting started
 

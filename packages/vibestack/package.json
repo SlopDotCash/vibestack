@@ -1,6 +1,6 @@
 {
   "name": "vibestack",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Stories, rules and Quint in a Markdown spec tree; verified TypeScript out.",
   "license": "MIT",
   "type": "module",
@@ -9,11 +9,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lalalune/vibestack.git",
+    "url": "git+https://github.com/SlopDotCash/vibestack.git",
     "directory": "packages/vibestack"
   },
-  "homepage": "https://github.com/lalalune/vibestack#readme",
-  "bugs": "https://github.com/lalalune/vibestack/issues",
+  "homepage": "https://github.com/SlopDotCash/vibestack#readme",
+  "bugs": "https://github.com/SlopDotCash/vibestack/issues",
   "keywords": [
     "formal-verification",
     "quint",
