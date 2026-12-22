@@ -591,11 +591,14 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const pins = ({ dependencies, devDependencies }: Manifest) => Object.entries({ ...dependencies, ...devDependencies }).filter(([name]) => /^(@effect\/.+|effect|vibelang.*|vite|vitest)$/.test(name));
     const root = Object.fromEntries(pins(manifest("")));
     const template = parseDocument(read("template/pnpm-workspace.yaml"));
+    const bombadil = manifest("packages/vibestack").devDependencies?.["@antithesishq/bombadil"];
+    assert.ok(bombadil);
     for (const dir of within(EXAMPLES)) {
       assert.ok(fs.existsSync(path.join(project, dir, "package.json")), dir + " needs a package manifest");
       const pkg = manifest(dir);
       for (const [name, version] of pins(pkg)) assert.equal(version, root[name], `${dir}: ${name} ${version}, the tools ${root[name]}`);
       const { dependencies, devDependencies, pnpm } = pkg;
+      if (dependencies?.["vibelang-runtime"] || devDependencies?.vibelang) assert.equal(devDependencies?.["@antithesishq/bombadil"], bombadil, dir + " must pin Bombadil before vibestack init");
       if (dependencies?.["@alchemy.run/cloudflare"] || devDependencies?.["@alchemy.run/cloudflare"]) {
         for (const peer of ["@effect/platform-bun", "@effect/platform-node-shared", "@effect/sql-d1", "unenv"]) {
           const pin = template.getIn(["overrides", peer]);
