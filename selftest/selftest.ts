@@ -613,6 +613,17 @@ it.effect("a till", effect () => {
     assert.ok(failed.includes("always"), failed.join());
   });
 
+  test("browser traces stay in the owner's attachments while QA reads its test sources", async () => {
+    const root = scratch({ "test/example.browser.test.ts": "import { it } from 'vitest';\nit('example', () => {});" });
+    const { project: configure } = await import("../packages/vibestack/src/testing/vitest.ts");
+    const config = configure({ root });
+    assert.ok(typeof config === "function");
+    const settings = await config({ command: "serve", mode: "test" });
+    assert.partialDeepStrictEqual(settings.test?.projects, [{ test: { name: "browser", browser: {
+      trace: { mode: "retain-on-failure", tracesDir: path.join(root, ".cache/vitest/attachments/traces") },
+    } } }]);
+  });
+
   test("English preserves wrapped declarations, record copies and equality to a negation through review and generation", async () => {
     const file = "spec/index.md";
     const legacy = ruleSpec([
@@ -8442,7 +8453,7 @@ function eachCheck() {
         assert.equal(launched.status, 0, launched.stdout + launched.stderr);
       }
       const version = packedManifest.version;
-      const release = `https://github.com/lalalune/vibestack/releases/download/v${version}`;
+      const release = `https://github.com/SlopDotCash/vibestack/releases/download/v${version}`;
       assert.deepEqual(fs.readFileSync(calls, "utf8").trim().split("\n"), [
         `dlx --package=${release}/vibestack-studio-${version}.tgz vibestack-studio`,
         `dlx --package=${release}/create-vibestack-${version}.tgz create-vibestack`,
@@ -10748,7 +10759,7 @@ await win.close();
       "package.json": JSON.stringify({
         name: "outdated-consumer",
         type: "module",
-        devDependencies: { vibestack: "https://github.com/lalalune/vibestack/releases/download/v0.3.5/vibestack-0.3.5.tgz" },
+        devDependencies: { vibestack: "https://github.com/SlopDotCash/vibestack/releases/download/v0.3.5/vibestack-0.3.5.tgz" },
       }),
       "node_modules/vibestack/package.json": JSON.stringify({ name: "vibestack", version: "0.3.5" }),
       "eslint.config.js": "export default [];\n",
@@ -11506,15 +11517,15 @@ await win.close();
     assert.match(memberUpgrade.stderr, /^note: signOff now defaults to false: apps\/web records reviews in its spec lock\.json/m, "a workspace package that checks its own spec tree is told by name");
     fs.rmSync(path.join(catalogWs, "apps/web/spec"), { recursive: true });
     assert.match(localUpgrade.stdout, /apps\/web\/package\.json devDependencies\.vibestack -> file:/, localUpgrade.stdout);
-    const releases = "https://github.com/lalalune/vibestack/releases";
+    const releases = "https://github.com/SlopDotCash/vibestack/releases";
     const latestIs = (version: string) => `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async (url, init) => ({ status: 200, url: String(url) === "${releases}/latest" && init.method === "HEAD" ? "${releases}/tag/v${version}" : "" });`)}`;
     const upgradeLatest = (root: string, version: string, ...args: string[]) => exec(process.execPath, ["--import", latestIs(version), cli, "upgrade", ...args], root);
     const defaultUpgrade = await upgradeLatest(catalogWs, "0.2.1", "--dry-run");
     assert.equal(defaultUpgrade.status, 0, defaultUpgrade.stdout + defaultUpgrade.stderr);
-    assert.match(defaultUpgrade.stdout, /package\.json devDependencies\.vibestack -> https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.1\/vibestack-0\.2\.1\.tgz/, "an upgrade to the latest release pins that release's own tarball, which pnpm installs, never the latest URL whose first download it keeps");
+    assert.match(defaultUpgrade.stdout, /package\.json devDependencies\.vibestack -> https:\/\/github\.com\/SlopDotCash\/vibestack\/releases\/download\/v0\.2\.1\/vibestack-0\.2\.1\.tgz/, "an upgrade to the latest release pins that release's own tarball, which pnpm installs, never the latest URL whose first download it keeps");
     const versionUpgrade = await runCli(cli, catalogWs, "upgrade", "0.2.0", "--dry-run");
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
-    assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
+    assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/SlopDotCash\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
     const memberSpec = /apps\/web\/package\.json devDependencies\.vibestack -> file:(\S+)/.exec(localUpgrade.stdout)?.[1];
     assert.ok(memberSpec && fs.existsSync(path.join(catalogWs, "apps/web", memberSpec.replace(/,$/, ""), "package.json")), `a workspace package's file: path is read from its own directory: ${memberSpec}`);
     for (const [workspace, bumped] of [

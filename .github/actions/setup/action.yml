@@ -133,7 +133,7 @@ runs:
         dafny=false
         if [[ $INSTALL_DAFNY == true ]]; then
           dafny=true
-        elif [[ -z $INSTALL_DAFNY && $VERIFICATION == true && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static && $JOB != verify-tools* ]]; then
+        elif [[ -z $INSTALL_DAFNY && $VERIFICATION == true && $JOB != simulate-* && $JOB != verify-core && $JOB != verify-static ]]; then
           dafny=true
         fi
         chromium=none

@@ -3,7 +3,7 @@ import path from "node:path";
 import { codeDirs, isExcludedSpecPath, isRecord, loadConfig, normalizeDriverCwd, OWNER_MANIFEST_FILES, ownerConfigsFor, specOwnerPathsFrom, workspaceGlobs, workspaceMemberDirs } from "./config.ts";
 
 export const LAST_COMPATIBLE = "0.5.0";
-const pin = "https://github.com/lalalune/vibestack/releases/download/v" + LAST_COMPATIBLE + "/vibestack-" + LAST_COMPATIBLE + ".tgz";
+const pin = "https://github.com/SlopDotCash/vibestack/releases/download/v" + LAST_COMPATIBLE + "/vibestack-" + LAST_COMPATIBLE + ".tgz";
 const retired = {
   rust: ["Rust generation, Cargo tests, Clippy and Kani", "Port the machine and driver to TypeScript and retain its boundary cases."],
   python: ["Python generation, type checks, pytest and contract proofs", "Port the driver and contracts to TypeScript and reconcile proof records."],

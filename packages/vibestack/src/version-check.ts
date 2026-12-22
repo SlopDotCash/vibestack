@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
-export const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
+export const GITHUB_RELEASES_BASE = "https://github.com/SlopDotCash/vibestack/releases";
 const LATEST_RELEASE_URL = `${GITHUB_RELEASES_BASE}/latest`;
 const RELEASE_TAG_PATH_RE = /\/releases\/tag\/([^/?#]+)$/;
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
-const MOVING_LATEST_URL_RE = /\/lalalune\/vibestack\/releases\/latest\/download\/vibestack\.tgz(?:$|[?#])/i;
+const MOVING_LATEST_URL_RE = /\/(?:lalalune|SlopDotCash)\/vibestack\/releases\/latest\/download\/vibestack\.tgz(?:$|[?#])/i;
 
 const POSITIVE_TTL_MS = 60 * 60 * 1000;
 const NEGATIVE_TTL_MS = 10 * 60 * 1000;

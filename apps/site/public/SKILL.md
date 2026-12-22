@@ -7,7 +7,7 @@ description: Create a new Vibestack application, adopt or upgrade Vibestack in a
 
 Build formally verified full-stack applications in English. Stories and rules live in `spec/**/*.md` with formal Quint models underneath; `gen/` is derived, simulated, and proved with Dafny and LemmaScript; the shell is built in VibeLang on Effect 4 with a React + Tailwind + shadcn/ui interface.
 
-Repository: https://github.com/lalalune/vibestack
+Repository: https://github.com/SlopDotCash/vibestack
 Website: https://vibestack.fun
 
 ## Prerequisites
@@ -24,12 +24,12 @@ Website: https://vibestack.fun
 2. Scaffold a new project (or start from an example: `order`, `dashboard`, `fullstack`, `assistant`, `everything-dev`):
 
 ```bash
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name>
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name>
 # Or scaffold from a standalone example:
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name> --example order
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <project-name> --example order
 ```
 
-> Packages are installed from [GitHub Releases](https://github.com/lalalune/vibestack/releases) `.tgz` tarballs — do not run `pnpm add -D vibestack` or `pnpm create vibestack` against npm (the unscoped `vibestack` npm name belongs to an unrelated package).
+> Packages are installed from [GitHub Releases](https://github.com/SlopDotCash/vibestack/releases) `.tgz` tarballs — do not run `pnpm add -D vibestack` or `pnpm create vibestack` against npm (the unscoped `vibestack` npm name belongs to an unrelated package).
 
 3. Enter the project directory and make sure the tools `pnpm check` runs are installed (`create-vibestack` already runs `pnpm install`, `vibestack init --yes`, and `vibestack doctor --install`, which installs missing Dafny, Z3 and Chromium tools):
 
@@ -81,7 +81,7 @@ the original frozen lockfile and rerun its checks.
 `vibestack init` is non-destructive and auto-detects `vibelang` vs. plain `typescript` mode:
 
 ```bash
-pnpm add -D "https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz"
+pnpm add -D "https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz"
 pnpm exec vibestack init
 pnpm exec vibestack doctor --install
 ```
@@ -121,14 +121,14 @@ Read `AGENTS.md` and `SPEC.md` in full after initializing or upgrading, fix any 
 Launch the self-contained Vibestack Studio GUI (stories, live layout preview, interactive state graph, checks, and sign-off) on a compatible project with `spec/`. For an existing project, use the separately verified Studio archive matching its CLI. Reserve the moving URL below for new projects.
 
 ```bash
-pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
 # Or with npx:
-npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
+npx --yes --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
 # For an existing project, after checking compatibility:
-pnpm dlx --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio ./path/to/project
+pnpm dlx --package="https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio ./path/to/project
 ```
 
-pnpm and npx keep what they first downloaded from a `latest` URL; to run a given release, name its tarball (`https://github.com/lalalune/vibestack/releases/download/v<version>/vibestack-studio-<version>.tgz`). In the standard scaffold, `pnpm dev` runs Vibestack Studio, from the release of the project's `vibestack`, alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
+pnpm and npx keep what they first downloaded from a `latest` URL; to run a given release, name its tarball (`https://github.com/SlopDotCash/vibestack/releases/download/v<version>/vibestack-studio-<version>.tgz`). In the standard scaffold, `pnpm dev` runs Vibestack Studio, from the release of the project's `vibestack`, alongside your application's dev server and opens Studio in the browser, and `pnpm studio` runs Vibestack Studio alone. Docs: https://vibestack.fun/docs
 
 ---
 
@@ -136,12 +136,12 @@ pnpm and npx keep what they first downloaded from a `latest` URL; to run a given
 
 | Command | Does |
 | --- | --- |
-| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant\|everything-dev]` | Scaffolds a new Vibestack project or standalone example |
-| `pnpm add -D "https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz" && pnpm exec vibestack init` | Adds Vibestack to a repository that passed [preflight](#check-compatibility-first) |
+| `pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--example order\|dashboard\|fullstack\|assistant\|everything-dev]` | Scaffolds a new Vibestack project or standalone example |
+| `pnpm add -D "https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz" && pnpm exec vibestack init` | Adds Vibestack to a repository that passed [preflight](#check-compatibility-first) |
 | `pnpm exec vibestack upgrade <version>` | After [preflight](#check-compatibility-first), upgrades Vibestack, refreshes managed agent skills/docs, and aligns pins |
 | `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11, Z3, the bundled TypeScript Quint evaluator, Chromium and stale worktrees. `--install-dafny` installs Dafny and its Z3. `--install` also installs Chromium with its system libraries. A `!` marks a missing tool. |
 | `pnpm exec vibestack cache why [--json]` | Says which part of each cache key changed where `check` produced a result again |
-| `pnpm dlx --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio [<dir>]` | After [preflight](#check-compatibility-first), launch the verified Studio release matching the project's CLI |
+| `pnpm dlx --package="https://github.com/SlopDotCash/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio [<dir>]` | After [preflight](#check-compatibility-first), launch the verified Studio release matching the project's CLI |
 | `pnpm dev` | In the standard scaffold, starts Vibestack Studio and every workspace app dev server together, on `localhost` |
 | `pnpm cli device` | Serves the app on the local network with hot reload and prints a QR code for a phone on the same Wi-Fi; anyone on that network can read the project's files through it while it runs. `--ios` opens it in the iOS Simulator and `--android` sends an Android emulator a VIEW intent for it through `adb reverse`, booting one when none runs; in a simulator and an emulator, where this was checked, a saved `.tsx` edit or design token is a hot update that keeps what was typed, and a saved `.vibe` edit a hot update that does not reload the page and keeps what was typed, where focus was and what the app's components hold, while the machine's state is the new layer's, kept as far as that layer stores it; an Android phone attached over USB reaches it at `localhost` without a flag, and `--https` serves it with a self-signed certificate for a phone; `--ios` and `--android` refuse it, since `localhost` is already secure |
 | `pnpm dev:cf` | Runs the app locally inside Cloudflare `workerd` via Alchemy (`alchemy dev`) |

@@ -5,7 +5,7 @@ is [AGENTS.md](AGENTS.md); the stages of
 `pnpm check` are [below](#stages-of-pnpm-check).
 
 Paths under `packages/vibestack/`, `examples/`, `template/`, and `selftest/` name
-files of the [vibestack repository](https://github.com/lalalune/vibestack), which
+files of the [vibestack repository](https://github.com/SlopDotCash/vibestack), which
 the installed package does not ship. There, "the order example" is
 `examples/order/spec/index.md` and "the tracker example" is
 `examples/dashboard/spec/tracker.md`. In the starter template (`template/`),

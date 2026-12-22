@@ -11,10 +11,10 @@ import { exec, writeWhole } from "./run.ts";
 import { claudeSettingsGenerated, GENERATED_AGENT_IGNORES, withoutMarkers, linkAgentHooks, linkProjectAgents, pointsTo, projectClaudeSettings, REGISTRY, resolvePackageAssets, setupProjectAgents, SKILL_ROOT, TOOL_IGNORE_DIRS, vibestackCommand, WORKTREE_DIR, type PackageAssets } from "./skill-links.ts";
 import { VITEST_CONFIG } from "./testing/check.ts";
 import { packageManager, packageScripts } from "./util.ts";
-import { compareSemver, defaultVersionCachePath, detectProjectVibestack, parseSemver, readVersionCache, writeVersionCache } from "./version-check.ts";
+import { compareSemver, defaultVersionCachePath, detectProjectVibestack, GITHUB_RELEASES_BASE, parseSemver, readVersionCache, writeVersionCache } from "./version-check.ts";
 
 export const MANIFEST_PATH = ".agents/.vibestack-manifest.json";
-export const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
+export { GITHUB_RELEASES_BASE };
 const MIN_NODE = 26;
 
 export type ReleasePackage = "vibestack" | "vibestack-studio" | "create-vibestack";

@@ -17,7 +17,7 @@ export const LANGS = ["vibelang", "ts", "solidity", "specs-only"] as const;
 export const RUNTIMES = ["effect", "plain"] as const;
 export const MODULES = ["capacitor", "alchemy", "design-system"] as const;
 
-export const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
+export const GITHUB_RELEASES_BASE = "https://github.com/SlopDotCash/vibestack/releases";
 export const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 export const NPM_SPECIFIER_RE = /^(?:@[a-z0-9~][a-z0-9-._~]*\/)?[a-z0-9~][a-z0-9-._~]*(?:@[0-9A-Za-z._+-]+)?$/;
 export const TARGET_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;

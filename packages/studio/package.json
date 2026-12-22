@@ -6,11 +6,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lalalune/vibestack.git",
+    "url": "git+https://github.com/SlopDotCash/vibestack.git",
     "directory": "packages/studio"
   },
-  "homepage": "https://github.com/lalalune/vibestack#readme",
-  "bugs": "https://github.com/lalalune/vibestack/issues",
+  "homepage": "https://github.com/SlopDotCash/vibestack#readme",
+  "bugs": "https://github.com/SlopDotCash/vibestack/issues",
   "keywords": [
     "vibestack",
     "studio",

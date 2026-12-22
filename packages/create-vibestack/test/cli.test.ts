@@ -243,7 +243,7 @@ describe.concurrent("create-vibestack CLI", () => {
   test.each(["assistant", "dashboard", "everything-dev"])("a standalone %s copy pins each owner and runs linked QA without local cache state", (name) => withTempDir(async (cwd) => {
     await runNode([cliPath, "consumer", "--example", name, "--no-install"], cwd);
     const root = path.join(cwd, "consumer");
-    const expected = `https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-${pkgVersion}.tgz`;
+    const expected = `https://github.com/SlopDotCash/vibestack/releases/download/v${pkgVersion}/vibestack-${pkgVersion}.tgz`;
     for (const dir of name === "everything-dev" ? [".", "apps/app/api"] : ["."]) {
       expect(readJson(path.join(root, dir, "package.json"))).toMatchObject({ devDependencies: { vibestack: expected } });
     }
@@ -285,7 +285,7 @@ describe.concurrent("create-vibestack CLI", () => {
     await runNode([cliPath, "release-app", "--no-install"], cwd);
     expectDirectVibestackPin(
       path.join(cwd, "release-app"),
-      `https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-${pkgVersion}.tgz`,
+      `https://github.com/SlopDotCash/vibestack/releases/download/v${pkgVersion}/vibestack-${pkgVersion}.tgz`,
     );
   }));
 
@@ -293,7 +293,7 @@ describe.concurrent("create-vibestack CLI", () => {
     await runNode([cliPath, "pinned-app", "--no-install", "--vibestack-version", "0.2.0"], cwd);
     expectDirectVibestackPin(
       path.join(cwd, "pinned-app"),
-      "https://github.com/lalalune/vibestack/releases/download/v0.2.0/vibestack-0.2.0.tgz",
+      "https://github.com/SlopDotCash/vibestack/releases/download/v0.2.0/vibestack-0.2.0.tgz",
     );
   }));
 
@@ -322,7 +322,7 @@ describe.concurrent("create-vibestack CLI", () => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
     const out = await runNode([path.join(pkgDir, "src/cli.ts"), "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
-    expect(out).toContain(`\n  pnpm dlx --package=https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
+    expect(out).toContain(`\n  pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
     expect(out).not.toMatch(/releases\/latest|pnpm cli device|git commit/);
     expect(out).toContain(`\nThis project is inside the git repository at ${cwd}, and GitHub runs only the workflows in that repository's root .github/workflows, so the project's own .github/workflows/check.yml does not run: have that repository's CI run pnpm exec vibestack doctor --install and pnpm check --frozen in order-demo.\n`);
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
@@ -468,7 +468,7 @@ registerHooks({ load(url, context, next) {
     }
     const env = { CREATE_VIBESTACK_TARGETS_DIR: targets, PATH: [bin, "/usr/bin", "/bin"].join(path.delimiter) };
     const release = tool === "pnpm" ? "0.3.4" : "0.4.4-rc.1";
-    const pin = `https://github.com/lalalune/vibestack/releases/download/v${release}/vibestack-${release}.tgz`;
+    const pin = `https://github.com/SlopDotCash/vibestack/releases/download/v${release}/vibestack-${release}.tgz`;
     const prefix = tool === "pnpm" ? "pnpm dlx --package=" : "npx --yes --package ";
     const runner = prefix + pin + " vibestack";
     const out = await runNode([cliPath, "vault", "--target", "foundry-kit", "--vibestack-version", tool === "pnpm" ? release : "v" + release, "--no-dev"], cwd, env);
