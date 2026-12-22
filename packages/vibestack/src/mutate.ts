@@ -13,7 +13,7 @@ import { loadConfig } from "./config.ts";
 import { emitDafnyBundle, escapeDafny } from "./gen/dafny.ts";
 import { generated } from "./units.ts";
 import type { Json } from "./gen/types.ts";
-import { codeOf, isStd, modules, type Spec } from "./parse.ts";
+import { codeOf, localSpecLinks, modules, type Spec } from "./parse.ts";
 import { LIB_FILE, prove, type Unit } from "./prove.ts";
 import { harnessFiles, simulate } from "./simulate.ts";
 import { allDone, findCodeBraceBlockEnd } from "./util.ts";
@@ -284,11 +284,9 @@ function resolveScratchRelPath(resolvedSpec: string, cwd: string, specText: stri
   }
 
   let maxParentDepth = 0;
-  for (const m of specText.matchAll(/\bimport\s+[\w.*]+(?:\s+as\s+\w+)?\s+from\s+"([^"]+)"/g)) {
-    const target = m[1];
-    if (isStd(target) || target.startsWith("std/")) continue;
+  for (const target of localSpecLinks(specText)) {
     let depth = 0;
-    for (const seg of target.split("/")) {
+    for (const seg of path.posix.normalize(target).split("/")) {
       if (seg === "..") depth++;
       else if (seg !== ".") break;
     }

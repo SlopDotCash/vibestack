@@ -36,7 +36,21 @@ export function comparisonReferences(text: string) {
     const source = lines[use.pathLine - 1];
     return /^Use /.test(source) ? { ...use, pathColumn: source.indexOf('"') } : use;
   });
-  return { imports, identities: spec.rules.flatMap((r) => r.formal ? [r.formal.clauses[0].span.line] : []) };
+  return { imports, references: spec.references, identities: spec.rules.flatMap((r) => r.formal ? [r.formal.clauses[0].span.line] : []) };
+}
+
+function relativeSpecLink(target: string, specDir: string, fail: (reason: string) => never): string {
+  let link: string;
+  try { link = decodeURIComponent(target.split(/[?#]/, 1)[0]); } catch { return fail("invalid path encoding"); }
+  if (!link || link.includes("\\") || link.includes("\0") || path.posix.isAbsolute(link) || /^[a-z][a-z0-9+.-]*:/i.test(link)) return fail(`use a relative path within ${specDir}/`);
+  return link;
+}
+
+export function localSpecLinks(text: string): string[] {
+  const { imports, references } = comparisonReferences(text);
+  return [...imports, ...references].flatMap(({ target, line }) => target
+    ? [relativeSpecLink(target, "spec", (reason) => { throw new Error(`line ${line}: ${target}: ${reason}`); })]
+    : []);
 }
 /**
  * `tangled` is `qnt` before the list helpers were expanded, to map Quint's columns back. `code` is `qnt` as Quint reads
@@ -592,9 +606,7 @@ export function readSpecs(root: string, texts?: Record<string, string>, ownerNam
   const roots = all.slice();
   const resolveTarget = (spec: Spec, target: string, line: number, library: boolean, allowExcluded: boolean): Spec | undefined => {
     const fail = (reason: string): never => { throw new Error(`${spec.file}:${line}: ${target}: ${reason}`); };
-    let link: string;
-    try { link = decodeURIComponent(target.split(/[?#]/, 1)[0]); } catch { return fail("invalid path encoding"); }
-    if (!link || link.includes("\\") || link.includes("\0") || path.posix.isAbsolute(link) || /^[a-z][a-z0-9+.-]*:/i.test(link)) return fail(`use a relative path within ${specDir}/`);
+    const link = relativeSpecLink(target, specDir, fail);
     const scope = isStd(spec.file) ? "std" : specDir;
     const dest = path.posix.normalize(path.posix.join(path.posix.dirname(spec.file), link)).replace(/\/$/, "");
     if (dest !== scope && !dest.startsWith(`${scope}/`)) return fail(`the target must stay within ${scope}/`);

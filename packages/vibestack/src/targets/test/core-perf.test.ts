@@ -1101,6 +1101,42 @@ console.log("swift 6.0.0");
     expect(mutated.total).toBe(2);
     expect(mutated.killed).toBe(2);
     expect(mutated.survived).toBe(0);
+
+    const english = makeProject({
+      "spec/guide.md": "# Guide\n\n[Back](./counter/index.md)\n",
+      "spec/limits.md": [
+        "# Limits", "", "## Domain", "", "### Maximum", "", "```rules", "Value limit equals 3.", "```", "",
+      ].join("\n"),
+      "spec/shared/index.md": [
+        "# Shared", "", "## Domain", "", "### Bound", "", "```rules",
+        'Use all of limits from "../limits".',
+        "Value maximum equals limit.",
+        "```", "",
+      ].join("\n"),
+      "spec/counter/index.md": [
+        "# Counter", "", "## Story: Count", "", "> Keep count bounded.", "", "### Bounded increment", "",
+        'The [guide](../%67uide.md#bound) shows `import unused from "../unused"` only as an illustration.', "",
+        "```rules",
+        'Use shared as Shared from "../shared".',
+        "Record S has n of integer.",
+        "Value initial of S equals { n set to 0 }.",
+        "Check canInc(s of S, delta of integer) when delta is greater than 0 and s.n plus delta is at most Shared's maximum.",
+        "Compute inc(s of S, delta of integer) returning S using { n set to s.n plus delta }.",
+        "Check alwaysBounded(s of S) when 0 is at most s.n and s.n is at most Shared's maximum.",
+        "```", "",
+      ].join("\n"),
+      "spec/unused.md": "# Unused\n\n### Invalid\n\n```rules\nUnrecognized.\n```\n",
+    });
+    const target = temps.makeTempDir("vs-copy-rules-");
+    const entry = path.join(english, "spec/counter/index.md");
+    const stage = () => copyLocalImports(fs.readFileSync(entry, "utf8"), path.dirname(entry), path.join(target, "counter"), new Set([entry]), target);
+    stage();
+    expect(fs.readdirSync(target).sort()).toEqual(["guide.md", "limits.md", "shared"]);
+    expect(fs.readFileSync(path.join(target, "shared/index.md"), "utf8")).toBe(fs.readFileSync(path.join(english, "spec/shared/index.md"), "utf8"));
+    const controlled = await mutateSpec("spec/counter/index.md", { cwd: english, samples: 200, steps: 8, checkInvariants: false });
+    expect(controlled).toMatchObject({ total: 2, killed: 2, survived: 0 });
+    fs.writeFileSync(path.join(english, "spec/shared.md"), "# Another shared module\n");
+    expect(stage).toThrow(/ambiguous/);
   });
 });
 

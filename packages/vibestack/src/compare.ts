@@ -11,7 +11,7 @@ import type { Model } from "./gen.ts";
 import type { Param, Transition } from "./gen/classify.ts";
 import { emitDafnyDefinitions, escapeDafny } from "./gen/dafny.ts";
 import type { Json } from "./gen/types.ts";
-import { isStd, modules, readSpecs } from "./parse.ts";
+import { localSpecLinks, modules, readSpecs } from "./parse.ts";
 import { LIB_FILE, prove, type Unit } from "./prove.ts";
 import { simulate } from "./simulate.ts";
 import { typecheck } from "./simulator.ts";
@@ -72,20 +72,24 @@ export function copyLocalImports(
 ): void {
   if (!srcDir) return;
   const resolvedBound = path.resolve(specRootBound);
-  for (const m of specText.matchAll(/\bimport\s+[\w.*]+(?:\s+as\s+\w+)?\s+from\s+"([^"]+)"/g)) {
-    const target = m[1];
-    if (isStd(target) || target.startsWith("std/")) continue;
-    const candidates = target.endsWith(".md") ? [target] : [`${target}.md`, `${target}/index.md`];
-    const matchedRel = candidates.find((rel) => {
-      const candidate = path.resolve(srcDir, rel);
-      return fs.existsSync(candidate) && fs.statSync(candidate).isFile();
+  const source = fs.realpathSync(srcDir);
+  for (const link of localSpecLinks(specText)) {
+    const target = path.posix.normalize(link).replace(/\/$/, "");
+    const candidates = path.posix.extname(target) ? [target] : [`${target}.md`, `${target}/index.md`];
+    const matches = candidates.filter((rel) => {
+      const relative = path.relative(resolvedBound, path.resolve(destFileDir, rel));
+      if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return false;
+      const candidate = path.resolve(source, rel);
+      if (!fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()) return false;
+      if (fs.realpathSync(candidate) !== candidate) throw new Error(`${link}: specs and their directories cannot be symbolic links`);
+      return true;
     });
+    if (matches.length > 1) throw new Error(`${link}: the path is ambiguous: name the .md file`);
+    const [matchedRel] = matches;
     if (!matchedRel) continue;
     const from = path.resolve(srcDir, matchedRel);
     if (seen.has(from)) continue;
     const dest = path.resolve(destFileDir, matchedRel);
-    const relFromBound = path.relative(resolvedBound, dest);
-    if (relFromBound.startsWith("..") || path.isAbsolute(relFromBound)) continue;
     seen.add(from);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const importedText = fs.readFileSync(from, "utf8");
