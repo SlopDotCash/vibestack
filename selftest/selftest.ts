@@ -613,6 +613,35 @@ it.effect("a till", effect () => {
     assert.ok(failed.includes("always"), failed.join());
   });
 
+  test("English preserves wrapped declarations, record copies and equality to a negation through review and generation", async () => {
+    const file = "spec/index.md";
+    const legacy = ruleSpec([
+      "type Flag = { copy: bool }",
+      "pure val copyValues = Set({ copy: false }, { copy: true })",
+      "pure def revise(copy: Flag,",
+      "                flagged: bool): Flag =",
+      "  { ...copy, copy: not(flagged) }",
+      "pure def lawRevision(copy: Flag,",
+      "                     flagged: bool): bool =",
+      "  revise(copy, flagged).copy == not(flagged)",
+    ].join("\n"));
+    const root = scratch({ [file]: legacy });
+    const before = parseSpec(root, file);
+    acceptReviews(root, before);
+    const compiled = (await gen(root, before)).render("");
+    const translated = await runCli(path.join(project, "packages/vibestack/src/spec.ts"), root, "english", file);
+    assert.equal(translated.status, 0, translated.stderr);
+    assert.match(translated.stdout, /copy is equal to not\(flagged\)\./);
+    assert.equal(read(file, root), legacy);
+    fs.writeFileSync(path.join(root, file), translated.stdout);
+    const after = parseSpec(root, file);
+    assert.equal(after.code, before.code);
+    assert.deepEqual(pending(root, after), []);
+    assert.equal((await gen(root, after)).render(""), compiled);
+    const changed = translated.stdout.replace("is equal to not(flagged)", "is not not(flagged)");
+    assert.ok(pending(root, parseSpec(root, file, changed)).some((item) => item.status === "model changed"));
+  });
+
   test("usage lists every command, check --json prints a line for each result and then the whole answer, and gen runs under the project's lock", async () => {
     const script = path.join(project, "packages/vibestack/src/spec.ts");
     const root = oneRule("value", "A value", "pure val answer = 42");

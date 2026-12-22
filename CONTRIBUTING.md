@@ -266,10 +266,11 @@ explicit update in their own repository.
 
 Set the matching `version` in `packages/vibestack/package.json`, `packages/studio/package.json`, and
 `packages/create-vibestack/package.json`. For every prerelease, stable release and patch,
-set `catalog.vibestack` in the root `pnpm-workspace.yaml` to that exact version.
+set `catalog.vibestack` in the root `pnpm-workspace.yaml` to that exact version
+and update the release URL in `template/pnpm-workspace.yaml` to match.
 Run `pnpm install --lockfile-only --ignore-scripts` from the repository root and
 review the `pnpm-lock.yaml` diff. The template packages must still link to the
-local CLI so Turbo builds its exports before they use them. Commit all five
+local CLI so Turbo builds its exports before they use them. Commit all six
 files together, merge to `main`, and push the tag `v<version>` from it.
 `.github/workflows/release.yml` does the rest, attaching versioned and unversioned tarballs to the GitHub Release
 for that tag. Prereleases are marked separately. Check the exact release assets

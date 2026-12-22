@@ -166,7 +166,8 @@ the first word of its info string is `quint`.
 ### Writing a rule in controlled English
 
 A `rules` block can describe a complete machine. Keep a declaration on
-one line or indent its continuation. End the declaration with a period.
+one line or indent its continuation, including any extra parameter lines
+in a `Check` or `Compute` signature. End the declaration with a period.
 The compiler keeps every line in place, generates Quint in memory and
 passes that model through the usual type, simulation and proof checks.
 The rule heading remains its review key. Use one source language per heading.
@@ -192,6 +193,11 @@ match. The collection and type rules below still apply. Arithmetic uses
 `plus`, `minus`, `times`, `divided by` and `modulo`. Use parentheses to make
 the order explicit. The existing `always`, `step`, `law`, `sometimes` and
 `leadsTo` name conventions select what the checker runs.
+
+Write `x is equal to not(y)` for equality to a negation. The shorter
+`x is not(y)` means inequality. In a parameter or field declaration,
+`copy of Order` names a value called `copy` of type `Order`. Inside a
+record update, `copy of o` copies the fields of `o`.
 
 For a legacy file run `pnpm exec vibestack english spec/index.md`.
 It prints a translated copy only after each translated block lowers to

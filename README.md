@@ -320,7 +320,7 @@ set `"signOff": true` there to keep signing off each review.
 
 ### Check an older project before upgrading
 
-#### Moving to 0.7.0
+#### Moving to 0.7.1
 
 Keep the CLI, Studio and creator on the same release. Before changing
 versions, record a frozen check and `pnpm exec vibestack qa trace --json`,
@@ -329,8 +329,9 @@ cases and supported owners. Save a restorable copy including local changes.
 
 | Starting point | First checkpoint | Before adopting the new source format |
 |---|---|---|
-| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.0. |
-| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.0 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
+| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.1. |
+| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.1 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
+| 0.7.0 | Preflight 0.7.1 and upgrade the CLI and Studio together. | Recheck existing rules before retrying conversions with wrapped parameters, names such as `copy` or equality to a negated expression. The conversion keeps the original model and line numbers. |
 
 The syntax migration is optional. Run `pnpm exec vibestack english spec/index.md`
 from the project root, writing the output to a separate file outside

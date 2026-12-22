@@ -9,6 +9,7 @@ const vocabulary = new Map([
 ]);
 const symbols = new Map([...vocabulary].map(([key, value]) => [value, key]));
 symbols.set(" set to ", ": ");
+symbols.set("is equal to", "==");
 const reserved = /^(?:pure|def|val|const|type|import|export|module|action|var|temporal|nondet|assume|run|instance|override)$/;
 const name = "[A-Za-z_]\\w*";
 const pattern = (source: string) => new RegExp("^" + source);
@@ -21,14 +22,16 @@ const fields = pattern("Record (" + name + ") has (.+)$");
 const choice = pattern("type (" + name + ") = (.+ \\| .+)$");
 const alternatives = pattern("Choice (" + name + ") is one of (.+)$");
 const start = /^(?:Check|Compute|Record|Choice|Kind|Value|Given|Use) /;
-const englishTokens = /"[^"\n]*"| set to | of |'s |copy of |is (?:at (?:least|most)|greater than|less than|not)\b|divided by\b|[A-Za-z_]\w*|\d+|-\d+|[\s\S]/g;
+const englishTokens = /"[^"\n]*"| set to | of |'s |copy of |is (?:at (?:least|most)|greater than|less than|equal to|not)\b|divided by\b|[A-Za-z_]\w*|\d+|-\d+|[\s\S]/g;
 const quintTokens = /"[^"\n]*"|\.\.\.|::|: |>=|<=|!=|==|=>|[A-Za-z_]\w*|\d+|-\d+|./g;
 const common = /^(?:"[^"\n]*"|[A-Za-z_]\w*|-?\d+|[.,()[\]{} \t])$/;
 
 function expression(source: string, reading: boolean, assignment: boolean): string {
   const table = reading ? symbols : vocabulary;
-  return source.replace(reading ? englishTokens : quintTokens, (token) => {
+  return source.replace(reading ? englishTokens : quintTokens, (token, at: number) => {
     if (!reading && assignment && token === ": ") return " set to ";
+    if (reading && !assignment && token === "copy of ") return "copy: ";
+    if (!reading && token === "==" && /^ not\b/.test(source.slice(at + token.length))) return "is equal to";
     const translated = table.get(token);
     if (translated) return translated;
     if (!common.test(token) || reserved.test(token) || (reading ? vocabulary : symbols).has(token))
@@ -37,7 +40,7 @@ function expression(source: string, reading: boolean, assignment: boolean): stri
   });
 }
 
-function translate(line: string, reading: boolean, assignment: boolean) {
+function translate(line: string, reading: boolean, assignment: boolean, parameters: (source: string) => string) {
   const expr = (value: string) => expression(value, reading, false);
   const body = (value: string) => expression(value, reading, true);
   const indent = line.slice(0, line.length - line.trimStart().length);
@@ -51,7 +54,7 @@ function translate(line: string, reading: boolean, assignment: boolean) {
   if (!reading) {
     const def = text.match(definition);
     if (def) {
-      const signature = def[1] + "(" + expr(def[2]) + ")";
+      const signature = def[1] + "(" + parameters(def[2]) + ")";
       return (def[3] === "bool" ? "Check " + signature + " when" : "Compute " + signature + " returning " + expr(def[3]) + " using") + body(text.slice(def[0].length));
     }
     const r = text.match(record);
@@ -61,7 +64,7 @@ function translate(line: string, reading: boolean, assignment: boolean) {
   } else {
     const test = text.match(check);
     const def = test ?? text.match(compute);
-    if (def) return "pure def " + def[1] + "(" + expr(def[2]) + "): " + (test ? "bool" : expr(def[3])) + " =" + body(text.slice(def[0].length));
+    if (def) return "pure def " + def[1] + "(" + parameters(def[2]) + "): " + (test ? "bool" : expr(def[3])) + " =" + body(text.slice(def[0].length));
     const r = text.match(fields);
     if (r) return "type " + r[1] + " = { " + expr(r[2]) + " }";
     const c = text.match(alternatives);
@@ -97,8 +100,9 @@ function convert(lines: string[], file: string, first: number, reading: boolean)
     result[last] += ".";
     open = false;
   };
-  for (const [i, raw] of lines.entries()) {
-    const line = raw.trimEnd();
+  for (let i = 0; i < lines.length; i++) {
+    const begin = i;
+    let line = lines[i].trimEnd();
     if (!line) { result.push(""); continue; }
     if (line.startsWith(reading ? "Note " : "// ")) {
       result.push((reading ? "// " : "Note ") + line.slice(reading ? 5 : 3));
@@ -107,13 +111,27 @@ function convert(lines: string[], file: string, first: number, reading: boolean)
     if ((reading ? start : declaration).test(line)) {
       finish();
       open = true;
-      assignment = line.startsWith("pure ");
+      assignment = reading ? /^(?:Check|Compute|Value) /.test(line) : line.startsWith("pure ");
       count++;
+      if (/^(?:pure def|Check|Compute) \w+\([^)]*$/.test(line)) {
+        while (!lines[i].includes(")")) {
+          if (!/^[ \t]+\S/.test(lines[i + 1] ?? "")) fail(begin, "complete the parameter list on indented lines");
+          i++;
+        }
+        line = lines.slice(begin, i + 1).join("\n").trimEnd();
+      }
     }
     if (!open) fail(i, "start a rule with Use, Record, Choice, Kind, Given, Value, Check or Compute");
     const ends = reading && line.endsWith(".");
-    try { result.push(translate(ends ? line.slice(0, -1) : line, reading, assignment)); }
-    catch (e) { fail(i, (e as Error).message); }
+    let at = i;
+    const parameters = (source: string) => source.split("\n").map((part, offset) => {
+      at = begin + offset;
+      return expression(part, reading, false);
+    }).join("\n");
+    try {
+      const translated = translate(ends ? line.slice(0, -1) : line, reading, assignment, parameters);
+      for (const part of translated.split("\n")) result.push(part);
+    } catch (e) { fail(at, (e as Error).message); }
     last = i;
     if (ends) open = false;
   }
