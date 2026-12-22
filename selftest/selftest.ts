@@ -621,19 +621,19 @@ it.effect("a till", effect () => {
     const before = plan();
     const folder = path.join(root, "apps/app/test/__traces__/example.browser.test.ts");
     fs.mkdirSync(folder, { recursive: true });
-    assert.ok(before.publish().current);
+    assert.equal(before.publish()?.current, true);
     const writing = plan();
     fs.writeFileSync(path.join(folder, "browser-chromium-example-0-0.trace.zip"), "trace");
-    assert.ok(writing.publish().current);
+    assert.equal(writing.publish()?.current, true);
     const retained = plan();
     fs.writeFileSync(path.join(folder, "source.ts"), "export const changed = true;");
-    assert.equal(retained.publish().current, false);
+    assert.equal(retained.publish()?.current, false);
     const saved = plan();
     writeWhole(path.join(root, "apps/app/test/__traces__/bombadil/run.json"), "{}");
-    assert.equal(saved.publish().current, false);
+    assert.equal(saved.publish()?.current, false);
     const changed = plan();
     fs.appendFileSync(path.join(root, file), "\nit('journey', () => {});");
-    assert.equal(changed.publish().current, false);
+    assert.equal(changed.publish()?.current, false);
   });
 
   test("English preserves wrapped declarations, record copies and equality to a negation through review and generation", async () => {
