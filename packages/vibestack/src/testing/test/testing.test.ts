@@ -62,6 +62,21 @@ describe("model-based testing", () => {
   };
   const doorEvents: DoorEvent[] = [{ type: "open" }, { type: "close" }, { type: "lock" }, { type: "unlock" }];
 
+  it("reserves inline refusals for late transitions before repeating earlier refusals", () => {
+    const events = [{ type: "next" }, ...Array.from({ length: 33 }, (_, i) => ({ type: "pick" + i }))];
+    const sequence = {
+      initial: 0,
+      enabled: (state: number, event: { type: string }) => event.type === "next" ? state < 33 : event.type === "pick" + state,
+      step: (state: number, event: { type: string }) => event.type === "next" ? state + 1 : state,
+      parseState: (raw: unknown) => typeof raw === "number" ? raw : undefined,
+      parseEvent: (raw: unknown) => events.find((event) => JSON.stringify(event) === JSON.stringify(raw)),
+    };
+    const plan = planModel(sequence, events, "scalar", { maxDepth: 34, stateKey: String });
+    const names = events.map((event) => event.type).sort();
+    expect(plan.coverage.transitions).toEqual({ total: 34, accepted: names, refused: names, uncovered: [] });
+    expect(plan.paths.flatMap((path) => path.steps.filter((step) => !step.allowed))).toHaveLength(64);
+  });
+
   it("keeps a reachable guard outside the sampled state key when a transition path fits", () => {
     type Pick = { type: "pick"; value: number };
     const events: Pick[] = Array.from({ length: 100 }, (_, value) => ({ type: "pick", value }));

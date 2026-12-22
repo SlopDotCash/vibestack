@@ -1209,8 +1209,10 @@ The `traces` stage runs the real application against each state machine's
 spec, in the package whose code it is, with the events the simulator found.
 When the simulator evaluated a guard without taking its transition, the
 planner can also try the event if the guard supplied every argument,
-including the sender when required. Only a run through the driver counts
-toward accepted or refused coverage.
+including the sender when required. The planner tries missing transitions
+from new states reached by a saved journey within the depth limit. It
+reserves space for distinct refusals before repeating a refusal in another
+state. Only a run through the driver counts toward accepted or refused coverage.
 `gen/<name>.ts` is the oracle; the application is reached three ways:
 
 | | Is | Runs |

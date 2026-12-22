@@ -1565,6 +1565,13 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     await assert.rejects(conformanceCheck(domain, guards, makeDriver("release-state"), { walks: 0 }), ConformanceError);
     const partial = conformanceFound(model, spec, [[{ evaluated: { name: "canRelease", picks: {}, result: false } }]], []);
     assert.deepEqual(partial.events, []);
+    const seeded = (maxDepth: number) => planModel(domain, guards.events, guards.shape, {
+      maxStates: 1, maxDepth, stateKey: (s: Job) => s.stage,
+      seedTraces: [[{ type: "submit" }, { type: "hold" }]],
+    });
+    assert.deepEqual(seeded(3).prefixForTransition.get("release"), { prefix: [{ type: "submit" }, { type: "hold" }], event: { type: "release", code: 2 } });
+    assert.deepEqual(seeded(3).coverage.transitions, good.coverage);
+    assert.deepEqual(seeded(2).coverage.transitions.uncovered, ["release"]);
 
     await assert.rejects(conformanceCheck(domain, found, makeDriver("release-state"), { keys: ["a"], walks: 0 }), (error: unknown) =>
       error instanceof ConformanceError && error.origin.startsWith("model path ") && /should be .*"tag":2.*but the application has .*"tag":999/.test(error.message));

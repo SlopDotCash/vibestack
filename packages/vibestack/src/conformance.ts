@@ -337,6 +337,7 @@ function attachInlineRefusals<S, E>(
   isEnabledAt: (state: S, index: number) => boolean,
   modeKeyOf: (state: S) => string,
   includeRefusals: boolean,
+  refusalTypes: number,
 ): ModelPath<S, E>[] {
   const emittedRefusedTypes = new Set<string>();
   const emittedModeRefusals = new Set<string>();
@@ -361,6 +362,8 @@ function attachInlineRefusals<S, E>(
     for (const stepped of candidates) {
       if (totalRefusals >= MAX_INLINE_REFUSALS) break;
       const type = eventTypeOf(stepped.event);
+      const remainingTypes = refusalTypes - emittedRefusedTypes.size;
+      if (emittedRefusedTypes.has(type) && MAX_INLINE_REFUSALS - totalRefusals <= remainingTypes) break;
       emittedRefusedTypes.add(type);
       emittedModeRefusals.add(`${mode}\0${type}`);
       chosen.push(stepped);
@@ -693,13 +696,18 @@ export function planModel<S, E>(
   const refusedByType = new Map<string, { nodeIndex: number; step: ModelStep<S, E> }>();
   let truncated = false;
 
-  const inspectRefusals = (nodeIndex: number) => {
+  const inspectSeed = (nodeIndex: number) => {
     const node = nodes[nodeIndex]!;
     const mask = maskFor(node.state);
+    const extend = strategy === "transitions" && node.steps.length < maxDepth;
     for (const [idx, item] of ordered.entries()) {
-      if (refusedByType.has(item.type)) continue;
-      if (isEnabledAt(node.state, idx, mask)) continue;
-      refusedByType.set(item.type, { nodeIndex, step: { before: node.state, event: item.sent, allowed: false, after: node.state } });
+      const missing = extend && !acceptedByType.has(item.type);
+      if (!missing && refusedByType.has(item.type)) continue;
+      if (isEnabledAt(node.state, idx, mask)) {
+        if (missing) acceptedByType.set(item.type, { nodeIndex, step: applyPrepared(oracle, node.state, item, outputFlag) });
+      } else if (!refusedByType.has(item.type)) {
+        refusedByType.set(item.type, { nodeIndex, step: { before: node.state, event: item.sent, allowed: false, after: node.state } });
+      }
     }
   };
 
@@ -788,7 +796,7 @@ export function planModel<S, E>(
         });
         if (!nodeByPath.has(prefixKey)) nodeByPath.set(prefixKey, idx);
         abstractFirst.set(nextAbstract, idx);
-        inspectRefusals(idx);
+        inspectSeed(idx);
       }
     }
   }
@@ -843,7 +851,7 @@ export function planModel<S, E>(
     }
   }
 
-  const paths = attachInlineRefusals(oracle.initial, ordered, rawSpines, isEnabledAt, modeKeyOf, includeRefusals);
+  const paths = attachInlineRefusals(oracle.initial, ordered, rawSpines, isEnabledAt, modeKeyOf, includeRefusals, refusedByType.size);
   let states = abstractFirst.size;
   if (observed.size && paths.length < maxPaths && states < maxStates) {
     const reached = new Set(abstractFirst.keys());
