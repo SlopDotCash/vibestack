@@ -1555,6 +1555,17 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.ok(good.plans > 0);
     assert.deepEqual(good.coverage, { total: 3, accepted: ["hold", "release", "submit"], refused: ["hold", "release", "submit"], uncovered: [] });
 
+    const guards = conformanceFound(model, spec, [...filler, [
+      ...filler[0],
+      { evaluated: { name: "canHold", picks: {}, result: true } },
+      { evaluated: { name: "canRelease", picks: { code: 2 }, result: false } },
+    ]], []);
+    assert.deepEqual(guards.traces, [[{ type: "submit" }]]);
+    assert.deepEqual((await conformanceCheck(domain, guards, makeDriver(), { walks: 0 })).coverage, good.coverage);
+    await assert.rejects(conformanceCheck(domain, guards, makeDriver("release-state"), { walks: 0 }), ConformanceError);
+    const partial = conformanceFound(model, spec, [[{ evaluated: { name: "canRelease", picks: {}, result: false } }]], []);
+    assert.deepEqual(partial.events, []);
+
     await assert.rejects(conformanceCheck(domain, found, makeDriver("release-state"), { keys: ["a"], walks: 0 }), (error: unknown) =>
       error instanceof ConformanceError && error.origin.startsWith("model path ") && /should be .*"tag":2.*but the application has .*"tag":999/.test(error.message));
     await assert.rejects(conformanceCheck(domain, found, makeDriver("missing-refusal"), { keys: ["a"], walks: 0 }), (error: unknown) =>
@@ -7147,6 +7158,11 @@ pure def stepHasOneEffect(before: State, after: State, out: List[int]): bool = o
     const spec = parseSpec(root, "spec/vault.md");
     const model = await gen(root, spec);
     const domain = await import(path.join(root, "gen/vault.ts"));
+    const guarded = conformanceFound(model, spec, [[
+      { evaluated: { name: "canOpen", picks: {}, result: false } },
+      { evaluated: { name: "canOpen", picks: { by: "Owner" }, result: true } },
+    ]], []);
+    assert.deepEqual(guarded.events, [{ type: "open", by: "Owner" }]);
     const harness = () => ({ memory: { root, fresh: true, used: new Set<string>() }, model, files: harnessFiles(spec, [spec], model) });
     // One after the other: both write the same directory of gen/traces.
     const { traces } = await simulate(harness(), "inv", 20, 200);

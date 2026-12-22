@@ -52,12 +52,13 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
     for (const { evaluated } of trace) {
       if (!evaluated) continue;
       const t = transitionByGuard.get(evaluated.name);
-      const sample = t ? sampleByType.get(t.name) : undefined;
-      if (t && sample) {
-        const event = { ...sample, ...evaluated.picks };
-        const key = canonical(event, "scalar");
-        if (!events.has(key)) events.set(key, event);
-      }
+      if (!t) continue;
+      const sample = sampleByType.get(t.name);
+      if (!sample && ((model.sender && !Object.hasOwn(evaluated.picks, "by")) ||
+        t.params.some((p) => !Object.hasOwn(evaluated.picks, p.name)))) continue;
+      const event = { type: t.name, ...sample, ...evaluated.picks };
+      const key = canonical(event, "scalar");
+      if (!events.has(key)) events.set(key, event);
     }
   }
   const eventsOf = (trace: Step[]) => trace.flatMap((step) => step.event ? [step.event] : []);

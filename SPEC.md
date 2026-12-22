@@ -1207,6 +1207,10 @@ with its `gen/`:
 
 The `traces` stage runs the real application against each state machine's
 spec, in the package whose code it is, with the events the simulator found.
+When the simulator evaluated a guard without taking its transition, the
+planner can also try the event if the guard supplied every argument,
+including the sender when required. Only a run through the driver counts
+toward accepted or refused coverage.
 `gen/<name>.ts` is the oracle; the application is reached three ways:
 
 | | Is | Runs |
