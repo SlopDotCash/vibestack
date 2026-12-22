@@ -127,6 +127,20 @@ const buildServerTask = async () => {
     format: "esm",
     target: "node26",
     external: ["node:*"],
+    plugins: [{
+      name: "quint-typescript",
+      setup(build) {
+        build.onLoad({ filter: /[/\\]@informalsystems[/\\]quint[/\\]dist[/\\]src[/\\]rust[/\\]/ }, ({ path: file }) => {
+          if (!["commandWrapper.js", "invariantsReporter.js", "replServerWrapper.js"].includes(path.basename(file))) {
+            throw new Error("Unexpected Quint backend import: " + file);
+          }
+          return {
+            contents: 'function unavailable() { throw new Error("Studio runs Quint only in TypeScript"); }\n' +
+              "export { unavailable as CommandWrapper, unavailable as ReplServerWrapper, unavailable as findViolatedInvariants };",
+          };
+        });
+      },
+    }],
     banner: {
       js: [
         "#!/usr/bin/env node",

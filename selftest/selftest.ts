@@ -8284,6 +8284,10 @@ function eachCheck() {
       assert.equal(studioManifest.devDependencies["@repo/" + name], JSON.parse(read("template/packages/" + name + "/package.json", copy)).version);
     assert.equal(studioManifest.dependencies, undefined, "vibestack-studio has zero runtime dependencies");
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/server.mjs")));
+    for (const file of ["dist/server.mjs", "dist/lemmascript.mjs"]) {
+      assert.equal(/quint[-_]evaluator|fetchEvaluator/.test(read(file, studioUnpacked)), false,
+        file + " must not bundle the native Quint evaluator downloader");
+    }
     assert.ok(fs.existsSync(path.join(studioUnpacked, "dist/page/index.html")));
     const door = scratch({
       "spec/door.md": read("selftest/fixtures/door.md"),
