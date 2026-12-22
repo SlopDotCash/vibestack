@@ -169,8 +169,7 @@ export const project = ({ root, tests = TESTS, plugins = [] }: Project): ReturnT
               fileParallelism: false,
               browser: {
                 enabled: true, provider: (await import("@vitest/browser-playwright")).playwright(), headless: true,
-                instances: [{ browser: "chromium" as const }], screenshotFailures: true,
-                trace: { mode: "retain-on-failure" as const, tracesDir: path.join(root, ".cache/vitest/attachments/traces") },
+                instances: [{ browser: "chromium" as const }], screenshotFailures: true, trace: "retain-on-failure" as const,
               },
             },
           }] : [],

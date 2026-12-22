@@ -38,6 +38,8 @@ function ignoresFolder(rules: string[], name: string) {
 }
 
 const viteConfig = /(?:^|\/)vite(?:st)?\.config\.[cm]?[jt]s$/;
+const traceFolder = /(?:^|\/)(?:test(?:\/[^/]+)*|generated\/stories)\/__traces__$/;
+const browserTraces = (dir: string) => traceFolder.test(path.posix.dirname(dir)) && /\.browser\.test\.(?:tsx?|vibe)$/.test(dir);
 
 function defaultScanRoot(root: string, file: string, links: Record<string, string>) {
   if (!viteConfig.test(file)) return true;
@@ -89,15 +91,23 @@ export function projectInputs(root: string): Inputs {
         omitted[name] = privateName.test(entry.name);
         return false;
       });
-    directories[dir || "."] = entries.map((entry) => entry.name);
+    const names: string[] = [];
+    directories[dir || "."] = names;
+    const traces = browserTraces(dir);
     for (const entry of entries) {
+      if (traces && entry.isFile() && entry.name.endsWith(".trace.zip")) continue;
       const name = path.posix.join(dir, entry.name);
       const abs = path.join(root, name);
       if (ignoreControl(entry.name)) {
         if (entry.isFile()) ignores.push(name);
         else links[name] = "external-or-missing";
-      } else if (entry.isDirectory()) visit(name);
-      else if (entry.isSymbolicLink()) {
+      } else if (entry.isDirectory()) {
+        visit(name);
+        if (!directories[name].length && (traceFolder.test(name) || browserTraces(name))) {
+          delete directories[name];
+          continue;
+        }
+      } else if (entry.isSymbolicLink()) {
         let relative: string;
         try { relative = path.relative(root, fs.realpathSync.native(abs)).replaceAll("\\", "/"); }
         catch { relative = ""; }
@@ -106,6 +116,7 @@ export function projectInputs(root: string): Inputs {
         if (textInput.test(name)) files[name] = fileDigestIfExists(abs);
         else if (!nonSource.test(name)) candidates.push(name);
       }
+      names.push(entry.name);
     }
   };
   visit("");

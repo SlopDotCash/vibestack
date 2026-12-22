@@ -613,15 +613,27 @@ it.effect("a till", effect () => {
     assert.ok(failed.includes("always"), failed.join());
   });
 
-  test("browser traces stay in the owner's attachments while QA reads its test sources", async () => {
-    const root = scratch({ "test/example.browser.test.ts": "import { it } from 'vitest';\nit('example', () => {});" });
-    const { project: configure } = await import("../packages/vibestack/src/testing/vitest.ts");
-    const config = configure({ root });
-    assert.ok(typeof config === "function");
-    const settings = await config({ command: "serve", mode: "test" });
-    assert.partialDeepStrictEqual(settings.test?.projects, [{ test: { name: "browser", browser: {
-      trace: { mode: "retain-on-failure", tracesDir: path.join(root, ".cache/vitest/attachments/traces") },
-    } } }]);
+  test("a browser run can retain failure traces during QA planning without hiding edits to tests or saved traces", async () => {
+    const file = "apps/app/test/example.browser.test.ts";
+    const root = scratch({ "spec/index.md": ruleSpec("pure val value = 1"), [file]: "import { it } from 'vitest';" });
+    const { scanQa } = await import("../packages/vibestack/src/qa/cache.ts");
+    const plan = () => scanQa(root, "main");
+    const before = plan();
+    const folder = path.join(root, "apps/app/test/__traces__/example.browser.test.ts");
+    fs.mkdirSync(folder, { recursive: true });
+    assert.ok(before.publish().current);
+    const writing = plan();
+    fs.writeFileSync(path.join(folder, "browser-chromium-example-0-0.trace.zip"), "trace");
+    assert.ok(writing.publish().current);
+    const retained = plan();
+    fs.writeFileSync(path.join(folder, "source.ts"), "export const changed = true;");
+    assert.equal(retained.publish().current, false);
+    const saved = plan();
+    writeWhole(path.join(root, "apps/app/test/__traces__/bombadil/run.json"), "{}");
+    assert.equal(saved.publish().current, false);
+    const changed = plan();
+    fs.appendFileSync(path.join(root, file), "\nit('journey', () => {});");
+    assert.equal(changed.publish().current, false);
   });
 
   test("English preserves wrapped declarations, record copies and equality to a negation through review and generation", async () => {

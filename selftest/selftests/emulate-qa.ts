@@ -330,6 +330,11 @@ export async function verifyEmulateAndQaCli() {
     assert.equal(qaCached.status, 0, qaCached.stdout + qaCached.stderr);
     assert.equal((JSON.parse(qaCached.stdout) as { summary: { cached: number } }).summary.cached, 1);
 
+    const forced = await runCli(root, "qa", "run", "--all", "--no-cache", "--summary");
+    assert.equal(forced.status, 0, forced.stdout + forced.stderr);
+    assert.match(forced.stdout, /1\/1 stories passed \(1 test files, 0 cached skipped\)/);
+    assert.equal(localEmulator.getState().calls, before + 2);
+
     fs.appendFileSync(path.join(root, "src/openai.ts"), "export const touched = true;\n");
     const qaStale = await runCli(root, "qa", "status", "--json");
     assert.equal(qaStale.status, 0, qaStale.stdout + qaStale.stderr);

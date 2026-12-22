@@ -630,8 +630,9 @@ verification-only run in a separate group, leaving live deployments alone.
 In other repositories the `changes` job routes documentation-only changes
 through `verify-docs` and selects TypeScript, native, Solidity and differential
 checks for other pull requests. Any tool shard can receive proof tests,
-so each installs Dafny. Browser failure traces go in the owner's
-`.cache/vitest/attachments/traces/` to keep QA's source scan stable.
+so each installs Dafny. QA keeps its source scan stable when Vitest
+creates temporary browser trace archives beside the tests. Edits to
+tests and saved Bombadil cases still invalidate an in-progress scan.
 Nightly runs exercise the larger differential
 budget, Foundry and macOS native checks.
 The release reuses a successful push run for the tagged commit only if the
