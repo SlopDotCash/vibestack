@@ -51,18 +51,18 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "alchemy": "2.0.0-beta.85",
-    "eslint": "10.14.0",
+    "eslint": "10.17.0",
     "eslint-plugin-better-tailwindcss": "4.11.0",
     "happy-dom": "21.0.4",
     "playwright": "1.65.0",
     "storybook": "10.6.7",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2",
+    "typescript-eslint": "8.77.0",
     "vibelang": "0.0.16",
     "vibelang-vite": "0.0.16",
     "vibestack": "file:../../packages/vibestack",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   },
   "pnpm": {
@@ -70,7 +70,12 @@
       "@effect/platform-bun": "4.1.6",
       "@effect/platform-node-shared": "4.1.6",
       "@effect/sql-d1": "4.1.6",
-      "unenv": "2.0.0-rc.24"
+      "unenv": "2.0.0-rc.24",
+      "@informalsystems/quint>tar": "8.1.12",
+      "@ts-morph/common>minimatch": "11.0.22",
+      "@joshwooding/vite-plugin-react-docgen-typescript>glob": "14.0.9",
+      "storybook>esbuild": "0.28.2",
+      "vite": "8.3.8"
     }
   }
 }

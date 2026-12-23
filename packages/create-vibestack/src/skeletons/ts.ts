@@ -4,6 +4,7 @@ import {
   COUNTER_SPEC_MD,
   DEFAULT_GITIGNORE,
   REACT_VITE_CONFIG,
+  TOOL_OVERRIDES,
   TS_ESLINT_CONFIG_JS,
   baseCheckWorkflow,
   buildBaseTsconfig,
@@ -26,6 +27,7 @@ export function scaffoldSpecsOnly(plan: ScaffoldPlan): void {
       type: "module",
       engines: { node: ">=26" },
       packageManager: "pnpm@10.24.0",
+      pnpm: { overrides: TOOL_OVERRIDES },
       scripts: {
         check: "spec check",
         gen: "spec gen",
@@ -313,7 +315,7 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
     appDevDeps["@types/react"] = "^19.3.0";
     appDevDeps["@types/react-dom"] = "^19.3.0";
     appDevDeps["@vitejs/plugin-react"] = "^6.3.0";
-    appDevDeps.vite = "8.3.5";
+    appDevDeps.vite = "8.3.8";
   }
 
   const rootDevDeps: Record<string, string> = {
@@ -356,6 +358,7 @@ export function scaffoldTypeScript(plan: ScaffoldPlan): void {
       type: "module",
       engines: { node: ">=26" },
       packageManager: "pnpm@10.24.0",
+      pnpm: { overrides: TOOL_OVERRIDES },
       scripts: {
         ...(hasReact ? { dev: `pnpm --filter ${appPackage} dev` } : {}),
         check: "spec check",

@@ -60,7 +60,7 @@
     "playwright": "1.65.0",
     "vibelang": "0.0.16",
     "vibelang-vite": "0.0.16",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   },
   "peerDependenciesMeta": {
@@ -103,7 +103,7 @@
     "vibelang": "0.0.16",
     "vibelang-runtime": "0.0.16",
     "vibelang-vite": "0.0.16",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   },
   "exports": {

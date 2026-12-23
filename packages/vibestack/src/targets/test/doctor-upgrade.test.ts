@@ -284,7 +284,7 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     writeJson(path.join(backendOnlyTs, "package.json"), {
       name: "order-worker",
       type: "module",
-      devDependencies: { vibelang: "0.0.16", "vibelang-vite": "0.0.16", vite: "8.3.5", vitest: "5.1.0" },
+      devDependencies: { vibelang: "0.0.16", "vibelang-vite": "0.0.16", vite: "8.3.8", vitest: "5.1.0" },
     });
     expect(projectNeedsChromium(backendOnlyTs)).toBe(false);
 

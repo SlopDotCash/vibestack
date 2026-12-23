@@ -12,6 +12,12 @@ import { copyDirectory } from "../src/compose.ts";
 const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
 
+const expectedToolOverrides = {
+  "@informalsystems/quint>tar": "8.1.12",
+  "@ts-morph/common>minimatch": "11.0.22",
+  "vibestack@0.7.1>vite": "8.3.8",
+};
+
 const gitIdentity = {
   GIT_CONFIG_GLOBAL: os.devNull,
   GIT_CONFIG_NOSYSTEM: "1",
@@ -150,6 +156,8 @@ function checkExploration(cwd: string, workflows: string[]) {
 }
 
 function checkVaultScaffold(target: string) {
+  expect(readJson(path.join(target, "package.json"))).toMatchObject({ pnpm: { overrides: expectedToolOverrides } });
+  expect(readJson(path.join(target, "apps/web/package.json"))).toMatchObject({ devDependencies: { vite: "8.3.8" } });
   const foundryToml = fs.readFileSync(path.join(target, "contracts/foundry.toml"), "utf8");
   expect(foundryToml).toContain('script = "script"');
   expect(foundryToml).toContain("fs_permissions");
@@ -198,9 +206,10 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     const appPkg = fs.readFileSync(path.join(target, "apps/app/package.json"), "utf8");
     expect(readJson(path.join(target, "package.json"))).toMatchObject({
       name: "plain-store",
+      pnpm: { overrides: expectedToolOverrides },
       scripts: { dev: "pnpm --filter @plain-store/app dev", test: "pnpm --filter @plain-store/app test" },
     });
-    expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({ name: "@plain-store/app" });
+    expect(readJson(path.join(target, "apps/app/package.json"))).toMatchObject({ name: "@plain-store/app", devDependencies: { vite: "8.3.8" } });
     expect(readJson(path.join(target, "packages/design-system/package.json"))).toMatchObject({ name: "@plain-store/design-system" });
     expect(fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8")).toContain("packages:\n  - apps/*\n  - packages/*");
     expect(rootPkg).not.toContain('"effect"');
@@ -667,6 +676,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(readJson(path.join(specsDir, "vibestack.json"))).toMatchObject({ mode: "specs-only" });
     expect(specsPkg.devDependencies).toEqual({ vibestack: expect.any(String) });
     expect(specsPkg.dependencies).toBeUndefined();
+    expect(specsPkg).toMatchObject({ pnpm: { overrides: expectedToolOverrides } });
     expect(fs.globSync("{src,apps,packages,contracts,tsconfig.json}", { cwd: specsDir })).toEqual([]);
 
     for (const dir of ["web-effect", "api-effect"]) {

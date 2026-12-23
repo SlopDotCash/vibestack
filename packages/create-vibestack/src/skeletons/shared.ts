@@ -106,6 +106,12 @@ export function webPackageName(plan: ScaffoldPlan): string {
   return `${workspacePackagePrefix(plan)}web`;
 }
 
+export const TOOL_OVERRIDES = {
+  "@informalsystems/quint>tar": "8.1.12",
+  "@ts-morph/common>minimatch": "11.0.22",
+  "vibestack@0.7.1>vite": "8.3.8",
+};
+
 export function polyglotRootPackageJson(
   plan: ScaffoldPlan,
   extraDevDependencies: Readonly<Record<string, string>> = {},
@@ -117,6 +123,7 @@ export function polyglotRootPackageJson(
     type: "module",
     engines: { node: ">=26" },
     packageManager: "pnpm@10.24.0",
+    pnpm: { overrides: TOOL_OVERRIDES },
     scripts: {
       dev: `pnpm --filter ${webPackageName(plan)} dev`,
       ...extraScripts,

@@ -796,7 +796,11 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
       json.dependencies = { ...(json.dependencies ?? {}), ...missingDeps };
       json.devDependencies = { ...(json.devDependencies ?? {}), ...missingDev };
       if (pins["@effect/platform-node"]) {
-        json.pnpm = { ...(json.pnpm ?? {}), overrides: { "@effect/platform-node-shared": pins["@effect/platform-node"], ...(json.pnpm?.overrides ?? {}) } };
+        const tools = templateOverrides(assets).filter(([key]) => key === "@informalsystems/quint>tar" || key === "@ts-morph/common>minimatch");
+        json.pnpm = {
+          ...(json.pnpm ?? {}),
+          overrides: { "@effect/platform-node-shared": pins["@effect/platform-node"], ...Object.fromEntries(tools), ...(json.pnpm?.overrides ?? {}) },
+        };
       }
       manifestChanged = true;
       done.push(`package.json VibeLang toolchain: ${needed.join(", ")} (run pnpm install)`);
