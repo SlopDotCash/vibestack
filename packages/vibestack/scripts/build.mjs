@@ -35,6 +35,7 @@ function syncFromRepo() {
   const targetSkills = path.join(assetsDir, "skills");
   const skillFiles = collectFiles(canonicalSkills, (source) => path.basename(source) !== ".DS_Store");
   syncTree(skillFiles, targetSkills);
+  syncTree(collectFiles(path.join(repoRoot, "template/patches")), path.join(assetsDir, "patches"));
 
   for (const [from, to] of [
     [path.join(repoRoot, ".agents/claude-settings.json"), path.join(assetsDir, "claude-settings.json")],

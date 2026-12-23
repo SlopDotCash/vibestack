@@ -1019,7 +1019,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const planIn = async (dir: string) => {
       const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:cli", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "--dry=json", "--cache=local:w"], dir, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
       assert.equal(dry.status, 0, dry.stderr);
-      const tasks: { taskId: string; hash: string; command: string; dependencies: string[]; inputs: Record<string, string> }[] = JSON.parse(dry.stdout).tasks;
+      const tasks: { taskId: string; hash: string; command: string; dependencies: string[]; inputs: Record<string, string>; resolvedTaskDefinition: { outputs: string[] } }[] = JSON.parse(dry.stdout).tasks;
       return new Map(tasks.map((task) => [task.taskId, task]));
     };
     const cloneRoot = () => {
@@ -1047,6 +1047,11 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.ok(tools.has(path.join(project, file)), file + " belongs in the verification cache");
       assert.ok(Object.hasOwn(tasks.get("//#gen")!.inputs, file), file + " changes template generation");
       assert.ok(Object.hasOwn(tasks.get("vibestack-studio#gen")!.inputs, path.posix.relative("packages/studio", file)), file + " changes Studio generation");
+    }
+    const packaged = tasks.get("vibestack#build")!;
+    for (const file of sources.filter((file) => file.startsWith("template/patches/"))) {
+      assert.ok(Object.hasOwn(packaged.inputs, path.posix.relative("packages/vibestack", file)), file + " changes the packaged patches");
+      assert.ok(packaged.resolvedTaskDefinition.outputs.some((glob) => path.matchesGlob(file.replace("template/", "assets/"), glob)), file + " is restored with a cached build");
     }
     const { version }: { version: string } = JSON.parse(read("packages/vibestack/package.json"));
     assert.equal(parseDocument(read("pnpm-workspace.yaml")).getIn(["catalog", "vibestack"]), version);

@@ -138,6 +138,7 @@
         "$TURBO_ROOT$/.agents/skills/**",
         "$TURBO_ROOT$/.agents/claude-settings.json",
         "$TURBO_ROOT$/template/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/template/patches/**",
         "$TURBO_ROOT$/AGENTS.md",
         "$TURBO_ROOT$/SPEC.md",
         "$TURBO_ROOT$/LICENSE"
@@ -145,6 +146,7 @@
       "outputs": [
         "dist/**",
         "assets/skills/**",
+        "assets/patches/**",
         "assets/*.{md,json,yaml}",
         "LICENSE"
       ]

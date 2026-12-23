@@ -83,7 +83,7 @@ function translate(line: string, reading: boolean, assignment: boolean, paramete
   }
   const opaque = text.match(reading ? /^Given (.+)$/ : /^const (.+)$/);
   if (opaque) return (reading ? "const " : "Given ") + expr(opaque[1]);
-  if (/^[})]/.test(text)) return expr(text);
+  if (/^[})]/.test(text)) return assignment ? body(text) : expr(text);
   throw new Error("expected a declaration or an indented continuation");
 }
 
