@@ -17,8 +17,8 @@
       "sha256": "a256ca5a6b45988f59256fba6cfb7a56bed50f3c95f808e104f79f33b4404316"
     },
     "packages/vibestack/src/qa/test/qa.test.ts": {
-      "count": 50,
-      "sha256": "fcdc022f5133fd05d390826f2b7c8865946cf0540bf55ba4fcaf989f0705c450"
+      "count": 52,
+      "sha256": "bdb92dd74cab8e18cfc901e77650f79a49cc7972b8f640e75c30f429058eb056"
     },
     "packages/vibestack/src/qa/test/snapshot.test.ts": {
       "count": 16,

@@ -31,6 +31,7 @@ export function localQaCache(root: string) {
 
 export function qaTools(root: string) {
   const ids: Record<string, string> = { node: process.version, vibestack: manifest(path.resolve(import.meta.dirname, "../..")).version };
+  ids["vibestack/qa"] = fileDigestIfExists(path.join(import.meta.dirname, "cli" + path.extname(import.meta.filename)));
   for (const name of ["typescript", "@informalsystems/quint", "vitest", "tailwindcss", "vibelang"]) {
     const dir = packageLocation(name, root) ?? packageLocation(name, import.meta.dirname);
     if (dir) {
