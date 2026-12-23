@@ -220,7 +220,7 @@ function parseTestBlocks(filePath: string, text: string, { tokens, blocks: regis
   for (const { from, open, to, suite } of registrations) {
     while (statement < statements.length && statements[statement].to < from) statement++;
     const enclosing = statements[statement];
-    const firstInStatement = enclosing && enclosing.from <= from && to <= enclosing.to;
+    const firstInStatement = enclosing && enclosing.from <= from && to <= enclosing.to && tokens[from].depth === 0;
     const start = tokens[firstInStatement ? enclosing.from : from].pos;
     if (firstInStatement) statement++;
     const end = tokens[to].start + tokens[to].text.length;
@@ -248,6 +248,7 @@ function parseTestBlocks(filePath: string, text: string, { tokens, blocks: regis
 
 export interface SurgicalTestFilter {
   pattern: string;
+  fileStories: ReadonlySet<string>;
   storyBlocks: Map<string, string[]>;
   storyMatchers: Map<string, SurgicalBlockMatcher[]>;
 }
@@ -315,6 +316,7 @@ export function resolveSurgicalTestFilter(
     for (const title of story.citationHeadings) addTarget(`${story.spec}\0${title}`, story.id);
   }
 
+  const fileStories = new Set<string>();
   const storyBlocks = new Map<string, Set<string>>();
   const storyMatchers = new Map<string, Map<string, SurgicalBlockMatcher>>();
   for (const story of selectedStories) {
@@ -338,6 +340,7 @@ export function resolveSurgicalTestFilter(
     if (!targetBlock) {
       // File-level citation (e.g. above imports): fall back safely to running the whole file.
       if (!forAttribution) return undefined;
+      for (const id of matchedStoryIds) fileStories.add(id);
       wholeFile = true;
       continue;
     }
@@ -368,6 +371,7 @@ export function resolveSurgicalTestFilter(
   const pattern = wholeFile || !hasUnselectedBlock ? "" : [...new Set([...selectedBlocks].map(formatSurgicalAnchor))].sort().join("|");
   return {
     pattern,
+    fileStories,
     storyBlocks: new Map([...storyBlocks.entries()].map(([id, set]) => [id, [...set].sort()])),
     storyMatchers: new Map(
       [...storyMatchers.entries()].map(([id, map]) => [
@@ -474,7 +478,8 @@ function attributeStoryFileOutcome(
   storiesByTestFile: ReadonlyMap<string, QaStory[]>,
   polyglotStoryTestsCache: Map<string, Map<string, string[]> | undefined>,
 ): { passed: boolean; durationMs: number; messages: string[] } {
-  const mappedMatchers = surgicalFilters.get(testFile)?.storyMatchers.get(storyId);
+  const filter = surgicalFilters.get(testFile);
+  const mappedMatchers = filter?.storyMatchers.get(storyId);
   let mappedPolyglotTests: readonly string[] | undefined;
   if (!mappedMatchers?.length && batch && batch.runnerId !== "vitest") {
     if (!polyglotStoryTestsCache.has(testFile)) {
@@ -491,7 +496,7 @@ function attributeStoryFileOutcome(
     mappedPolyglotTests = polyglotStoryTestsCache.get(testFile)?.get(storyId);
   }
 
-  if (mappedMatchers?.length || mappedPolyglotTests?.length) {
+  if ((mappedMatchers?.length || mappedPolyglotTests?.length) && (fileRes.passed || !filter?.fileStories.has(storyId))) {
     const relevant = fileRes.assertions.filter((assertion) => mappedMatchers?.length
       ? mappedMatchers.some((block) => matchesSurgicalBlock(assertion, block))
       : mappedPolyglotTests?.some((name) => matchAssertionToTestName(assertion, name, testFile)));

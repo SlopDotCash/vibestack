@@ -1871,6 +1871,68 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
 
 describe("qa audit hardening regressions", () => {
 
+  it("keeps a VibeLang module header on the whole file and a nested citation on its own test", () => {
+    const root = makeTwoStoryProject();
+    const file = "test/module.test.vibe";
+    writeFile(root, file, [
+      "// " + cite("spec/index.md", "Story: Create item"),
+      "module t {",
+      '  import { expect, test } from "vitest";',
+      "  export function register() {",
+      '    test("first", () => expect(1).toBe(1));',
+      "    // " + cite("spec/index.md", "Story: Delete item"),
+      '    test("second", () => expect(1).toBe(2));',
+      "  }",
+      "}",
+      "import { register } from t;",
+      "register();",
+    ].join("\n"));
+    const stories = discoverStories(root);
+    const create = stories.find((s) => s.title === "Story: Create item")!;
+    const remove = stories.find((s) => s.title === "Story: Delete item")!;
+    const abs = path.join(root, file);
+    expect(resolveSurgicalTestFilter(abs, [create])).toBeUndefined();
+    expect(resolveSurgicalTestFilter(abs, [create], "spec", true)).toBeUndefined();
+    expect(resolveSurgicalTestFilter(abs, [remove])?.pattern).toBe("^second$");
+    const both = resolveSurgicalTestFilter(abs, [create, remove], "spec", true);
+    expect(both?.pattern).toBe("");
+    expect(both?.storyMatchers.get(create.id)).toEqual([]);
+    expect(both?.storyBlocks.get(remove.id)).toEqual(["second"]);
+  });
+
+  it("fails a file-cited story when a later registered test fails despite a passing local citation", async () => {
+    const id = cite("spec/index.md", "Story: Rehearse");
+    const local = cite("spec/index.md", "Story: Preview");
+    const file = "test/rehearsal.test.ts";
+    const contents = [
+      "// " + id,
+      "function register() {",
+      "  // " + id,
+      "  // " + local,
+      '  test("preview", () => expect(1).toBe(1));',
+      '  test("verify pin", () => expect("wrong", "verify pin").toBe("pinned"));',
+      "}",
+      'import { expect, test } from "vitest";',
+      "register();",
+    ].join("\n");
+    const root = makeProject({
+      "package.json": '{"name":"rehearsal","type":"module"}',
+      "spec/index.md": "# Rehearsal\n\n## Story: Rehearse\n\nCheck the pin.\n\n## Story: Preview\n\nPreview the result.\n",
+      [file]: contents,
+    });
+    const failure = await invoke(["run", "--all", "--json"], root);
+    expect(failure.code, failure.stdout).toBe(1);
+    const { recorded } = JSON.parse(failure.stdout);
+    expect(recorded).toEqual(expect.arrayContaining([
+      expect.objectContaining({ storyId: id, status: "fail", note: expect.stringContaining("verify pin") }),
+      expect.objectContaining({ storyId: local, status: "pass" }),
+    ]));
+    writeFile(root, file, contents.replace('"wrong"', '"pinned"'));
+    const fixed = await invoke(["run", "--changed", "--json"], root);
+    expect(fixed.code, fixed.stdout).toBe(0);
+    expect(JSON.parse(fixed.stdout).recorded).toContainEqual(expect.objectContaining({ storyId: id, status: "pass" }));
+  });
+
   it("retains the enclosing suite after an effect block in a VibeLang journey", () => {
     const root = makeTwoStoryProject();
     const file = "test/real.test.vibe";
