@@ -320,7 +320,7 @@ set `"signOff": true` there to keep signing off each review.
 
 ### Check an older project before upgrading
 
-#### Moving to 0.7.1
+#### Moving to 0.7.2
 
 Keep the CLI, Studio and creator on the same release. Before changing
 versions, record a frozen check and `pnpm exec vibestack qa trace --json`,
@@ -329,9 +329,10 @@ cases and supported owners. Save a restorable copy including local changes.
 
 | Starting point | First checkpoint | Before adopting the new source format |
 |---|---|---|
-| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.1. |
-| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.1 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
-| 0.7.0 | Preflight 0.7.1 and upgrade the CLI and Studio together. | Recheck existing rules before retrying conversions with wrapped parameters, names such as `copy` or equality to a negated expression. The conversion keeps the original model and line numbers. |
+| 0.5.0 | Run the target preflight below. Replace retired Rust, Python and Solana checks explicitly or stay on 0.5.0. Review native, web3 and external tool commands separately. | Validate the supported owners with their original syntax. For a staged migration, qualify 0.6.0 in a copy before repeating preflight for 0.7.2. |
+| 0.6.0 or 0.6.1 prerelease | Preflight the 0.7.2 archive. Update the matching pins and reinstall from the reviewed lockfile. | Regenerate and check existing version 1 and 2 actions. Save the typed readings, contract comparisons and trace before converting other declarations. |
+| 0.7.0 | Preflight 0.7.2 and upgrade the CLI and Studio together. | Recheck existing rules before retrying conversions with wrapped parameters, names such as `copy` or equality to a negated expression. The conversion keeps the original model and line numbers. |
+| 0.7.1 | Preflight 0.7.2. Upgrade the CLI and Studio together. Remove any local backport of [the QA selection fix](https://github.com/SlopDotCash/vibestack/pull/502) when updating the lockfile. | Run `pnpm exec vibestack qa run --all --no-cache` and inspect the trace. A story citation above a VibeLang module covers every test in that file. Older selective results need a fresh run. |
 
 Older CLIs can reject the redirect from `lalalune/vibestack` to
 `SlopDotCash/vibestack` when resolving `latest`. After preflight, preview
@@ -339,7 +340,7 @@ the exact release from the new location. Review the plan before repeating
 the command without `--dry-run`.
 
 ```sh
-pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/download/v0.7.1/vibestack-0.7.1.tgz vibestack upgrade 0.7.1 --dry-run
+pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/download/v0.7.2/vibestack-0.7.2.tgz vibestack upgrade 0.7.2 --dry-run
 ```
 
 The syntax migration is optional. Run `pnpm exec vibestack english spec/index.md`
