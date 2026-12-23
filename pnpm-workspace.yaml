@@ -54,7 +54,7 @@ catalog:
   vibelang-runtime: 0.0.16
   vibelang-vite: 0.0.16
   vibestack: 0.7.1
-  vite: 8.3.5
+  vite: 8.3.8
   vitest: 5.1.0
   # The component system: template/packages/ui, template/packages/design-system.
   "@radix-ui/react-checkbox": ^1.4.1
@@ -76,6 +76,10 @@ overrides:
   "@effect/platform-node": 4.1.6
   "@effect/platform-node-shared": 4.1.6
   "@effect/sql-d1": 4.1.6
+  "@informalsystems/quint>tar": 8.1.12
+  "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.9
+  "@ts-morph/common>minimatch": 11.0.22
+  "miniflare>ws": 8.23.4
   rolldown: ^1.2.19
   typescript: ^6.0.3
   unenv: 2.0.0-rc.24

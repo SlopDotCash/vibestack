@@ -562,7 +562,7 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
         "@wagmi/cli": "^2.3.0",
         typescript: "^6.0.3",
         vibestack: plan.vibestackVersion,
-        vite: "8.3.5",
+        vite: "8.3.8",
         vitest: "5.1.0",
       },
     }),

@@ -8190,7 +8190,7 @@ function eachCheck() {
     for (const name of [...runtime, ...tooling].filter((n) => n !== "@types/node")) assert.match(pins[name], /^\d+\.\d+\.\d+$/, name);
     // A workspace's `catalog:` means nothing in the package `init` writes it into.
     assert.match(pins["@types/node"], /^\^\d+\.\d+\.\d+$/);
-    const one = { "@effect/platform-node-shared": pins["@effect/platform-node"] };
+    const one = { "@effect/platform-node-shared": pins["@effect/platform-node"], "@informalsystems/quint>tar": "8.1.12", "@ts-morph/common>minimatch": "11.0.22" };
     const scripts = { dev: "spec studio", studio: "spec studio", check: "spec check", gen: "spec gen", accept: "spec accept", new: "spec new", build: "vibelang", test: "vitest run", postinstall: "vibestack link" };
     const ignoreLines = (file: string) => read(".gitignore", file).trim().split("\n").filter((line) => line && !line.startsWith("#")).sort();
 
@@ -11601,8 +11601,9 @@ await win.close();
 
     const v032Workspace = read("selftest/fixtures/v0.3.2-pnpm-workspace.yaml");
     const v032Package = (vibestack: string) => JSON.stringify({ name: "made-at-0.3.2", private: true, type: "module", devDependencies: { effect: "catalog:", vibelang: "catalog:", "vibelang-vite": "catalog:", vibestack } }, null, 2) + "\n";
-    const v032Repaired = v032Workspace.replace(/\noverrides:\n[\s\S]*$/, '\noverrides:\n  "@effect/platform-node-shared": 4.1.1\n  "@effect/platform-bun": 4.1.6\n  "@effect/platform-node": 4.1.6\n  "@effect/sql-d1": 4.1.6\n  rolldown: ^1.2.19\n  typescript: ^6.0.3\n  unenv: 2.0.0-rc.24\n  workerd: 1.20261113.1\n\nonlyBuiltDependencies:\n  - esbuild\n  - workerd\n\nignoredBuiltDependencies:\n  - protobufjs\n');
+    const v032Repaired = v032Workspace.replace(/\noverrides:\n[\s\S]*$/, '\noverrides:\n  "@effect/platform-node-shared": 4.1.1\n  "@effect/platform-bun": 4.1.6\n  "@effect/platform-node": 4.1.6\n  "@effect/sql-d1": 4.1.6\n  "@informalsystems/quint>tar": 8.1.12\n  "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.9\n  "@ts-morph/common>minimatch": 11.0.22\n  vite: 8.3.8\n  rolldown: ^1.2.19\n  typescript: ^6.0.3\n  unenv: 2.0.0-rc.24\n  workerd: 1.20261113.1\n\nonlyBuiltDependencies:\n  - esbuild\n  - workerd\n\nignoredBuiltDependencies:\n  - protobufjs\n');
     const v032Upgraded = v032Repaired
+      .replace("vite: 8.3.5", "vite: 8.3.8")
       .replace('"@effect/vitest": 4.1.1', '"@effect/vitest": 4.1.6')
       .replace("effect: 4.1.1", "effect: 4.1.6")
       .replace("vibelang: 0.0.13", "vibelang: 0.0.16")
@@ -11614,7 +11615,7 @@ await win.close();
     fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(v032, "node_modules/vibestack"), "dir");
     const v032Upgrade = await upgradeLatest(v032, "0.3.3", "--dry-run");
     assert.equal(v032Upgrade.status, 0, v032Upgrade.stdout + v032Upgrade.stderr);
-    assert.match(v032Upgrade.stdout, /aligned pins: pnpm-workspace\.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies, pnpm-workspace\.yaml overrides\.@effect\/platform-bun -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@effect\/platform-node -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@effect\/sql-d1 -> 4\.1\.6, pnpm-workspace\.yaml overrides\.rolldown -> \^1\.2\.19, pnpm-workspace\.yaml overrides\.typescript -> \^6\.0\.3, pnpm-workspace\.yaml overrides\.unenv -> 2\.0\.0-rc\.24, pnpm-workspace\.yaml overrides\.workerd -> 1\.20261113\.1, package\.json devDependencies\.vibelang-runtime -> catalog:, catalog\.effect -> 4\.1\.6, catalog\.@effect\/vitest -> 4\.1\.6, catalog\.vibelang -> 0\.0\.16, catalog\.vibelang-runtime -> 0\.0\.16, catalog\.vibelang-vite -> 0\.0\.16, overrides\.@effect\/platform-node-shared -> 4\.1\.6$/m, v032Upgrade.stdout);
+    assert.match(v032Upgrade.stdout, /aligned pins: pnpm-workspace\.yaml allowBuilds -> onlyBuiltDependencies, ignoredBuiltDependencies, pnpm-workspace\.yaml overrides\.@effect\/platform-bun -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@effect\/platform-node -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@effect\/sql-d1 -> 4\.1\.6, pnpm-workspace\.yaml overrides\.@informalsystems\/quint>tar -> 8\.1\.12, pnpm-workspace\.yaml overrides\.@joshwooding\/vite-plugin-react-docgen-typescript>glob -> 14\.0\.9, pnpm-workspace\.yaml overrides\.@ts-morph\/common>minimatch -> 11\.0\.22, pnpm-workspace\.yaml overrides\.vite -> 8\.3\.8, pnpm-workspace\.yaml overrides\.rolldown -> \^1\.2\.19, pnpm-workspace\.yaml overrides\.typescript -> \^6\.0\.3, pnpm-workspace\.yaml overrides\.unenv -> 2\.0\.0-rc\.24, pnpm-workspace\.yaml overrides\.workerd -> 1\.20261113\.1, package\.json devDependencies\.vibelang-runtime -> catalog:, catalog\.effect -> 4\.1\.6, catalog\.@effect\/vitest -> 4\.1\.6, catalog\.vibelang -> 0\.0\.16, catalog\.vibelang-runtime -> 0\.0\.16, catalog\.vibelang-vite -> 0\.0\.16, catalog\.vite -> 8\.3\.8, overrides\.@effect\/platform-node-shared -> 4\.1\.6$/m, v032Upgrade.stdout);
     const fakePnpm = scratch({});
     fs.writeFileSync(path.join(fakePnpm, "pnpm"), `#!/bin/sh
 echo "$*" >> '${path.join(fakePnpm, "calls")}'
@@ -11656,7 +11657,7 @@ fi
     const flow = managedAt("0.3.2", flowWorkspace);
     const flowLink = await postinstallLink(flow);
     assert.deepEqual([flowLink.status, read("pnpm-workspace.yaml", flow).match(/^overrides:.*$/gm), installs(linkPnpm)], [0, ["overrides: {}"], 3], `overrides written in flow style are left as they are: ${flowLink.stdout}${flowLink.stderr}`);
-    assert.match(flowLink.stderr, /overrides is not a block of indented lines, so it was left as it is; add @effect\/platform-bun: 4\.1\.6, @effect\/platform-node: 4\.1\.6, @effect\/platform-node-shared: 4\.1\.6, @effect\/sql-d1: 4\.1\.6, rolldown: \^1\.2\.19, typescript: \^6\.0\.3, unenv: 2\.0\.0-rc\.24, workerd: 1\.20261113\.1 to it/, flowLink.stderr);
+    assert.match(flowLink.stderr, /overrides is not a block of indented lines, so it was left as it is; add @effect\/platform-bun: 4\.1\.6, @effect\/platform-node: 4\.1\.6, @effect\/platform-node-shared: 4\.1\.6, @effect\/sql-d1: 4\.1\.6, @informalsystems\/quint>tar: 8\.1\.12, @joshwooding\/vite-plugin-react-docgen-typescript>glob: 14\.0\.9, @ts-morph\/common>minimatch: 11\.0\.22, vite: 8\.3\.8, rolldown: \^1\.2\.19, typescript: \^6\.0\.3, unenv: 2\.0\.0-rc\.24, workerd: 1\.20261113\.1 to it/, flowLink.stderr);
     const moved = managedAt("0.3.3", v032Upgraded.replace("  unenv: 2.0.0-rc.24\n", "").replace('"@effect/platform-bun": 4.1.6', '"@effect/platform-bun": 4.1.0').replace("\nonlyBuiltDependencies:", "  unenv: 2.0.0-rc.30\n\nonlyBuiltDependencies:").replace('  "@effect/sql-d1": 4.1.6\n', ""));
     const movedUpgrade = await upgradeLatest(moved, "0.3.3", "--dry-run");
     assert.match(movedUpgrade.stdout, /^ {2}aligned pins: overrides\.@effect\/platform-bun -> 4\.1\.6$/m, `an upgrade of a root a later release made moves a stale Effect override to its Effect, adds nothing back, and leaves the overrides that do not follow Effect: ${movedUpgrade.stdout}${movedUpgrade.stderr}`);

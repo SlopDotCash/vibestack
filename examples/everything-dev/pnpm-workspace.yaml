@@ -1,3 +1,8 @@
 packages:
   - apps/app/api
   - apps/app/ui
+
+overrides:
+  "@informalsystems/quint>tar": 8.1.12
+  "@ts-morph/common>minimatch": 11.0.22
+  vite: 8.3.8
