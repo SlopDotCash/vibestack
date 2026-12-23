@@ -1130,7 +1130,37 @@ function alignPackageJsonPins(root: string, pkgFile: string, pins: Record<string
   if (modified && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
 }
 
-function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean): string[] {
+/**
+ * pnpm-workspace.yaml with each `patchedDependencies` entry for a version the aligned pins leave behind moved to the patch
+ * the template ships for the new one. pnpm refuses to install while an entry names a version nothing depends on.
+ */
+function alignPatches(root: string, raw: string, assets: PackageAssets, pins: Record<string, string>, dryRun: boolean, pinned: string[], warn: (message: string) => void): string {
+  const lines = raw.split("\n");
+  const header = lines.findIndex((line) => yamlBlockKey(line.trimEnd()) === "patchedDependencies");
+  if (header < 0) return raw;
+  for (let i = header + 1; i < lines.length && !/^[^\s#]/.test(lines[i]!); i++) {
+    const entry = /^(\s+)(["']?)((?:@[^\s"'@]+\/)?[^\s"'@]+)@([^\s"':]+)\2:\s*["']?([^"'\r]+?)["']?(\r?)$/.exec(lines[i]!);
+    if (!entry) continue;
+    const [, indent, quote, pkg, version, file, eol] = entry;
+    const pin = pins[pkg!];
+    if (!(ALIGNED_PINS as readonly string[]).includes(pkg!) || !pin || parseSemver(pin) === undefined || version === pin) continue;
+    const name = `${pkg}@${pin}`;
+    const source = path.join(assets.templatePatches, `${name.replaceAll("/", "__")}.patch`);
+    if (!fs.existsSync(source)) {
+      warn(`patchedDependencies names ${pkg}@${version}, which this upgrade moves to ${pin}: port ${file} with \`pnpm patch ${name}\` or remove the entry, or pnpm install stops at ERR_PNPM_UNUSED_PATCH`);
+      continue;
+    }
+    const next = `patches/${path.basename(source)}`;
+    const target = path.join(root, next);
+    lines[i] = `${indent}${quote}${name}${quote}: ${next}${eol}`;
+    if (!dryRun && !fs.existsSync(target)) writeWhole(target, fs.readFileSync(source));
+    pinned.push(`patchedDependencies.${pkg} -> ${pin}`);
+    warn(`${file} no longer applies: port any change of yours to ${next}, then delete it`);
+  }
+  return lines.join("\n");
+}
+
+function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean, warn: (message: string) => void): string[] {
   const pins = toolchainPins(assets);
   const pinned: string[] = [];
   const wsFile = path.join(root, "pnpm-workspace.yaml");
@@ -1154,7 +1184,8 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
         pinned.push(`overrides.${pkg} -> ${pins.effect}`);
       }
     }
-    if (modified && !dryRun) writeWhole(wsFile, raw);
+    const patched = alignPatches(root, raw, assets, pins, dryRun, pinned, warn);
+    if ((modified || patched !== raw) && !dryRun) writeWhole(wsFile, patched);
   }
   alignPackageJsonPins(root, path.join(root, "package.json"), pins, dryRun, pinned);
   if (fs.existsSync(wsFile)) {
@@ -1439,7 +1470,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     const preRepaired = finish ? handedOffPreRepaired : (needsRepair ? repairWorkspaceRoot(root, preAssets, config.mode, dryRun, warn) : []);
 
     if (!finish && !dryRun && (bumped.length > 0 || preRepaired.length > 0)) {
-      if (preRepaired.length && config.mode === "vibelang") preRepaired.push(...alignToolchainPins(root, preAssets, false));
+      if (preRepaired.length && config.mode === "vibelang") preRepaired.push(...alignToolchainPins(root, preAssets, false, warn));
       const installed = await exec("pnpm", ["install"], root);
       if (installed.status !== 0 || installed.stopped) {
         throw new Error(`pnpm install failed: ${installed.stderr || installed.stdout || installed.stopped}`);
@@ -1581,11 +1612,12 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
     if (!dryRun) writeManifest(root, { version: assets.version, files: nextFiles });
 
-    const aligned = !isNonJs && hasNode && config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun) : [];
+    const aligned = !isNonJs && hasNode && config.mode === "vibelang" ? alignToolchainPins(root, assets, dryRun, warn) : [];
     if (!dryRun && (postRepaired.length > 0 || aligned.length > 0)) {
       const synced = await exec("pnpm", ["install"], root);
       if (synced.status !== 0 || synced.stopped) {
-        warn(`pnpm install after catalog pin update exited ${synced.status}`);
+        const reason = /^.*ERR_PNPM_.*$/m.exec(synced.stdout + synced.stderr)?.[0].trim();
+        warn(`pnpm install after catalog pin update exited ${synced.status}${reason ? `: ${reason}` : ""}`);
       }
     }
 

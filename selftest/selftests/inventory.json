@@ -109,8 +109,8 @@
       "sha256": "d3a7a590d293d84bdd3b94654e7630db226e6f67d87ffa77831d78528cf8282e"
     },
     "packages/vibestack/src/testing/test/draft.test.ts": {
-      "count": 21,
-      "sha256": "1bbff0c3652071229437584e85a361c17cd28f998255a8891a87ba5fafc6334b"
+      "count": 23,
+      "sha256": "16d678d08cf479b8d47006344a6c3ed548c40048dba723941532d9f585a57efd"
     },
     "packages/vibestack/src/testing/test/formal-action.test.ts": {
       "count": 29,

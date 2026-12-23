@@ -185,6 +185,7 @@ describe("the English source of a machine", () => {
     ["pure def unequal(x: bool, y: bool): bool = x !=(y)", "Check unequal(x of boolean, y of boolean) when x is not(y)."],
     ["pure def save(copy: Ballot): Ballot = { ...copy, enabled: true }", "Compute save(copy of Ballot) returning Ballot using { copy of copy, enabled set to true }."],
     ["pure def saved(copy: Ballot,\n  b: bool): Ballot =\n  { ...copy, enabled: b }", "Compute saved(copy of Ballot,\n  b of boolean) returning Ballot using\n  { copy of copy, enabled set to b }."],
+    ["pure def onlyEnabled(s: Ballot, t: Ballot): bool = (\n  s.enabled != t.enabled\n) and { ...s, enabled: true } == { ...t, enabled: true }", "Check onlyEnabled(s of Ballot, t of Ballot) when (\n  s.enabled is not t.enabled\n) and { copy of s, enabled set to true } is { copy of t, enabled set to true }."],
     ["type Review = { copy: bool }", "Record Review has copy of boolean."],
     ['pure val message = "is equal to not(x), copy of s"', 'Value message equals "is equal to not(x), copy of s".'],
   ])("preserves the model and source lines for %s", (quint, english) => {
@@ -192,6 +193,12 @@ describe("the English source of a machine", () => {
     const translated = englishSpec(file, source);
     expect(translated).toContain(english + "\nNote type Hidden");
     expect(parseSpec("", file, translated).code).toBe(parseSpec("", file, source).code);
+  });
+
+  it("keeps a record spread after an unindented closer in English that 0.7.0 printed", () => {
+    const code = (fence: string, body: string) => parseSpec("", file, "# Door\n## Enter\n### Gate\n```" + fence + "\n" + body + "\n```").code;
+    expect(code("rules", "Check same(s of Ballot, t of Ballot) when (\n  true\n) and { copy of s, enabled of true } is { copy of t, enabled of true }."))
+      .toBe(code("quint", "pure def same(s: Ballot, t: Ballot): bool = (\n  true\n) and { ...s, enabled: true } == { ...t, enabled: true }"));
   });
 
   it("refuses an incomplete signature without consuming the next declaration", () => {

@@ -5559,6 +5559,18 @@ function eachCheckC() {
     assert.ok(said("proof", /^sys\.ts: all \d+ obligations proved/), text);
   });
 
+  test("a comparison of a chosen variant typechecks when two imported machines each declare a type of its name", async () => {
+    const part = (first: string, last: string) => ruleSpec(`type Phase = ${first} | ${last}\ntype Part = { phase: Phase }\npure val initial: Part = { phase: ${first} }\npure def finish(p: Part): Part = { phase: ${last} }`, "Part", "Part");
+    const root = scratch({
+      "spec/account.md": part("Active", "Closed"),
+      "spec/box.md": part("Cold", "Destroyed"),
+      "spec/sys.md": ruleSpec('import account as A from "./account"\nimport box as B from "./box"\ntype Sys = { a: A::Part, b0: B::Part, b1: B::Part, asked: bool }\npure val initial: Sys = { a: A::initial, b0: B::initial, b1: B::initial, asked: false }\npure def canAsk(s: Sys, first: bool): bool = (if (first) s.b0.phase else s.b1.phase) != B::Destroyed and not(s.asked)\npure def ask(s: Sys, first: bool): Sys = { ...s, asked: true }', "System", "System"),
+    });
+    await genAll(root);
+    const checked = await tool("vibelang", ["--noEmit", "--strict", "--target", "es2023", "--allowImportingTsExtensions", "gen/sys.ts"], root);
+    assert.ok(checked.ok, checked.out);
+  });
+
   test("a kind's lowering in another package files the receipts and debts of the instance's own package through its Bound, and is refused a plain object, the proof of another machine of its package or of another package, or another package's receipt", async () => {
     const refused = [
       `lower(takeRoute, () => [{ spec: "till", effect: "cash", step: "take", event: { type: "take" } }])`,
@@ -11667,6 +11679,20 @@ fi
     const moved = managedAt("0.3.3", v032Upgraded.replace("  unenv: 2.0.0-rc.24\n", "").replace('"@effect/platform-bun": 4.1.6', '"@effect/platform-bun": 4.1.0').replace("\nonlyBuiltDependencies:", "  unenv: 2.0.0-rc.30\n\nonlyBuiltDependencies:").replace('  "@effect/sql-d1": 4.1.6\n', ""));
     const movedUpgrade = await upgradeLatest(moved, "0.3.3", "--dry-run");
     assert.match(movedUpgrade.stdout, /^ {2}aligned pins: overrides\.@effect\/platform-bun -> 4\.1\.6$/m, `an upgrade of a root a later release made moves a stale Effect override to its Effect, adds nothing back, and leaves the overrides that do not follow Effect: ${movedUpgrade.stdout}${movedUpgrade.stderr}`);
+    const patchedAt = (name: string, vite: string, compiler: string) => v032Upgraded.replace("vibelang-vite: 0.0.16", `vibelang-vite: ${vite}`).replace("vibelang: 0.0.16", `vibelang: ${compiler}`)
+      + `\npatchedDependencies:\n  vibelang-vite@${vite}: patches/vibelang-vite@${vite}.patch\n  "vibelang@0.0.13": patches/${name}.patch\n  left-pad@1.0.0: patches/left-pad.patch\n`;
+    const patched = managedAt("0.4.8", patchedAt("ours", "0.0.13", "0.0.13"));
+    fs.mkdirSync(path.join(patched, "patches"));
+    fs.writeFileSync(path.join(patched, "patches/vibelang-vite@0.0.13.patch"), "edited\n");
+    fs.mkdirSync(path.join(patched, "node_modules"));
+    fs.symlinkSync(path.join(project, "packages/vibestack"), path.join(patched, "node_modules/vibestack"), "dir");
+    const refusingPnpm = scratch({});
+    fs.writeFileSync(path.join(refusingPnpm, "pnpm"), "#!/bin/sh\necho ' ERR_PNPM_UNUSED_PATCH  The following patches were not used: vibelang@0.0.13'\nexit 1\n", { mode: 0o755 });
+    const patchedUpgrade = await exec(process.execPath, [cli, "upgrade", "--finish", "--from-version", "0.4.8"], patched, { ...process.env, PATH: [refusingPnpm, path.dirname(process.execPath)].join(path.delimiter) });
+    assert.deepEqual([read("pnpm-workspace.yaml", patched), read("patches/vibelang-vite@0.0.16.patch", patched), read("patches/vibelang-vite@0.0.13.patch", patched)], [patchedAt("ours", "0.0.16", "0.0.16"), read("template/patches/vibelang-vite@0.0.16.patch"), "edited\n"],
+      `a patch the template ships moves with its pin, and the project's own patches stay as they are: ${patchedUpgrade.stdout}${patchedUpgrade.stderr}`);
+    assert.match(patchedUpgrade.stdout, /^ {2}aligned pins: .*patchedDependencies\.vibelang-vite -> 0\.0\.16/m, patchedUpgrade.stdout);
+    assert.match(patchedUpgrade.stderr, /patches\/vibelang-vite@0\.0\.13\.patch no longer applies: port any change of yours to patches\/vibelang-vite@0\.0\.16\.patch, then delete it[\s\S]*patchedDependencies names vibelang@0\.0\.13, which this upgrade moves to 0\.0\.16: port patches\/ours\.patch with `pnpm patch vibelang@0\.0\.16`[\s\S]*pnpm install after catalog pin update exited 1: ERR_PNPM_UNUSED_PATCH/, patchedUpgrade.stderr);
 
     const unreachable = (thrown: string) => exec(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async () => { throw ${thrown}; };`)}`, cli, "upgrade", "--dry-run"], catalogWs);
     const [offline, timedOut] = await Promise.all([unreachable('new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND github.com") })'), unreachable('new DOMException("The operation was aborted due to timeout", "TimeoutError")')]);
