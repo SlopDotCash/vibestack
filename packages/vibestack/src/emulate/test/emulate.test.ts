@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
-import os from "node:os";
+import { createTempTracker } from "../../testing/test/files.ts";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,14 +60,8 @@ import {
   type WebsiteTwinDiscovery,
 } from "../index.ts";
 
-const cleanupDirs: string[] = [];
+const { makeTempDir, cleanup } = createTempTracker();
 const runningServers: RunningEmulator<any>[] = [];
-
-function makeTempDir(prefix: string): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  cleanupDirs.push(dir);
-  return dir;
-}
 
 async function runCliAt(root: string, args: string[]) {
   const outChunks: string[] = [];
@@ -97,9 +91,7 @@ afterEach(async () => {
     const srv = runningServers.pop()!;
     await srv.stop();
   }
-  while (cleanupDirs.length > 0) {
-    fs.rmSync(cleanupDirs.pop()!, { recursive: true, force: true });
-  }
+  cleanup();
 });
 
 // ---------------------------------------------------------------------------

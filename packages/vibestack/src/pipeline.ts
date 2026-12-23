@@ -39,12 +39,11 @@ import { readStoryMarkup } from "./qa/markup.ts";
 import { attachCitationsToStories, discoverCodeDirs, extractStoriesFromSpecs, storyLinkProblems } from "./qa/stories.ts";
 import { notesLine, pendingNotes, PROTOTYPE_NOTES } from "./prototype-notes.ts";
 
-export { readSpecs, parseSpec, expandListHelpers, type Spec, type Rule, type Story } from "./parse.ts";
-export { pending, pendingKey, pendingContracts, acceptReviews, acceptContracts, dependencies, type Lock, type Pending } from "./review.ts";
+export { readSpecs, parseSpec, expandListHelpers, type Spec } from "./parse.ts";
+export { pending, pendingContracts, acceptReviews, acceptContracts } from "./review.ts";
 export { generated, typecheckAll, checkVerifiedSource } from "./units.ts";
 export { replay, type Step } from "./simulate.ts";
 export { danglingCitations } from "./util.ts";
-export { scanSpec } from "./scan.ts";
 
 export type { Result };
 export const CHECK_STAGES = [

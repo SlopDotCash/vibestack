@@ -361,6 +361,14 @@ async function executeExternalStep(
   return undefined;
 }
 
+async function resetExternalTrace(program: ReturnType<typeof driver>, { domain, found }: Machine, keys: readonly string[], multiEntity: boolean) {
+  const initial = await program.ask(multiEntity ? { reset: true, keys: [...keys] } : {});
+  const lines: Record<string, unknown>[] = [{ state: initial.state }];
+  const resetProblem = compareObservation(domain, found, domain.initial, initial.state);
+  const states = new Map<string, unknown>(keys.map((key) => [key, domain.initial]));
+  return { lines, states, resetProblem };
+}
+
 async function replayExternalTrace(
   program: ReturnType<typeof driver>,
   machine: Machine,
@@ -369,13 +377,8 @@ async function replayExternalTrace(
   steps: readonly ExternalTraceStep[],
   traceLabel: string,
 ): Promise<string | undefined> {
-  const { domain, found } = machine;
-  const resetReq: DriverRequest = multiEntity ? { reset: true, keys: [...keys] } : {};
-  const initial = await program.ask(resetReq);
-  const lines: Record<string, unknown>[] = [{ state: initial.state }];
-  const resetProblem = compareObservation(domain, found, domain.initial, initial.state);
+  const { lines, states, resetProblem } = await resetExternalTrace(program, machine, keys, multiEntity);
   if (resetProblem) return `${traceLabel}: reset ${resetProblem}`;
-  const states = new Map<string, unknown>(keys.map((k) => [k, domain.initial]));
   for (const [key, payload] of steps) {
     const problem = await executeExternalStep(program, machine, states, key, payload, multiEntity, lines, traceLabel);
     if (problem) return problem;
@@ -451,7 +454,6 @@ async function compareDriver(
   const { domain, model, found } = machine;
   const keys = cfg.keys && cfg.keys.length > 0 ? cfg.keys : ["a"];
   const multiEntity = Boolean(cfg.keys && cfg.keys.length > 0);
-  const resetReq: DriverRequest = multiEntity ? { reset: true, keys: [...keys] } : {};
   const plan = planModel(domain, found.events, found.shape, {
     strategy: "transitions",
     includeRefusals: false,
@@ -520,11 +522,8 @@ async function compareDriver(
 
     for (const [n, events] of [...orderedTraces.values()].entries()) {
       const traceLabel = `trace ${n + 1}`;
-      const initial = await program.ask(resetReq);
-      const lines: Record<string, unknown>[] = [{ state: initial.state }];
-      const resetProblem = compareObservation(domain, found, domain.initial, initial.state);
+      const { lines, states, resetProblem } = await resetExternalTrace(program, machine, keys, multiEntity);
       if (resetProblem) return await persistShrunk([], `${traceLabel}: reset ${resetProblem}`, String(n + 1));
-      const states = new Map<string, unknown>(keys.map((k) => [k, domain.initial]));
       const executed: ExternalTraceStep[] = [];
       const activeKey = (idx: number) => keys[idx % keys.length];
 
@@ -590,11 +589,8 @@ async function compareDriver(
       };
       for (let w = 0; w < walkCount; w += 1) {
         const walkLabel = `walk ${w + 1} of seed ${seed}`;
-        const initial = await program.ask(resetReq);
-        const lines: Record<string, unknown>[] = [{ state: initial.state }];
-        const resetProblem = compareObservation(domain, found, domain.initial, initial.state);
+        const { lines, states, resetProblem } = await resetExternalTrace(program, machine, keys, multiEntity);
         if (resetProblem) return await persistShrunk([], `trace ${walkLabel}: reset ${resetProblem}`, `walk-${w + 1}`);
-        const states = new Map<string, unknown>(keys.map((k) => [k, domain.initial]));
         const executed: ExternalTraceStep[] = [];
         for (let stepIdx = 0; stepIdx < walkSteps; stepIdx += 1) {
           const key = keys[Math.floor(random() * keys.length)]!;
@@ -615,11 +611,8 @@ async function compareDriver(
       const probes = malformedProbesFor(found, domain);
       const sampleRaw = found.events[0] as Record<string, unknown> | undefined;
       const sampleSender = model.sender ? sampleRaw?.by : undefined;
-      const initial = await program.ask(resetReq);
-      const lines: Record<string, unknown>[] = [{ state: initial.state }];
-      const resetProblem = compareObservation(domain, found, domain.initial, initial.state);
+      const { lines, states, resetProblem } = await resetExternalTrace(program, machine, keys, multiEntity);
       if (resetProblem) return await persistShrunk([], `trace raw: reset ${resetProblem}`, "raw");
-      const states = new Map<string, unknown>(keys.map((k) => [k, domain.initial]));
       const executed: ExternalTraceStep[] = [];
       for (const raw of probes) {
         const payload: Record<string, unknown> = model.sender ? { __raw: raw, by: sampleSender } : { __raw: raw };

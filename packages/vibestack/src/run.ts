@@ -676,6 +676,23 @@ function waitForSlot(signal: AbortSignal | undefined, priority: Priority, global
   });
 }
 
+function grantGlobalSlots(first: number, want: number, limit: number) {
+  busy++;
+  const slots = first >= 0 ? [first] : [];
+  let count = 1;
+  const maxGrant = want > 1 && !globalSlots.hasForeignWaiter()
+    ? Math.min(want, 1 + Math.max(0, limit - busy - totalWaiting()))
+    : 1;
+  while (count < maxGrant && busy < limit) {
+    const extra = globalSlots.tryAcquireOne();
+    if (extra === undefined) break;
+    busy++;
+    count++;
+    if (extra >= 0) slots.push(extra);
+  }
+  return { count, slots };
+}
+
 function pumpWaiters() {
   const limit = Math.max(1, SLOTS);
   let globalFull = false;
@@ -688,20 +705,7 @@ function pumpWaiters() {
           const first = globalSlots.tryAcquireOne();
           if (first === undefined) { globalFull = true; continue; }
           queue.delete(next);
-          busy++;
-          const slots = first >= 0 ? [first] : [];
-          let count = 1;
-          const maxGrant = next.want > 1 && !globalSlots.hasForeignWaiter()
-            ? Math.min(next.want, 1 + Math.max(0, limit - busy - totalWaiting()))
-            : 1;
-          while (count < maxGrant && busy < limit) {
-            const extra = globalSlots.tryAcquireOne();
-            if (extra === undefined) break;
-            busy++;
-            count++;
-            if (extra >= 0) slots.push(extra);
-          }
-          next.grant({ count, slots });
+          next.grant(grantGlobalSlots(first, next.want, limit));
           continue outer;
         }
         queue.delete(next);
@@ -821,21 +825,7 @@ async function inSlot(cancellation: AbortSignal | undefined, priority: Priority,
       busy++;
     } else {
       const first = globalSlots.tryAcquireOne();
-      if (first !== undefined) {
-        count = 1;
-        busy++;
-        if (first >= 0) slots.push(first);
-        const maxGrant = want > 1 && !globalSlots.hasForeignWaiter()
-          ? Math.min(want, 1 + Math.max(0, limit - busy - totalWaiting()))
-          : 1;
-        while (count < maxGrant && busy < limit) {
-          const extra = globalSlots.tryAcquireOne();
-          if (extra === undefined) break;
-          count++;
-          busy++;
-          if (extra >= 0) slots.push(extra);
-        }
-      }
+      if (first !== undefined) ({ count, slots } = grantGlobalSlots(first, want, limit));
     }
   }
   if (count > 0) claim();

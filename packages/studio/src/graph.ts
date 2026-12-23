@@ -183,21 +183,21 @@ function safeModuleName(file: string, specDir: string): string {
 
 function stripComments(text: string): string {
   let out = "";
-  let mode: "" | '"' | "//" | "/*" = "";
+  let mode: "" | "//" | "/*" = "";
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (mode === "" && ch === '"') { mode = '"'; out += ch; }
-    else if (mode === "" && ch === "/" && text[i + 1] === "/") { mode = "//"; i++; }
-    else if (mode === "" && ch === "/" && text[i + 1] === "*") { mode = "/*"; i++; }
-    else if (mode === "") out += ch;
-    else if (mode === '"') {
+    if (ch === "\n") {
       out += ch;
-      if (ch === "\\" && i + 1 < text.length) { out += text[++i]; }
-      else if (ch === '"') mode = "";
-    }
-    else if (mode === "//" && ch === "\n") { mode = ""; out += "\n"; }
-    else if (mode === "/*" && ch === "*" && text[i + 1] === "/") { mode = ""; i++; }
-    else if (mode === "/*" && ch === "\n") out += "\n";
+      if (mode === "//") mode = "";
+    } else if (mode === "/*" && ch === "*" && text[i + 1] === "/") { mode = ""; i++; }
+    else if (mode !== "") continue;
+    else if (ch === '"') {
+      const end = skipQuotedString(text, i);
+      out += text.slice(i, end + 1);
+      i = end;
+    } else if (ch === "/" && text[i + 1] === "/") { mode = "//"; i++; }
+    else if (ch === "/" && text[i + 1] === "*") { mode = "/*"; i++; }
+    else out += ch;
   }
   return out;
 }

@@ -1178,6 +1178,10 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     try on(() => notesAside().getByRole("button", { name: "Save", exact: true }).click())
 
     const noteCard = () => notesAside().getByRole("article", { name: "Note 1" })
+    const resolveNote = () => on(async () => {
+      await noteCard().getByRole("button", { name: "Resolve note", exact: true }).click()
+      await notesAside().getByText("No notes").waitFor()
+    })
     try on(() => noteCard().getByText("Make CTA louder").waitFor())
     const notesPath = `${root}/prototype/.notes.json`
     const storedText = try fs.readFileString(notesPath)
@@ -1194,8 +1198,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     const editedText = try fs.readFileString(notesPath)
     const edited = try Effect.try(() => JSON.parse(editedText))
 
-    try on(() => noteCard().getByRole("button", { name: "Resolve note", exact: true }).click())
-    try on(() => notesAside().getByText("No notes").waitFor())
+    try resolveNote()
     try on(() => frame().getByRole("button", { name: "Note 1", exact: true }).waitFor({ state: "detached" }))
     const unlinkedAfterDelete = try fs.exists(notesPath)
     const pinsAfterDelete = try on(() => shadowHost().evaluate((host) => host.shadowRoot?.querySelectorAll("button.pin").length ?? -1))
@@ -1203,8 +1206,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     try on(() => page.getByRole("button", { name: "Undo", exact: true }).click())
     try on(() => noteCard().getByText("Make CTA louder and wider").waitFor())
     const restoredAfterUndo = try fs.exists(notesPath)
-    try on(() => noteCard().getByRole("button", { name: "Resolve note", exact: true }).click())
-    try on(() => notesAside().getByText("No notes").waitFor())
+    try resolveNote()
     const unlinkedAfterFinalDelete = try fs.exists(notesPath)
     const tokenAfterNotes = try on(() => frame().locator("html").evaluate((el) => el.dataset.loadToken ?? null))
 

@@ -768,10 +768,11 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
   };
 
   if (!isNonJs && mode === "vibelang") {
+    const sidecarDir = ".vibe/declarations";
     addIfMissing("tsconfig.json", () => JSON.stringify({
-      compilerOptions: { target: "es2023", module: "nodenext", strict: true, skipLibCheck: true, types: ["node"], rootDir: ".", rootDirs: [".", ".vibe/declarations"], outDir: "dist", noEmitOnError: true, rewriteRelativeImportExtensions: true },
+      compilerOptions: { target: "es2023", module: "nodenext", strict: true, skipLibCheck: true, types: ["node"], rootDir: ".", rootDirs: [".", sidecarDir], outDir: "dist", noEmitOnError: true, rewriteRelativeImportExtensions: true },
       include: ["src", "test", "gen/*.ts", "gen/*.vibe"],
-      vibe: { sidecarDir: ".vibe/declarations" },
+      vibe: { sidecarDir },
     }, null, 2) + "\n");
     addIfMissing("vitest.config.ts", () => VITEST_CONFIG);
   }
@@ -1302,23 +1303,7 @@ async function fetchAndExtractReleasePackage(root: string, version: string): Pro
       const local = resolveLocalPackage(root, version);
       if (local.dir) return { dir: local.dir };
     }
-    if (stat.isFile()) {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-upgrade-"));
-      try {
-        const extracted = await exec("tar", ["-xzf", localCandidate, "-C", tempDir], root);
-        if (extracted.status !== 0 || extracted.stopped) {
-          throw new Error(`failed to extract ${localCandidate}: ${extracted.stderr || extracted.stdout || extracted.stopped}`);
-        }
-        const pkgDir = fs.existsSync(path.join(tempDir, "package", "package.json")) ? path.join(tempDir, "package") : tempDir;
-        if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
-          throw new Error(`tarball ${localCandidate} does not contain a vibestack package.json`);
-        }
-        return { dir: pkgDir, tempDir };
-      } catch (error) {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-        throw error;
-      }
-    }
+    if (stat.isFile()) return extractReleasePackage(root, localCandidate);
   }
   const currentAssets = resolvePackageAssets();
   const bare = version.replace(/^v/, "");
@@ -1336,17 +1321,21 @@ async function fetchAndExtractReleasePackage(root: string, version: string): Pro
   if (!response.ok) {
     throw new Error(`failed to download Vibestack ${version} from ${spec}: HTTP ${response.status}`);
   }
+  return extractReleasePackage(root, spec, response);
+}
+
+async function extractReleasePackage(root: string, spec: string, response?: Response) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-upgrade-"));
   try {
-    const tgzPath = path.join(tempDir, "vibestack.tgz");
-    fs.writeFileSync(tgzPath, Buffer.from(await response.arrayBuffer()));
+    const tgzPath = response ? path.join(tempDir, "vibestack.tgz") : spec;
+    if (response) fs.writeFileSync(tgzPath, Buffer.from(await response.arrayBuffer()));
     const extracted = await exec("tar", ["-xzf", tgzPath, "-C", tempDir], root);
     if (extracted.status !== 0 || extracted.stopped) {
       throw new Error(`failed to extract ${spec}: ${extracted.stderr || extracted.stdout || extracted.stopped}`);
     }
     const pkgDir = fs.existsSync(path.join(tempDir, "package", "package.json")) ? path.join(tempDir, "package") : tempDir;
     if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
-      throw new Error(`downloaded archive ${spec} does not contain a vibestack package.json`);
+      throw new Error(`${response ? "downloaded archive" : "tarball"} ${spec} does not contain a vibestack package.json`);
     }
     return { dir: pkgDir, tempDir };
   } catch (error) {

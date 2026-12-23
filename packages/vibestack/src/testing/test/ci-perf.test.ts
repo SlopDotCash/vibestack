@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { writeTestFile } from "./files.ts";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -40,10 +41,7 @@ afterEach(() => {
 describe("U1: sharded test receipts, typecheck receipts, and remote spec-cache sync", () => {
   it("tracks forwarded workspace fixtures, configuration and imports from another generated owner", () => {
     const root = makeTempDir();
-    const write = (file: string, data: string) => {
-      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-      fs.writeFileSync(path.join(root, file), data);
-    };
+    const write = writeTestFile.bind(undefined, root);
     write("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
     write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
     write("package.json", JSON.stringify({ scripts: { test: "pnpm --filter @demo/web test" } }));

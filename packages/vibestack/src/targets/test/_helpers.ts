@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as quintCli from "@informalsystems/quint/dist/src/cliCommands.js";
@@ -23,29 +22,7 @@ export function fixtureCitation(spec: string, heading: string): string {
   return `${spec}, ${JSON.stringify(heading)}`;
 }
 
-export function writeTestFiles(root: string, files: Record<string, string>): void {
-  for (const [rel, content] of Object.entries(files)) {
-    const dest = path.join(root, rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, content, "utf8");
-  }
-}
-
-export function createTempTracker() {
-  const dirs: string[] = [];
-  return {
-    makeTempDir(prefix: string): string {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-      dirs.push(dir);
-      return dir;
-    },
-    cleanup(): void {
-      while (dirs.length > 0) {
-        fs.rmSync(dirs.pop()!, { recursive: true, force: true });
-      }
-    },
-  };
-}
+export { createTempTracker, writeTestFiles } from "../../testing/test/files.ts";
 
 export function makeTestMemory(root: string): Memory {
   return { root, fresh: false, used: new Set<string>() };

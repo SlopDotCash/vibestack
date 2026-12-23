@@ -127,6 +127,11 @@ export function referenceCompiler(installed: NodeJS.Require) {
   return { native, run, project: installed("vibelang/project") as typeof Compiler };
 }
 
+export function vibeMapSource(sources: readonly (string | null)[]): string | undefined {
+  const [source] = sources;
+  return sources.length === 1 && typeof source === "string" && isVibe.test(source) ? source : undefined;
+}
+
 export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], cache?: CompilerCache) {
   const { files, inputs } = tree;
   const root = path.resolve(import.meta.dirname, "../../../..");
@@ -217,8 +222,9 @@ export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], ca
       if (!/\.(?:d\.ts|jsx?)\.map$/.test(name)) continue;
       const dest = path.join(out, name);
       const payload = JSON.parse(readFileSync(dest, "utf8")) as ConstructorParameters<typeof SourceMap>[0];
-      if (payload.sources.length !== 1 || !isVibe.test(payload.sources[0])) continue;
-      const absolute = path.resolve(path.dirname(dest), payload.sourceRoot ?? "", payload.sources[0]);
+      const source = vibeMapSource(payload.sources);
+      if (!source) continue;
+      const absolute = path.resolve(path.dirname(dest), payload.sourceRoot ?? "", source);
       const file = path.relative(mirror, absolute).replaceAll("\\", "/");
       if ((!sources.has(file) && !tree.extra?.has(file)) || !name.replaceAll("\\", "/").startsWith(file.replace(isVibe, "."))) continue;
       const declaration = name.endsWith(".d.ts.map");

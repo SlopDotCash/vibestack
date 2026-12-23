@@ -69,15 +69,19 @@ export interface Model extends Roles {
   kind?: Kind;
 }
 
+export function emptyRoles(): Roles {
+  return {
+    stateType: undefined, transitions: [], always: [], sometimes: [], steps: [], leadsTo: [], laws: [], opaques: [],
+    sender: undefined, output: undefined, refines: undefined, admits: undefined, subsets: [], checks: [],
+  };
+}
+
 /**
  * The model of a kind: what it declares, and nothing to generate, simulate or prove. Quint evaluates a kind's rules on
  * its instances, and no program runs them.
  */
 export const kindModel = (name: string, source: string, imports: string[], kind: Kind): Model => {
-  const emptyRoles: Roles = {
-    stateType: undefined, transitions: [], always: [], sometimes: [], steps: [], leadsTo: [], laws: [], opaques: [],
-    sender: undefined, output: undefined, refines: undefined, admits: undefined, subsets: [], checks: [],
-  };
+  const roles = emptyRoles();
   const inferred = () => undefined;
   const ir: ModuleIR = {
     name,
@@ -90,7 +94,7 @@ export const kindModel = (name: string, source: string, imports: string[], kind:
     vals: [],
     funs: [],
     consts: [],
-    roles: emptyRoles,
+    roles,
     types: typeWalks([], name),
     inferred,
     typeOf: typeOfIn(inferred),
@@ -102,7 +106,7 @@ export const kindModel = (name: string, source: string, imports: string[], kind:
     simulatorOnly: new Set(),
   };
   return {
-    name, source, imports, ir, kind, ...emptyRoles, fair: new Map(), within: new Map(), evals: [], uncompared: [],
+    name, source, imports, ir, kind, ...roles, fair: new Map(), within: new Map(), evals: [], uncompared: [],
     render: () => "", proofTypeOfConstant: () => undefined,
     decode: (_type, value) => value, canon: (_type, value) => value, holdsSet: () => false, shape: undefined, outputShape: undefined,
     exports: { types: [], values: [], variants: [], visible: [], samples: [] }, ts: "", declarations: declarations(), harness: "", guardHarness: "", guideNames: [],

@@ -52,6 +52,11 @@ async function inventoryModel(root: string, spec: ReturnType<typeof parseSpec>) 
   return { memory, model };
 }
 
+async function inventoryHarness(root: string, spec: ReturnType<typeof parseSpec>) {
+  const { memory, model } = await inventoryModel(root, spec);
+  return { memory, model, files: harnessFiles(spec, [spec], model), compileKey: {} };
+}
+
 async function compareEvaluator(model: QuintProgram, run: QuintRun) {
   const { seed, steps, samples, traces, mbt } = run;
   const choices: { bound: bigint; index: bigint }[] = [];
@@ -653,8 +658,8 @@ describe("pinned Quint runtime", () => {
       "pure val initial = 0", "pure def canFill(used: int): bool = used == 0",
       "pure def fill(used: int): int = used + 1", "```",
     ].join("\n"));
-    const { memory, model } = await inventoryModel(root, spec);
-    const harness = { memory, model, files: harnessFiles(spec, [spec], model), compileKey: {} };
+    const harness = await inventoryHarness(root, spec);
+    const { model } = harness;
     const domain = await import(pathToFileURL(path.join(root, "gen/index.ts")).href);
     const yes = await simulate(harness, "never_allows_canFill", 1, 1, "step", false, 1, 1);
     const no = await simulate(harness, "never_refuses_canFill", 1, 8, "probe", false, 5, 1);
@@ -680,8 +685,8 @@ describe("pinned Quint runtime", () => {
       "pure def place(used: int, qty: int): int = used + qty",
       "pure def sometimesEnough(used: int): bool = used >= 4", "```",
     ].join("\n"));
-    const { memory, model } = await inventoryModel(root, spec);
-    const harness = { memory, model, files: harnessFiles(spec, [spec], model), compileKey: {} };
+    const harness = await inventoryHarness(root, spec);
+    const { memory, model } = harness;
     const goal = "never_sometimesEnough";
     const batch = await simulate(harness, goal, 4, 4000, "step", true);
     expect(batch.traces.map((t) => t.map((s) => s.state))).toEqual([[0, 1, 5], [0, 4], [0, 4], [0, 4]]);

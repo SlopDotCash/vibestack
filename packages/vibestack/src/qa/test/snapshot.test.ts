@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { writeTestFile } from "../../testing/test/files.ts";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
@@ -30,10 +31,7 @@ function fixture() {
   const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "qa-dependencies-")));
   projects.push(parent);
   const root = path.join(parent, "project");
-  const put = (file: string, data: string) => {
-    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    fs.writeFileSync(path.join(root, file), data);
-  };
+  const put = writeTestFile.bind(undefined, root);
   const remove = (file: string) => fs.unlinkSync(path.join(root, file));
   put("package.json", '{"name":"sample"}');
   put("tsconfig.json", '{"compilerOptions":{"paths":{"@label":["./src/first.ts"]}}}');

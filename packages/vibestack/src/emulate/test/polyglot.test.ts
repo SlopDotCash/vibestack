@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { writeTestFiles as writeFiles } from "../../testing/test/files.ts";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -29,14 +30,6 @@ import {
 
 const cleanupDirs: string[] = [];
 const runningServers: RunningEmulator<any>[] = [];
-
-function writeFiles(root: string, files: Record<string, string>): void {
-  for (const [rel, content] of Object.entries(files)) {
-    const dest = path.join(root, rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, content);
-  }
-}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

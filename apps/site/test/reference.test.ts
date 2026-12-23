@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { compilerCache } from "../src/docs/reference-context.ts";
-import { compileVibe, hash, sourceInputs, type Diagnostic } from "../src/docs/reference-inputs.ts";
+import { compileVibe, hash, sourceInputs, vibeMapSource, type Diagnostic } from "../src/docs/reference-inputs.ts";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -155,6 +155,9 @@ function mappedJsx(emissions: ReturnType<typeof compileVibe>["emissions"], file:
 
 it("reads compiler declarations and mapped JSX for a .vibex input", () => {
   const file = "src/greeting.vibex";
+  expect(vibeMapSource([file])).toBe(file);
+  expect(vibeMapSource(["src/view.vibe"])).toBe("src/view.vibe");
+  for (const sources of [[], [null], [file, null], ["src/other.ts"]]) expect(vibeMapSource(sources)).toBeUndefined();
   const inputs = new Map([
     ["tsconfig.json", JSON.stringify({ compilerOptions: { jsx: "react-jsx", module: "nodenext", skipLibCheck: true }, include: ["src"] })],
     [file, "export function Greeting(name: string) { return <span>{name}</span> }"],

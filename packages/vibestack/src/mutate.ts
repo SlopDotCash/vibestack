@@ -15,7 +15,7 @@ import { generated } from "./units.ts";
 import type { Json } from "./gen/types.ts";
 import { codeOf, localSpecLinks, modules, type Spec } from "./parse.ts";
 import { LIB_FILE, prove, type Unit } from "./prove.ts";
-import { harnessFiles, simulate } from "./simulate.ts";
+import { harnessFiles, simulate, simulationLimit } from "./simulate.ts";
 import { allDone, findCodeBraceBlockEnd } from "./util.ts";
 
 export interface MutateOptions {
@@ -491,17 +491,14 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
 export async function runMutateCommand(args: string[], cwd = process.cwd()): Promise<number> {
   const json = args.includes("--json");
   const noInvariants = args.includes("--no-invariants");
-  let samples: number | undefined;
-  let steps: number | undefined;
+  const limits: { samples?: number; steps?: number } = {};
   let concurrency: number | undefined;
   const positional: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--json" || arg === "--no-invariants") continue;
-    if (arg === "--samples" && i + 1 < args.length) { samples = Number(args[++i]); continue; }
-    if (arg.startsWith("--samples=")) { samples = Number(arg.slice("--samples=".length)); continue; }
-    if (arg === "--steps" && i + 1 < args.length) { steps = Number(args[++i]); continue; }
-    if (arg.startsWith("--steps=")) { steps = Number(arg.slice("--steps=".length)); continue; }
+    const limit = simulationLimit(args, i);
+    if (limit) { limits[limit.name] = limit.value; i = limit.last; continue; }
     if (arg === "--concurrency" && i + 1 < args.length) { concurrency = Number(args[++i]); continue; }
     if (arg.startsWith("--concurrency=")) { concurrency = Number(arg.slice("--concurrency=".length)); continue; }
     if (arg.startsWith("-")) throw new Error(`unknown option for mutate: ${arg}`);
@@ -510,7 +507,7 @@ export async function runMutateCommand(args: string[], cwd = process.cwd()): Pro
   if (positional.length !== 1) {
     throw new Error("usage: vibestack mutate <spec> [--samples <n>] [--steps <n>] [--concurrency <n>] [--no-invariants] [--json]");
   }
-  const res = await mutateSpec(positional[0], { cwd, samples, steps, concurrency, checkInvariants: !noInvariants });
+  const res = await mutateSpec(positional[0], { cwd, ...limits, concurrency, checkInvariants: !noInvariants });
   if (json) {
     console.log(JSON.stringify(res, null, 2));
   } else {

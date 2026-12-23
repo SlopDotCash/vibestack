@@ -259,19 +259,13 @@ function parseExplicitStage(raw: string, defaultUser: string, defaultWorktree: s
       return { kind: "preview", stage: `pr-${pr}`, pr };
     }
   }
-  if (trimmed.startsWith("test_")) {
-    const rest = trimmed.slice("test_".length);
-    const [userPart = defaultUser, ...wtParts] = rest.split("_");
+  if (trimmed.startsWith("test_") || trimmed.startsWith("dev_")) {
+    const [kind, userPart = defaultUser, ...wtParts] = trimmed.split("_");
     const user = sanitizeSlug(userPart, defaultUser, 20);
     const worktree = sanitizeSlug(wtParts.join("_"), defaultWorktree, 24);
-    return { kind: "test", stage: `test_${user}_${worktree}`, user, worktree };
-  }
-  if (trimmed.startsWith("dev_")) {
-    const rest = trimmed.slice("dev_".length);
-    const [userPart = defaultUser, ...wtParts] = rest.split("_");
-    const user = sanitizeSlug(userPart, defaultUser, 20);
-    const worktree = sanitizeSlug(wtParts.join("_"), defaultWorktree, 24);
-    return { kind: "dev", stage: `dev_${user}_${worktree}`, user, worktree };
+    return kind === "test"
+      ? { kind, stage: `test_${user}_${worktree}`, user, worktree }
+      : { kind: "dev", stage: `dev_${user}_${worktree}`, user, worktree };
   }
   const slug = sanitizeSlug(trimmed, defaultWorktree, 32);
   return { kind: "dev", stage: `dev_${defaultUser}_${slug}`, user: defaultUser, worktree: slug };
@@ -858,10 +852,16 @@ async function fetchWithR2Retry(
   }
 }
 
+function r2RequestOptions(config: R2BucketConfig) {
+  return {
+    fetchFn: config.fetch ?? globalThis.fetch,
+    timeoutMs: Math.max(100, config.timeoutMs ?? 30_000),
+    maxRetries: Math.max(0, config.maxRetries ?? 2),
+  };
+}
+
 function createS3R2Client(config: Extract<R2BucketConfig, { readonly kind: "s3" }>): R2BucketClient {
-  const fetchFn = config.fetch ?? globalThis.fetch;
-  const timeoutMs = Math.max(100, config.timeoutMs ?? 30_000);
-  const maxRetries = Math.max(0, config.maxRetries ?? 2);
+  const { fetchFn, timeoutMs, maxRetries } = r2RequestOptions(config);
   const endpoint = new URL(config.endpoint ?? `https://${config.accountId}.r2.cloudflarestorage.com`);
   const endpointPrefix = endpoint.pathname.replace(/\/+$/, "");
 
@@ -950,9 +950,7 @@ function createS3R2Client(config: Extract<R2BucketConfig, { readonly kind: "s3" 
 }
 
 function createApiR2Client(config: Extract<R2BucketConfig, { readonly kind: "api" }>): R2BucketClient {
-  const fetchFn = config.fetch ?? globalThis.fetch;
-  const timeoutMs = Math.max(100, config.timeoutMs ?? 30_000);
-  const maxRetries = Math.max(0, config.maxRetries ?? 2);
+  const { fetchFn, timeoutMs, maxRetries } = r2RequestOptions(config);
   const baseUrl = (config.baseUrl ?? "https://api.cloudflare.com/client/v4").replace(/\/+$/, "");
   const objectsBase = `${baseUrl}/accounts/${encodeURIComponent(config.accountId)}/r2/buckets/${encodeURIComponent(config.bucket)}/objects`;
   const authHeader = { authorization: `Bearer ${config.apiToken}` };
