@@ -18,31 +18,31 @@ importers:
         version: 0.7.10
       '@effect/vitest':
         specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)))
+        version: 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)))
       '@eslint/js':
         specifier: ^10.0.1
-        version: 10.0.1(eslint@10.16.0)
+        version: 10.0.1(eslint@10.17.0)
       '@types/node':
         specifier: ^26.6.6
-        version: 26.6.11
+        version: 26.6.12
       effect:
         specifier: 4.1.6
         version: 4.1.6
       eslint:
         specifier: ^10.14.0
-        version: 10.16.0
+        version: 10.17.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
       typescript-eslint:
         specifier: ^8.72.2
-        version: 8.74.0(eslint@10.16.0)(typescript@6.0.3)
+        version: 8.77.0(eslint@10.17.0)(typescript@6.0.3)
       vibestack:
         specifier: file:../../packages/vibestack
-        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.8(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)))
+        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.8(@types/node@26.6.12))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)))
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))
 
   apps/app/api:
     dependencies:
@@ -51,23 +51,23 @@ importers:
         version: 0.3.16
       '@orpc/contract':
         specifier: ^1.12.0
-        version: 1.17.3(@opentelemetry/api@1.10.0)
+        version: 1.17.4(@opentelemetry/api@1.10.0)
       '@orpc/server':
         specifier: ^1.12.0
-        version: 1.17.3(@opentelemetry/api@1.10.0)
+        version: 1.17.4(@opentelemetry/api@1.10.0)
       effect:
         specifier: 4.1.6
         version: 4.1.6
     devDependencies:
       '@effect/vitest':
         specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)))
+        version: 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)))
       '@every/counter-ui':
         specifier: workspace:*
         version: link:../ui
       '@types/node':
         specifier: ^26.6.6
-        version: 26.6.11
+        version: 26.6.12
       playwright:
         specifier: 1.65.0
         version: 1.65.0
@@ -76,10 +76,10 @@ importers:
         version: 6.0.3
       vibestack:
         specifier: file:../../../../../packages/vibestack
-        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.8(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)))
+        version: file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.8(@types/node@26.6.12))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)))
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))
 
   apps/app/ui:
     dependencies:
@@ -92,22 +92,22 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
-        version: 26.6.11
+        version: 26.6.12
       '@types/react':
         specifier: ^19.3.0
-        version: 19.3.3
+        version: 19.3.4
       '@types/react-dom':
         specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.3)
+        version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^6.3.0
-        version: 6.3.0(vite@8.3.8(@types/node@26.6.11))
+        version: 6.4.0(vite@8.3.8(@types/node@26.6.12))
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
       vite:
         specifier: 8.3.8
-        version: 8.3.8(@types/node@26.6.11)
+        version: 8.3.8(@types/node@26.6.12)
 
 packages:
 
@@ -335,9 +335,6 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
-
   '@isaacs/nonrecursive-glob-match@1.1.10':
     resolution: {integrity: sha512-pQMvZGBgtTvvolXXMI9LP5wlvBWgSXYV9tsjn46E7oh6+LSm+xKCLwBEGblk6XUlyjcbKd1m4khoIwaiMCXs+w==}
 
@@ -404,17 +401,17 @@ packages:
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
 
-  '@orpc/client@1.17.3':
-    resolution: {integrity: sha512-6vGRv0f+fXoSxOg0vDtHcYzpHJKgifHN0ftwKx47FY6xxfWbMJBYj9EUJ2dYWI6FAbLIzvLZ8G/8MDawJ0Usiw==}
+  '@orpc/client@1.17.4':
+    resolution: {integrity: sha512-NHsKH2VayAGHm5WOHpKAj7qZ2SGnn0tT5FamKY2sDKWigbxkB4KsQ9mdKJjDBEnaXWzQz9KVGSO/hRE/94/Qiw==}
 
-  '@orpc/contract@1.17.3':
-    resolution: {integrity: sha512-NVahBy1pnzJLSr+ZMh4kkgUvzr2mtYnxO2pN/nyB4bVhb5t07EoxUfKK3mVZhCRhs2Z4ZcUtUCl7b/nYSHG+mA==}
+  '@orpc/contract@1.17.4':
+    resolution: {integrity: sha512-wbnfsmqq8mIdCRdZI/STwkhKs4LeTaKhJPJrr96pHqdzAOvXy2ChqER6/H+PcghOxmq+c46T+lX7VWZTSyJeVQ==}
 
-  '@orpc/interop@1.17.3':
-    resolution: {integrity: sha512-96imTWU5/bCmLJtK4cdJ0k7i9ZHGu4tX/yWAOhNG6m+LKGqUUUQGif6s0X1+xob57ZVfcMhLcgS947yLGWtvHw==}
+  '@orpc/interop@1.17.4':
+    resolution: {integrity: sha512-TpmgNuH+gcwmITBlUYc1mJ9bt4qgBjMj5QZx/ley1V6qVHIr6pKGqzUHun/M0WJAUEVcxV1Kb9n7hC6uZmttgg==}
 
-  '@orpc/server@1.17.3':
-    resolution: {integrity: sha512-mIVI7kJ82Qv49m/Zf4sctaRn+mZaEVJf/IWbsGAszK3Oqek0jg+AKDV1g1uBVx2mFDJ2cmKcP1du1FRAqMmuQg==}
+  '@orpc/server@1.17.4':
+    resolution: {integrity: sha512-pZ0kzyv+hPiLhlKeb62DvOa7XkQh+1GjlkS+Bupus4sl1kx5byutHPRzfRSyk3mlEDhyNkn9t7kHHWPUjXzu2Q==}
     peerDependencies:
       crossws: '>=0.3.4'
       ws: '>=8.18.1'
@@ -424,36 +421,36 @@ packages:
       ws:
         optional: true
 
-  '@orpc/shared@1.17.3':
-    resolution: {integrity: sha512-vwWARrgFyaNkSNUfQL14np3GSMlfeaecbPsKhPo8diDfGo04aSuuznJeKGzim3w9FL0lS1cRjTsyO9KwlLJ6Kw==}
+  '@orpc/shared@1.17.4':
+    resolution: {integrity: sha512-ADqYAgGsxtGUEU1HuYEXo6C4EFrtrGcejpnNeNfwL3U/ZaDiWfI7Npa1bEoaxgZZLBV92emeCC497Mks0mAqUw==}
     peerDependencies:
       '@opentelemetry/api': '>=1.9.0'
     peerDependenciesMeta:
       '@opentelemetry/api':
         optional: true
 
-  '@orpc/standard-server-aws-lambda@1.17.3':
-    resolution: {integrity: sha512-O7REcSrANaLTspH2QSbj3YLZGknS/NlKvugHTBppalg1SSnrllJuUVmtJoWy9P7MMCnOPJh362giLjJ/KulXow==}
+  '@orpc/standard-server-aws-lambda@1.17.4':
+    resolution: {integrity: sha512-Wbg1LcrrpBAH3iM+VvxrCImog8kuB7c8R0WwuVGOerZG2PIMvPbz7/zQoJRwBU2/Dt+h5PHSzk9nUW1+1lrOjQ==}
 
-  '@orpc/standard-server-fastify@1.17.3':
-    resolution: {integrity: sha512-Un65odkfuHxyp9g8NLi1gbIAj2+QLHqpneZBt9yrQ91fwf6E/IiLxeoIfjBHyoMpQcHkG+LljzquLSmjy3AcwA==}
+  '@orpc/standard-server-fastify@1.17.4':
+    resolution: {integrity: sha512-ev+WloVtuhJmPgLW7ONtyc3DGoG82ZQhjImGjszB/rNJbYpnAEMgrtR1CgPkca8Sw4PGPr3Fx+EjsVby3Bt1ZQ==}
     peerDependencies:
       fastify: '>=5.6.1'
     peerDependenciesMeta:
       fastify:
         optional: true
 
-  '@orpc/standard-server-fetch@1.17.3':
-    resolution: {integrity: sha512-WyA/FQIuHZKh3rAb0Vsy/xc12KTjmo7H63F+dwNyfrMEM6byWEfHm9Yh/w2ynOFP8GRnfUQrIKv5oKMWMJpvTA==}
+  '@orpc/standard-server-fetch@1.17.4':
+    resolution: {integrity: sha512-l+mFH3U+dLAIa3910KsxTZPOZjIDgAi/7OICKjAovILiEIc1KgC5s5ZCsA6be37+6nQW8STrogtjG+y6s1atCg==}
 
-  '@orpc/standard-server-node@1.17.3':
-    resolution: {integrity: sha512-1/oC1kgM+FQmQVTQmzhQ0wLCE/+QUuk7gEwhuLZdtLHTPOcuNY++39sS+9AWQj+/1jKzn+3EHmUjeQjcdw/YpQ==}
+  '@orpc/standard-server-node@1.17.4':
+    resolution: {integrity: sha512-R5feaOtcD3HS8PIsq9FHVX3Fdhgp4TywFPcahHvGdceENOnrnf5e2DWpazD7t9mf3YGTkq2QssiV+qnisoE/EA==}
 
-  '@orpc/standard-server-peer@1.17.3':
-    resolution: {integrity: sha512-Co7fI7XaOdZqcAAlbpPfMxiyWr7qRXY0wS/3bKZqi752R3IHpAjzqR0lo1ueOX8BGRgeFSnr8BUexJ9jw6VvZA==}
+  '@orpc/standard-server-peer@1.17.4':
+    resolution: {integrity: sha512-Y0bEb8w6dU86qehCirH7n2/wbs9ScEKzHy/LV2DQxI5XbshomoNpTPEnAtMJFA/+sSJu6dcl8R0r+0PPQXkXOA==}
 
-  '@orpc/standard-server@1.17.3':
-    resolution: {integrity: sha512-Tsi2+q0wliCRsZbwIlUjXkd9emscNisYESgXq7MNDHpni1NJLMMHFL+1HdIV3/EC1v6bMm3fG68GyWKzETi5TQ==}
+  '@orpc/standard-server@1.17.4':
+    resolution: {integrity: sha512-TYmt2CSGoGOnXSHS+qF+K3AaGZdi+QSzBDYHCY6RPrQXyHE4lV6WvJPEpBUYpjBfypriI5mBF8iJuUlgkFx7+Q==}
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -582,6 +579,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+
+  '@rolldown/pluginutils@1.1.2':
+    resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@smithy/abort-controller@2.2.0':
     resolution: {integrity: sha512-wRlta7GuLWpTqtFfGo+nZyOO1vEvewdNR1R4rTxpC8XU6vG/NDyrFBhwLZsqg1NUoR1noVaXJPC/7ZK47QCySw==}
@@ -764,9 +764,6 @@ packages:
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
-  '@types/esrecurse@4.3.1':
-    resolution: {integrity: sha512-xJBAbDifo5hpffDBuHl0Y8ywswbiAp/Wi7Y/GtAgSlZyIABppyurxVueOPE8LUQOxdlgi6Zqce7uoEpqNTeiUw==}
-
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
@@ -782,90 +779,93 @@ packages:
   '@types/lodash@4.17.28':
     resolution: {integrity: sha512-2iP9dTMtHQOGZq086o7CyIVz5h3hCS7xqG1dZg3hfbxqcB5/ZaFD+vOp9ebR8YlbCQr84OQjBiv/qgITjHSrYA==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
     peerDependencies:
       '@types/react': ^19.3.0
 
-  '@types/react@19.3.3':
-    resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
+  '@types/react@19.3.4':
+    resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
 
   '@types/seedrandom@3.0.8':
     resolution: {integrity: sha512-TY1eezMU2zH2ozQoAFAQFOPpvP15g+ZgSfTZt31AUUH/Rxtnz3H+A/Sv1Snw2/amp//omibc+AEkTaA8KUeOLQ==}
 
-  '@typescript-eslint/eslint-plugin@8.74.0':
-    resolution: {integrity: sha512-z3KXk1+Vm+d82ZRplOoC89ho4Rf1da5ju6sx8//92GnN532U62DGPjECXkkVqtYzIv0zoJlpO39SX2Z9tk6LVw==}
+  '@typescript-eslint/eslint-plugin@8.77.0':
+    resolution: {integrity: sha512-qmuBlHsAtV301V38eoukXa5A61kTrAk3RCl0CDdoHryCo3z0Sq0+o8KqtYoLFSX5BtSYprI8BabtDa9CYXjyLA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
-      '@typescript-eslint/parser': ^8.74.0
+      '@typescript-eslint/parser': ^8.77.0
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/parser@8.74.0':
-    resolution: {integrity: sha512-ecr8AYdig7avVkxaHdQvxHnIJ/mOyliO4Gv/uWF8q69vBew/z3sexqBwHUZX5Vql+Ns0w4sH6gBLkICGbOvJkA==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
-      typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/project-service@8.74.0':
-    resolution: {integrity: sha512-z/mymuE+JlEeSFIv3Mo70EvgG1Zz74Hl0IDfExfXutARAP834bt+MppTD7mVAwmZO0GdxdOAi0jbTam749eH6g==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/scope-manager@8.74.0':
-    resolution: {integrity: sha512-kpOdpu4CpWN5U38ox3f727DwWRBtUAVhyUJtqTBYe5gf2wYoxac7PgKP14txrxN7ICVtcjlLdzjqfRgpSnDKvQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@typescript-eslint/tsconfig-utils@8.74.0':
-    resolution: {integrity: sha512-p07wAuaS6BjCYgOSXKJi4YhvTnAf7fiG37e9THcpnYaQEt2QiTTYZWKwUFNgeRiywiMudazhzgddAirZ0GgHtQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/type-utils@8.74.0':
-    resolution: {integrity: sha512-CV3Y3la8l3F9ANfxcfpgSSiQgJTe4IeLEoZV4O/gcW86Ugp8X6SKiQ0vm+QegXaRIbbDMokZZSF3A1CgiU/kPw==}
+  '@typescript-eslint/parser@8.77.0':
+    resolution: {integrity: sha512-9M/kEOFLgqgTYZTymcJHmv/lt7+sF5dcvgr31AJkuM3aEPVpEzm7QFa+FnzbdhEAk6ZFWbMCClMwWKVUKTuKjQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/types@8.74.0':
-    resolution: {integrity: sha512-MpnMrJCVNpP1iVL8NiHkQZgQqIMBH5ewDGUPBh1pqQXwFtMFjsl1M03QcYPXmv6stCKEiF0PN7CGbU1ZbXFzEA==}
+  '@typescript-eslint/project-service@8.77.0':
+    resolution: {integrity: sha512-l12aAWXIt75NneURk/9B/QhN95eV+5Vq8uRxFIAZeaJwMZEDyMrdZCWb5ahXLigU5h4LBX6r9F2mcee45rXKnQ==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/scope-manager@8.77.0':
+    resolution: {integrity: sha512-XwAZH/uDu+mmfxj+8RQQPVJhAKi+sXVMB2Q2GmfhlpdBgi1EgyZikbT2UpqhUBsWryOxY36euvrTygKb/hiPpg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@typescript-eslint/typescript-estree@8.74.0':
-    resolution: {integrity: sha512-wL348k6l92DNG+kPP5rVpKwNBoz7a3xRZy3TPKc1uymQttd7u7gcMv3eENmcuh4CjC4mO3FTM0DYstFXMyDLuw==}
+  '@typescript-eslint/tsconfig-utils@8.77.0':
+    resolution: {integrity: sha512-0L+RQvK6DSK4OMfYilcVVbUEbNQfbNv5CNYROO/iTOZ3P2+KFP+D7aPQQIwhUovrNFQGxp4i7ZAEk7A5mmtONg==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/type-utils@8.77.0':
+    resolution: {integrity: sha512-tV7kDChuxjWu9DNege/2NLrr4KJyM3jm96QeOz+HVCnTxelpEDyGVezvUNMkfMM57Q6rHEIa07JxImQb2b6WNA==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/types@8.77.0':
+    resolution: {integrity: sha512-NHEz9nEsuZ/r0TdZsix3DesI3E6RYtkg/AjvomHxMQxh0/UCmLf9Ie2SJ08gxosqbygj/GHlMl//cnaIjxb8aA==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@typescript-eslint/typescript-estree@8.77.0':
+    resolution: {integrity: sha512-vzGgZBLFLQjFSP57Zb+HD1KG+xvS6XnJWJDl7EwYFuD2onhBNOLg5cXGls/MJUedEIy/+iO8OhCijFzA1TDSFw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
+      tsrs: '>=7.1.0-beta.tsrs2'
       typescript: '>=4.8.4 <6.1.0'
     peerDependenciesMeta:
       '@typescript/native':
         optional: true
+      tsrs:
+        optional: true
 
-  '@typescript-eslint/utils@8.74.0':
-    resolution: {integrity: sha512-IpWXPxXXomzxyTcvjhZJexgdvtTR1TooLAPpuxzaGqQ8BHll1lf4Ysp/BTE/l0U5TJ+x1j7B4bEM8pLRrvY+XA==}
+  '@typescript-eslint/utils@8.77.0':
+    resolution: {integrity: sha512-KYzsvQe0SpAbLwxQr4QgCNhOl6Vq3HvcqS73GUsZbSWS2Q+XnyQkKB3PffGvMmwZabUfGBp7BVz7xSad077IOA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/visitor-keys@8.74.0':
-    resolution: {integrity: sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==}
+  '@typescript-eslint/visitor-keys@8.77.0':
+    resolution: {integrity: sha512-e9PamQeZQ8a69fJwJ4jX18GIGFUgnax2uKBVWJlXznN7wJI8crevWDo3hKIDE5Yw9MAwlb7ICG/uV3DAq4EfsQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@vitejs/plugin-react@6.3.0':
-    resolution: {integrity: sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==}
+  '@vitejs/plugin-react@6.4.0':
+    resolution: {integrity: sha512-U2On1kEbvl6L9okr8m5FMTwYmw/FWRStnoiDDJ0LrQFX7MlwliwaauD8xlBwCRGc+GcqqNdymcKd0fdDpAnbfw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
       babel-plugin-react-compiler: ^1.0.0
-      oxc-transform-react: '>=0.152.0 <0.157.0'
+      oxc-transform-react: '>=0.152.0 <0.165.0'
       vite: 8.3.8
     peerDependenciesMeta:
       '@rolldown/plugin-babel':
@@ -937,10 +937,6 @@ packages:
 
   bowser@2.15.1:
     resolution: {integrity: sha512-ma47ABeUiTsmG4McKDtGCgQSiTCatM97Mlbn13K42N1kPSFE14oN3WFMjtyL4KubhGvQTqYheKl4Qx2bJtMXLQ==}
-
-  brace-expansion@5.1.2:
-    resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
-    engines: {node: 20 || >=22}
 
   brace-expansion@5.1.6:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
@@ -1047,8 +1043,8 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-scope@9.1.2:
-    resolution: {integrity: sha512-xS90H51cKw0jltxmvmHy2Iai1LIqrfbw57b79w/J7MfvDfkIkFZ+kj6zC3BjtUwh150HsSSdxXZcsuv72miDFQ==}
+  eslint-scope@9.1.3:
+    resolution: {integrity: sha512-2xcpwhZm063GTeitwFjQM9AXfCFCNVJVMbvCmNbFs1H+Q8RTx/VkH3HvfvDmDAvg3xiThSTqZ7XcTMsLsHfitQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
   eslint-visitor-keys@3.4.3:
@@ -1059,8 +1055,8 @@ packages:
     resolution: {integrity: sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  eslint@10.16.0:
-    resolution: {integrity: sha512-Xu3PRLG/wCaZWZ20gkExUcNqL2mWWsXTR+Lln3Sof4Y9WuA678fH9hrlQ8B6UNwbTnsKdDdBYOd2jxtycXVTGQ==}
+  eslint@10.17.0:
+    resolution: {integrity: sha512-R1P81bAAOJ6qFbOHejCVcrTNSYJkXGLeCbl5Uv6nCUmJwZ5VhCMp/69aFerVxFLe2hfD14vudMFsI9JeLmoMgQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     hasBin: true
     peerDependencies:
@@ -1076,10 +1072,6 @@ packages:
   esquery@1.7.0:
     resolution: {integrity: sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==}
     engines: {node: '>=0.10'}
-
-  esrecurse@4.3.0:
-    resolution: {integrity: sha512-KmfKL3b6G+RXvP8N1vr3Tq1kL/oCFgn2NYXEtqP8/L3pKapUA4G8cFVaoF3SU323CD4XypR/ffioHmkti6/Tag==}
-    engines: {node: '>=4.0'}
 
   estraverse@5.3.0:
     resolution: {integrity: sha512-MMdARuVEQziNTeJD8DgMqmhwR11BRQ/cBP+pLtYdSTnf3MIO8fFeiINEbX36ZdNlfU/7A9f3gUw49B3oQsvwBA==}
@@ -1204,8 +1196,8 @@ packages:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
 
-  ignore@7.0.17:
-    resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
+  ignore@7.0.18:
+    resolution: {integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==}
     engines: {node: '>= 4'}
 
   immutable@4.3.9:
@@ -1384,10 +1376,6 @@ packages:
   micromatch@4.0.8:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
-
-  minimatch@11.0.10:
-    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
-    engines: {node: 20 || >=22}
 
   minimatch@11.0.22:
     resolution: {integrity: sha512-1/hfIjxy9W/DwrhEJSixQiEok82IMlLFK8Wsov3AkQrDz4nYD2jkRhSApxw0enJAodDGUf6Z14aS0IFj5f9SxA==}
@@ -1620,8 +1608,8 @@ packages:
     resolution: {integrity: sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA==}
     engines: {node: '>=20'}
 
-  typescript-eslint@8.74.0:
-    resolution: {integrity: sha512-OsWQlsedt1ZpZXfZZMNK3m4SoQONFFcy4h/uRznsCeRfVuEic3gh4KGUs2pJJ5o0Jj0Jr7keUHQGN1Ns9aDw7Q==}
+  typescript-eslint@8.77.0:
+    resolution: {integrity: sha512-OgpdWVYhYBTY3CTyfe6Wluttp/IMRrwh3SYrn8LUVhBxOfIK/1Jcdu000NXJnEhamyzYF8qCu20VOhXAiEXhng==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
@@ -2078,10 +2066,10 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)))':
+  '@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)))':
     dependencies:
       effect: 4.1.6
-      vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))
+      vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))
 
   '@electric-sql/pglite@0.3.16': {}
 
@@ -2101,9 +2089,9 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@eslint-community/eslint-utils@4.10.1(eslint@10.16.0)':
+  '@eslint-community/eslint-utils@4.10.1(eslint@10.17.0)':
     dependencies:
-      eslint: 10.16.0
+      eslint: 10.17.0
       eslint-visitor-keys: 3.4.3
 
   '@eslint-community/regexpp@4.12.4': {}
@@ -2112,7 +2100,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.10
+      minimatch: 11.0.22
     transitivePeerDependencies:
       - supports-color
 
@@ -2124,9 +2112,9 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
 
-  '@eslint/js@10.0.1(eslint@10.16.0)':
+  '@eslint/js@10.0.1(eslint@10.17.0)':
     optionalDependencies:
-      eslint: 10.16.0
+      eslint: 10.17.0
 
   '@eslint/object-schema@3.0.5': {}
 
@@ -2196,8 +2184,6 @@ snapshots:
       tar: 8.1.12
       yargs: 17.7.3
 
-  '@isaacs/nonrecursive-glob-match@1.1.0': {}
-
   '@isaacs/nonrecursive-glob-match@1.1.10': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
@@ -2264,92 +2250,92 @@ snapshots:
 
   '@opentelemetry/api@1.10.0': {}
 
-  '@orpc/client@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/client@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fetch': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-peer': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-fetch': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-peer': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/contract@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/contract@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/client': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/client': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
       '@standard-schema/spec': 1.1.0
       openapi-types: 12.1.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/interop@1.17.3': {}
+  '@orpc/interop@1.17.4': {}
 
-  '@orpc/server@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/server@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/client': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/contract': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/interop': 1.17.3
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-aws-lambda': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fastify': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fetch': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-node': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-peer': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/client': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/contract': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/interop': 1.17.4
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-aws-lambda': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-fastify': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-fetch': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-node': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-peer': 1.17.4(@opentelemetry/api@1.10.0)
       cookie: 1.1.1
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - fastify
 
-  '@orpc/shared@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/shared@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
       radash: 12.1.1
       type-fest: 5.10.0
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  '@orpc/standard-server-aws-lambda@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/standard-server-aws-lambda@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fetch': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-node': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-fetch': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-node': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-fastify@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/standard-server-fastify@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-node': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-node': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-fetch@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/standard-server-fetch@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-node@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/standard-server-node@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fetch': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server-fetch': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-peer@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/standard-server-peer@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/standard-server': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server@1.17.3(@opentelemetry/api@1.10.0)':
+  '@orpc/standard-server@1.17.4(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@orpc/shared': 1.17.3(@opentelemetry/api@1.10.0)
+      '@orpc/shared': 1.17.4(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -2428,6 +2414,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.1': {}
+
+  '@rolldown/pluginutils@1.1.2': {}
 
   '@smithy/abort-controller@2.2.0':
     dependencies:
@@ -2689,8 +2677,6 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
-  '@types/esrecurse@4.3.1': {}
-
   '@types/estree@1.0.11': {}
 
   '@types/json-schema@7.0.15': {}
@@ -2703,91 +2689,94 @@ snapshots:
 
   '@types/lodash@4.17.28': {}
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
-  '@types/react-dom@19.3.0(@types/react@19.3.3)':
+  '@types/react-dom@19.3.0(@types/react@19.3.4)':
     dependencies:
-      '@types/react': 19.3.3
+      '@types/react': 19.3.4
 
-  '@types/react@19.3.3':
+  '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
 
   '@types/seedrandom@3.0.8': {}
 
-  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0)(typescript@6.0.3)':
+  '@typescript-eslint/eslint-plugin@8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0)(typescript@6.0.3))(eslint@10.17.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
-      '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/type-utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
-      '@typescript-eslint/visitor-keys': 8.74.0
-      eslint: 10.16.0
-      ignore: 7.0.17
+      '@typescript-eslint/parser': 8.77.0(eslint@10.17.0)(typescript@6.0.3)
+      '@typescript-eslint/scope-manager': 8.77.0
+      '@typescript-eslint/type-utils': 8.77.0(eslint@10.17.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.77.0(eslint@10.17.0)(typescript@6.0.3)
+      '@typescript-eslint/visitor-keys': 8.77.0
+      eslint: 10.17.0
+      ignore: 7.0.18
       natural-compare: 1.4.0
       ts-api-utils: 2.5.0(typescript@6.0.3)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3)':
+  '@typescript-eslint/parser@8.77.0(eslint@10.17.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
-      '@typescript-eslint/visitor-keys': 8.74.0
+      '@typescript-eslint/scope-manager': 8.77.0
+      '@typescript-eslint/types': 8.77.0
+      '@typescript-eslint/typescript-estree': 8.77.0(typescript@6.0.3)
+      '@typescript-eslint/visitor-keys': 8.77.0
       debug: 4.4.3
-      eslint: 10.16.0
+      eslint: 10.17.0
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/project-service@8.74.0(typescript@6.0.3)':
+  '@typescript-eslint/project-service@8.77.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@6.0.3)
-      '@typescript-eslint/types': 8.74.0
+      '@typescript-eslint/tsconfig-utils': 8.77.0(typescript@6.0.3)
+      '@typescript-eslint/types': 8.77.0
       debug: 4.4.3
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/scope-manager@8.74.0':
+  '@typescript-eslint/scope-manager@8.77.0':
     dependencies:
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/visitor-keys': 8.74.0
+      '@typescript-eslint/types': 8.77.0
+      '@typescript-eslint/visitor-keys': 8.77.0
 
-  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@6.0.3)':
+  '@typescript-eslint/tsconfig-utils@8.77.0(typescript@6.0.3)':
     dependencies:
       typescript: 6.0.3
 
-  '@typescript-eslint/type-utils@8.74.0(eslint@10.16.0)(typescript@6.0.3)':
+  '@typescript-eslint/type-utils@8.77.0(eslint@10.17.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
+      '@typescript-eslint/types': 8.77.0
+      '@typescript-eslint/typescript-estree': 8.77.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.77.0(eslint@10.17.0)(typescript@6.0.3)
       debug: 4.4.3
-      eslint: 10.16.0
+      eslint: 10.17.0
       ts-api-utils: 2.5.0(typescript@6.0.3)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/types@8.74.0': {}
+  '@typescript-eslint/types@8.77.0': {}
 
-  '@typescript-eslint/typescript-estree@8.74.0(typescript@6.0.3)':
+  '@typescript-eslint/typescript-estree@8.77.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.74.0(typescript@6.0.3)
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@6.0.3)
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/visitor-keys': 8.74.0
+      '@typescript-eslint/project-service': 8.77.0(typescript@6.0.3)
+      '@typescript-eslint/tsconfig-utils': 8.77.0(typescript@6.0.3)
+      '@typescript-eslint/types': 8.77.0
+      '@typescript-eslint/visitor-keys': 8.77.0
       debug: 4.4.3
-      minimatch: 11.0.10
+      minimatch: 11.0.22
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -2795,36 +2784,37 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.74.0(eslint@10.16.0)(typescript@6.0.3)':
+  '@typescript-eslint/utils@8.77.0(eslint@10.17.0)(typescript@6.0.3)':
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0)
-      '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
-      eslint: 10.16.0
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0)
+      '@typescript-eslint/scope-manager': 8.77.0
+      '@typescript-eslint/types': 8.77.0
+      '@typescript-eslint/typescript-estree': 8.77.0(typescript@6.0.3)
+      eslint: 10.17.0
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
-  '@typescript-eslint/visitor-keys@8.74.0':
+  '@typescript-eslint/visitor-keys@8.77.0':
     dependencies:
-      '@typescript-eslint/types': 8.74.0
+      '@typescript-eslint/types': 8.77.0
       eslint-visitor-keys: 5.0.1
 
-  '@vitejs/plugin-react@6.3.0(vite@8.3.8(@types/node@26.6.11))':
+  '@vitejs/plugin-react@6.4.0(vite@8.3.8(@types/node@26.6.12))':
     dependencies:
-      '@rolldown/pluginutils': 1.1.1
-      vite: 8.3.8(@types/node@26.6.11)
+      '@rolldown/pluginutils': 1.1.2
+      vite: 8.3.8(@types/node@26.6.12)
 
-  '@vitest/mocker@5.1.0(vite@8.3.8(@types/node@26.6.11))':
+  '@vitest/mocker@5.1.0(vite@8.3.8(@types/node@26.6.12))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.0
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.3.8(@types/node@26.6.11)
+      vite: 8.3.8(@types/node@26.6.12)
 
   '@vitest/spy@5.1.0': {}
 
@@ -2862,10 +2852,6 @@ snapshots:
   bignumber.js@9.3.1: {}
 
   bowser@2.15.1: {}
-
-  brace-expansion@5.1.2:
-    dependencies:
-      balanced-match: 4.0.4
 
   brace-expansion@5.1.6:
     dependencies:
@@ -2959,20 +2945,18 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-scope@9.1.2:
+  eslint-scope@9.1.3:
     dependencies:
-      '@types/esrecurse': 4.3.1
       '@types/estree': 1.0.11
-      esrecurse: 4.3.0
       estraverse: 5.3.0
 
   eslint-visitor-keys@3.4.3: {}
 
   eslint-visitor-keys@5.0.1: {}
 
-  eslint@10.16.0:
+  eslint@10.17.0:
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0)
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0)
       '@eslint-community/regexpp': 4.12.4
       '@eslint/config-array': 0.23.7
       '@eslint/config-helpers': 0.7.0
@@ -2986,7 +2970,7 @@ snapshots:
       cross-spawn: 7.1.2
       debug: 4.4.3
       escape-string-regexp: 4.0.0
-      eslint-scope: 9.1.2
+      eslint-scope: 9.1.3
       eslint-visitor-keys: 5.0.1
       espree: 11.2.0
       esquery: 1.7.0
@@ -2999,7 +2983,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.10
+      minimatch: 11.0.22
       natural-compare: 1.4.0
       optionator: 0.9.4
     transitivePeerDependencies:
@@ -3012,10 +2996,6 @@ snapshots:
       eslint-visitor-keys: 5.0.1
 
   esquery@1.7.0:
-    dependencies:
-      estraverse: 5.3.0
-
-  esrecurse@4.3.0:
     dependencies:
       estraverse: 5.3.0
 
@@ -3144,7 +3124,7 @@ snapshots:
 
   ignore@5.3.2: {}
 
-  ignore@7.0.17: {}
+  ignore@7.0.18: {}
 
   immutable@4.3.9: {}
 
@@ -3302,11 +3282,6 @@ snapshots:
       braces: 3.0.3
       picomatch: 2.3.2
 
-  minimatch@11.0.10:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.1.2
-
   minimatch@11.0.22:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.10
@@ -3392,7 +3367,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       long: 5.3.2
 
   punycode@2.3.1: {}
@@ -3518,17 +3493,18 @@ snapshots:
     dependencies:
       tagged-tag: 1.0.0
 
-  typescript-eslint@8.74.0(eslint@10.16.0)(typescript@6.0.3):
+  typescript-eslint@8.77.0(eslint@10.17.0)(typescript@6.0.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0)(typescript@6.0.3)
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
-      eslint: 10.16.0
+      '@typescript-eslint/eslint-plugin': 8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0)(typescript@6.0.3))(eslint@10.17.0)(typescript@6.0.3)
+      '@typescript-eslint/parser': 8.77.0(eslint@10.17.0)(typescript@6.0.3)
+      '@typescript-eslint/typescript-estree': 8.77.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.77.0(eslint@10.17.0)(typescript@6.0.3)
+      eslint: 10.17.0
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
   typescript@6.0.3: {}
 
@@ -3540,7 +3516,7 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  vibestack@file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.8(@types/node@26.6.11))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))):
+  vibestack@file:../../packages/vibestack(@antithesishq/bombadil@0.7.10)(@effect/vitest@4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))))(effect@4.1.6)(playwright@1.65.0)(vite@8.3.8(@types/node@26.6.12))(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))):
     dependencies:
       '@informalsystems/quint': 0.33.1
       lemmascript: 0.6.18
@@ -3549,16 +3525,16 @@ snapshots:
       typescript: 6.0.3
     optionalDependencies:
       '@antithesishq/bombadil': 0.7.10
-      '@effect/vitest': 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)))
+      '@effect/vitest': 4.1.6(effect@4.1.6)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)))
       effect: 4.1.6
       playwright: 1.65.0
-      vite: 8.3.8(@types/node@26.6.11)
-      vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11))
+      vite: 8.3.8(@types/node@26.6.12)
+      vitest: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12))
     transitivePeerDependencies:
       - supports-color
       - zod
 
-  vite@8.3.8(@types/node@26.6.11):
+  vite@8.3.8(@types/node@26.6.12):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -3566,13 +3542,13 @@ snapshots:
       rolldown: 1.2.19
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       fsevents: 2.3.3
 
-  vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)):
+  vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.0(vite@8.3.8(@types/node@26.6.11))
+      '@vitest/mocker': 5.1.0(vite@8.3.8(@types/node@26.6.12))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -3583,11 +3559,11 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
-      vite: 8.3.8(@types/node@26.6.11)
+      vite: 8.3.8(@types/node@26.6.12)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
     transitivePeerDependencies:
       - msw
 

@@ -1,5 +1,6 @@
 // The testing library on itself: the Effect driver, the schema and contract properties, and the generator on
 // copies of test/fixture, whose generated tests a second Vitest runs as a package's `pnpm test` would.
+import { writeTestFiles } from "./files.ts";
 import { afterAll, assert, describe, expect, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Layer, Schema, SchemaTransformation } from "effect";
 import { execFileSync, spawn } from "node:child_process";
@@ -651,12 +652,12 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
     try {
       fs.mkdirSync(path.join(dir, "node_modules"), { recursive: true });
       fs.symlinkSync(path.join(root, "node_modules/effect"), path.join(dir, "node_modules/effect"), "dir");
-      fs.mkdirSync(path.join(dir, "gen"), { recursive: true });
-      fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
-      fs.writeFileSync(path.join(dir, "gen/order.effect.vibe"), "export const Schemas = { User, Order: OrderSchema }\n");
-      fs.writeFileSync(path.join(dir, "src/dep.ts"), 'import { Schema } from "effect";\nexport const First = Schema.Int;\n');
-      fs.writeFileSync(path.join(dir, "src/reexport.schema.ts"), 'export * from "./dep.ts";\n');
+      writeTestFiles(dir, {
+        "package.json": JSON.stringify({ type: "module" }),
+        "gen/order.effect.vibe": "export const Schemas = { User, Order: OrderSchema }\n",
+        "src/dep.ts": 'import { Schema } from "effect";\nexport const First = Schema.Int;\n',
+        "src/reexport.schema.ts": 'export * from "./dep.ts";\n',
+      });
 
       const first = await generateTests(dir);
       expect(first.written).toEqual(["gen/order.effect.test.ts", "src/reexport.schema.test.ts"]);

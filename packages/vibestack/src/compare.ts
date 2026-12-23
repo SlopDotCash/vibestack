@@ -13,7 +13,7 @@ import { emitDafnyDefinitions, escapeDafny } from "./gen/dafny.ts";
 import type { Json } from "./gen/types.ts";
 import { localSpecLinks, modules, readSpecs } from "./parse.ts";
 import { LIB_FILE, prove, type Unit } from "./prove.ts";
-import { simulate } from "./simulate.ts";
+import { simulate, simulationLimit } from "./simulate.ts";
 import { typecheck } from "./simulator.ts";
 import { generated, typecheckAll, type Typecheck } from "./units.ts";
 
@@ -177,10 +177,15 @@ function buildEquiv(
       return `(${aExpr}.Keys == ${bExpr}.Keys && (forall ${keyVar} :: ${keyVar} in ${aExpr} ==> ${valEq}))`;
     }
   }
-  if (tA.kind === "sum" && tB.kind === "sum") {
+  if (tA.kind === tB.kind && (tA.kind === "sum" || tA.kind === "rec")) {
     const fA = fieldsA(tA);
     const fBMap = new Map(fieldsB(tB).map((f) => [f.fieldName as string, f.fieldType]));
     if (fA.length === fBMap.size && fA.every((f) => fBMap.has(f.fieldName))) {
+      if (tA.kind === "rec") {
+        const fld = (n: string) => (lang === "dafny" ? escapeDafny(n) : n);
+        const parts = fA.map((f) => buildEquiv(lang, `${aExpr}.${fld(f.fieldName)}`, `${bExpr}.${fld(f.fieldName)}`, modelA, f.fieldType, modelB, fBMap.get(f.fieldName)!, depth + 1));
+        return parts.length === 1 ? parts[0] : `(${parts.join(andOp)})`;
+      }
       if (!taggedA(tA) && !taggedB(tB)) {
         const vA = fA.map((f) => f.fieldName as string);
         if (lang === "quint") {
@@ -216,15 +221,6 @@ function buildEquiv(
         return `(${aExpr}.${v}? && ${bExpr}.${v}? && (match ${aExpr} { case ${v}(${va}) => match ${bExpr} { case ${v}(${vb}) => ${bodyEq} case _ => false } case _ => false }))`;
       });
       return `(${arms.join(orOp)})`;
-    }
-  }
-  if (tA.kind === "rec" && tB.kind === "rec") {
-    const fA = fieldsA(tA);
-    const fBMap = new Map(fieldsB(tB).map((f) => [f.fieldName as string, f.fieldType]));
-    if (fA.length === fBMap.size && fA.every((f) => fBMap.has(f.fieldName))) {
-      const fld = (n: string) => (lang === "dafny" ? escapeDafny(n) : n);
-      const parts = fA.map((f) => buildEquiv(lang, `${aExpr}.${fld(f.fieldName)}`, `${bExpr}.${fld(f.fieldName)}`, modelA, f.fieldType, modelB, fBMap.get(f.fieldName)!, depth + 1));
-      return parts.length === 1 ? parts[0] : `(${parts.join(andOp)})`;
     }
   }
   throw new Error(`cannot automatically compare state types of V1 and V2; pass --equiv "<predicate over v1 and v2>"`);
@@ -561,8 +557,7 @@ export async function runCompareCommand(args: string[], cwd = process.cwd()): Pr
   const noSim = args.includes("--no-sim");
   let equiv: string | undefined;
   let dafnyEquiv: string | undefined;
-  let samples: number | undefined;
-  let steps: number | undefined;
+  const limits: { samples?: number; steps?: number } = {};
   const positional: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -571,10 +566,8 @@ export async function runCompareCommand(args: string[], cwd = process.cwd()): Pr
     if (arg.startsWith("--equiv=")) { equiv = arg.slice("--equiv=".length); continue; }
     if (arg === "--dafny-equiv" && i + 1 < args.length) { dafnyEquiv = args[++i]; continue; }
     if (arg.startsWith("--dafny-equiv=")) { dafnyEquiv = arg.slice("--dafny-equiv=".length); continue; }
-    if (arg === "--samples" && i + 1 < args.length) { samples = Number(args[++i]); continue; }
-    if (arg.startsWith("--samples=")) { samples = Number(arg.slice("--samples=".length)); continue; }
-    if (arg === "--steps" && i + 1 < args.length) { steps = Number(args[++i]); continue; }
-    if (arg.startsWith("--steps=")) { steps = Number(arg.slice("--steps=".length)); continue; }
+    const limit = simulationLimit(args, i);
+    if (limit) { limits[limit.name] = limit.value; i = limit.last; continue; }
     if (arg.startsWith("-")) throw new Error(`unknown option for compare: ${arg}`);
     positional.push(arg);
   }
@@ -585,8 +578,7 @@ export async function runCompareCommand(args: string[], cwd = process.cwd()): Pr
     cwd,
     equiv,
     dafnyEquiv,
-    samples,
-    steps,
+    ...limits,
     simulate: !noSim,
     prove: !noProve,
   });

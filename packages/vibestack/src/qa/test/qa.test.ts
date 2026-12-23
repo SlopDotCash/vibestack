@@ -3,6 +3,7 @@ import { citationLookup } from "../../review.ts";
 import { danglingCitations, fileCitationSpans } from "../../util.ts";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { writeTestFile as writeFile, writeTestFiles } from "../../testing/test/files.ts";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -42,18 +43,8 @@ const tempDirs: string[] = [];
 function makeProject(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-qa-test-"));
   tempDirs.push(dir);
-  for (const [rel, content] of Object.entries(files)) {
-    const abs = path.join(dir, rel);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, content, "utf8");
-  }
+  writeTestFiles(dir, files);
   return dir;
-}
-
-function writeFile(root: string, rel: string, content: string): void {
-  const abs = path.join(root, rel);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, content, "utf8");
 }
 
 function settleQaIndex(root: string): void {
@@ -63,16 +54,17 @@ function settleQaIndex(root: string): void {
   fs.writeFileSync(file, encodeQaIndex(index));
 }
 
-function initGitRepo(root: string): void {
+function initGitRepo(root: string, branch = "main") {
   const run = (args: string[]) => {
     const res = spawnSync("git", args, { cwd: root, encoding: "utf8" });
     if (res.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${res.stderr}`);
   };
-  run(["init", "-b", "main"]);
+  run(["init", "-b", branch]);
   run(["config", "user.email", "qa-test@example.com"]);
   run(["config", "user.name", "QA Test"]);
   run(["add", "-A"]);
-  run(["commit", "-m", "initial"]);
+  run(["commit", "-m", branch === "main" ? "initial" : `initial on ${branch}`]);
+  return run;
 }
 
 function makeTwoStoryProject(): string {
@@ -1511,15 +1503,7 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
 
   it("detects develop as defaultBranch, auto-detects GITHUB_BASE_REF, and warns on missing --base ref", () => {
     const root = makeTwoStoryProject();
-    const run = (args: string[]) => {
-      const res = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-      if (res.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${res.stderr}`);
-    };
-    run(["init", "-b", "develop"]);
-    run(["config", "user.email", "qa-test@example.com"]);
-    run(["config", "user.name", "QA Test"]);
-    run(["add", "-A"]);
-    run(["commit", "-m", "initial on develop"]);
+    const run = initGitRepo(root, "develop");
     run(["checkout", "-b", "feat/work"]);
     writeFile(root, "src/create.ts", `// ${cite("spec/index.md", "Story: Create item")}\nexport const createItem = (t: string) => t.trim();\n`);
     run(["add", "-A"]);
@@ -1703,10 +1687,7 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     const [retargeted] = read();
     expect(retargeted.closureFiles).toContain("src/alternate/format.ts");
     expect(retargeted.closureFiles).not.toContain("src/helpers/format.ts");
-    const index = path.join(root, QA_INDEX_FILE);
-    const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
-    for (const entry of Object.values(disk.files)) entry.settled = true;
-    fs.writeFileSync(index, encodeQaIndex(disk));
+    settleQaIndex(root);
     writeFile(root, "src/override/format.ts", "export const normalizeTitle = (s: string) => s;");
     const [overridden] = read();
     expect(overridden.closureFiles).toContain("src/override/format.ts");

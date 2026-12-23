@@ -30,6 +30,16 @@ const LASSO_TRACES = 2000;
 const STEPS = 20; // events per trace
 const DEPTHS = [STEPS, 2 * STEPS, 5 * STEPS];
 
+export function simulationLimit(args: readonly string[], index: number) {
+  const arg = args[index];
+  for (const name of ["samples", "steps"] as const) {
+    const flag = `--${name}`;
+    if (arg === flag && index + 1 < args.length) return { name, value: Number(args[index + 1]), last: index + 1 };
+    if (arg.startsWith(flag + "=")) return { name, value: Number(arg.slice(flag.length + 1)), last: index };
+  }
+  return undefined;
+}
+
 export interface Step {
   event?: { type: string };
   law?: { name: string; args: Record<string, unknown> };

@@ -318,6 +318,24 @@ const failedStages = async (file: string, edit: (text: string) => string) => (aw
 const pendingItems = (root: string) => readSpecs(root).filter((spec) => !isStd(spec.file)).flatMap((spec) => pending(root, spec).map((p) => `${p.where.split("  ")[1]}: ${p.status}${p.note ?? ""}`));
 /** gen/ for one spec, as `check` and `spec gen` generate it. */
 const gen = async (root: string, spec: Spec) => generated(root, spec, await typecheckAll({ root, fresh: true, used: new Set() }, readSpecs(root)).get(spec.name)!, new Map());
+async function countingHarness() {
+  const root = oneRule("t", "Counting", `${COUNTER}\npure def sometimesFull(n: int): bool = n == 2`);
+  const spec = readSpecs(root)[0];
+  const model = await gen(root, spec);
+  const harness = { memory: { root, fresh: true, used: new Set<string>() }, model, files: harnessFiles(spec, [spec], model) };
+  return { root, spec, model, harness };
+}
+
+async function assertVibeRefusals(fits: string, unfit: string, source: string, refused: readonly string[], diagnostic: RegExp) {
+  const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
+  assert.ok(compiled.ok, compiled.out);
+  assert.equal(miscompiled.ok, false, miscompiled.out);
+  const first = source.split("\n").indexOf(`  ${refused[0]}`) + 1;
+  assert.ok(first > 0);
+  const lines = [...stripVTControlCharacters(miscompiled.out).matchAll(diagnostic)].map((found) => Number(found[1] ?? found[2]));
+  assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => first + at), miscompiled.out);
+}
+
 /** gen/ for every spec of a project, in dependency order: the files it holds. */
 async function genAll(root: string, models = new Map()): Promise<string[]> {
   const specs = readSpecs(root);
@@ -2731,11 +2749,7 @@ pure def left(a: int, b: int): int = a % b`);
     assert.match(read("gen/terminal.effect.vibe", fits), /^const adapter_schema_ValidTags: .* = \(adapter_codec\.mutable\(adapter_codec\.UniqueArray\(adapter_codec\.String\)\)\.check\(/m);
     await generateTests(fits);
     assert.deepEqual([...read(".cache/generated/tests/gen/terminal.effect.test.ts", fits).matchAll(/schemaTests\("(\w+)"/g)].map((found) => found[1]), ["Geometry", "Terminal", "Event"]);
-    const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
-    assert.ok(compiled.ok, compiled.out);
-    const first = shell(false).split("\n").indexOf(`  ${refused[0]}`) + 1;
-    const lines = [...stripVTControlCharacters(miscompiled.out).matchAll(/src\/resize\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
-    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => first + at), miscompiled.out);
+    await assertVibeRefusals(fits, unfit, shell(false), refused, /src\/resize\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g);
   });
 
   test("proof shards check their own files and imported lemmas without claiming unrelated proofs", async () => {
@@ -3351,6 +3365,10 @@ function eachCheckB() {
   });
 
   test("a concrete witness uses the original guards and rules and supplies its steps to replay", async () => {
+    const simulateWitness = (root: string, spec: Spec, model: Awaited<ReturnType<typeof gen>>, domain: Parameters<typeof simulation>[4], cached: boolean) => {
+      const run = () => simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
+      return cached ? withFormalCache(STORE, run) : run();
+    };
     const runJourneyGroup = async () => {
       const modelSource = `pure val initial: int = 0
 pure def publish(n: int, amount: int): int = amount
@@ -3371,8 +3389,7 @@ pure def witnessStep_sometimesDone(n: int): int = n`;
         const model = await gen(root, spec);
         const domain = await import(pathToFileURL(path.join(root, "gen", "journey.ts")).href);
         assert.deepEqual([domain.witnessIndex, domain.witnessSender, domain.witness_fixture, domain.witness_sometimesDone, domain.witnessStep_sometimesDone(7)], [3, 4, 5, 6, 7]);
-        const simulateIt = () => simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
-        return cached ? withFormalCache(STORE, simulateIt) : simulateIt();
+        return simulateWitness(root, spec, model, domain, cached);
       };
       const original = fixture(modelSource, '(("publish", 41), "finish")');
       const ordinary = fixture(`${modelSource}\npure val amountValues = Set(43)`, '(("publish", 41), "finish")');
@@ -3420,8 +3437,7 @@ pure def witnessStep_sometimesDone(n: int): int = n`;
       const guidedGuard = async (root: string, cached = true) => {
         const spec = readSpecs(root)[0], model = await gen(root, spec);
         const domain = await import(pathToFileURL(path.join(root, "gen/gate.ts")).href);
-        const simulateIt = () => simulation({ root, fresh: false, used: new Set() }, spec, [spec], model, domain, 1);
-        return cached ? withFormalCache(STORE, simulateIt) : simulateIt();
+        return simulateWitness(root, spec, model, domain, cached);
       };
       const direct = guardedPath("38"), stopped = guardedPath("1");
       const [complete, fallback, bad] = await Promise.all([guidedGuard(direct), guidedGuard(stopped, false), guidedGuard(guardedPath("501"))]);
@@ -3550,10 +3566,7 @@ pure val amountValues = Set(0, 1)`;
 
   test("a simulation gives Quint's evaluator the compiled harness and reads the traces `quint run` writes for the same arguments, whether the rule holds or breaks", async () => {
     const { simulate } = await import("../packages/vibestack/src/simulate.ts");
-    const root = oneRule("t", "Counting", `${COUNTER}\npure def sometimesFull(n: int): bool = n == 2`);
-    const spec = readSpecs(root)[0];
-    const model = await gen(root, spec);
-    const harness = { memory: { root, fresh: true, used: new Set<string>() }, model, files: harnessFiles(spec, [spec], model) };
+    const { root, spec, model, harness } = await countingHarness();
     for (const [invariant, step, broken] of [["inv", "probe", false], ["never_sometimesFull", "step", true]] as const) {
       const run = await simulate(harness, invariant, 30, 300, step);
       const dir = `gen/traces/t.${invariant}.${step}`;
@@ -4789,10 +4802,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
   });
 
   test("duplicate harness table.json inputs are hardlinked from gen/traces/.shared on cache miss and absent on warm hit", { skip: process.platform === "win32" }, async () => {
-    const root = oneRule("t", "Counting", `${COUNTER}\npure def sometimesFull(n: int): bool = n == 2`);
-    const spec = readSpecs(root)[0];
-    const model = await gen(root, spec);
-    const harness = { memory: { root, fresh: true, used: new Set<string>() }, model, files: harnessFiles(spec, [spec], model) };
+    const { root, model, harness } = await countingHarness();
     await simulate(harness, "inv", 5, 50, "probe");
     await simulate(harness, "never_sometimesFull", 5, 50, "step");
     const firstTable = path.join(root, "gen/traces/t.inv.probe/table.json");
@@ -4931,11 +4941,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     assert.match(read("gen/card.ts", fits), /^export function declassifyNone\(c: SecretCard\): boolean \{$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyToPaymentPage\(c: SecretCard\): string \{$/m);
     assert.match(read("gen/card.ts", fits), /^export function typedCard\(s: string\): SecretCard \{$/m);
-    const [compiled, miscompiled] = await Promise.all([fits, unfit].map((root) => tool("vibelang", ["--noEmit", "-p", "."], root)));
-    assert.ok(compiled.ok, compiled.out);
-    const first = shell(false).split("\n").indexOf(`  ${refused[0]}`) + 1;
-    const lines = [...stripVTControlCharacters(miscompiled.out).matchAll(/src\/hold\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g)].map((found) => Number(found[1] ?? found[2]));
-    assert.deepEqual([...new Set(lines)].sort((a, b) => a - b), refused.map((_, at) => first + at), miscompiled.out);
+    await assertVibeRefusals(fits, unfit, shell(false), refused, /src\/hold\.vibe(?:\((\d+),\d+\):|:(\d+):\d+ -) error TS/g);
   });
 
   test("an obligation that fails is not assumed while the others are checked", async () => {

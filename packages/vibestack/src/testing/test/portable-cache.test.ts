@@ -25,6 +25,10 @@ const allowed = 'export const policy = "yes";\n';
 const denied = 'export const policy = "off";\n';
 const check = 'if (policy !== "yes") throw Error("policy refused");\n';
 
+function policyInputs(owner: string, workspace = owner) {
+  return [testEnvDigest(owner, workspace), ...(["types", "tests", "driver"] as const).map((kind) => testInputs(owner, "normal", kind))];
+}
+
 function owner(files: Record<string, string>) {
   const root = path.join(fs.realpathSync(temps.makeTempDir("vs-policy-")), "owner");
   writeTestFiles(root, { "package.json": manifest(), "pnpm-lock.yaml": "lockfileVersion: '9.0'\n", ...files });
@@ -249,7 +253,7 @@ describe("portable test inputs", () => {
       "node_modules/vibestack/dist/policy.js": allowed,
       "test/policy.ts": 'import { policy } from "vibestack/testing/vitest";\n' + check,
     });
-    const inputs = () => [testEnvDigest(root), ...(["types", "tests", "driver"] as const).map((kind) => testInputs(root, "normal", kind))];
+    const inputs = () => policyInputs(root);
     const first = inputs();
     expect(first.every(Boolean)).toBe(true);
     expect(await run()).toMatchObject({ ok: true, ran: true, cacheable: true });
@@ -317,7 +321,7 @@ describe("portable test inputs", () => {
       "node_modules/vibestack/package.json": pkg,
       "node_modules/vibestack/dist/testing/vitest.js": allowed,
     });
-    const inputs = () => [testEnvDigest(root), ...(["types", "tests", "driver"] as const).map((kind) => testInputs(root, "normal", kind))];
+    const inputs = () => policyInputs(root);
     expect(inputs().every(Boolean)).toBe(true);
     fs.renameSync(path.join(root, "vibestack"), path.join(root, "original"));
     fs.symlinkSync(self, path.join(root, "vibestack"), "dir");
@@ -351,7 +355,7 @@ describe("portable test inputs", () => {
     fs.mkdirSync(path.dirname(link));
     fs.symlinkSync(path.join(app, slot), path.join(app, "node_modules/vibestack"), "dir");
     fs.symlinkSync(path.join(app, slot), link, "dir");
-    const inputs = () => [testEnvDigest(api, app), ...(["types", "tests", "driver"] as const).map((kind) => testInputs(api, "normal", kind))];
+    const inputs = () => policyInputs(api, app);
     const first = inputs();
     expect(first.every(Boolean)).toBe(true);
     expect(first[0]).toEqual(testEnvDigest(app));
@@ -410,7 +414,7 @@ describe("portable test inputs", () => {
       "addon/package.json": JSON.stringify({ name: "addon", version: "1.0.0" }),
     });
     fs.symlinkSync(".pnpm/vitest@5.1.0/node_modules/vitest", path.join(root, "node_modules/vitest"), "dir");
-    const inputs = () => [testEnvDigest(root), ...(["types", "tests", "driver"] as const).map((kind) => testInputs(root, "normal", kind))];
+    const inputs = () => policyInputs(root);
     const first = inputs();
     expect(first.every(Boolean)).toBe(true);
     const peer = path.join(root, "node_modules/addon");

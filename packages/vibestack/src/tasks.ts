@@ -150,20 +150,26 @@ function matchingTaskKeys(taskMap: Record<string, unknown>, spec: string, contex
   return Object.keys(taskMap).filter((key) => key === spec || key.endsWith(`#${spec}`));
 }
 
+function rootTurboConfig(root: string, options: readonly string[], env: NodeJS.ProcessEnv) {
+  const explicit = turboOption(options, "--root-turbo-json");
+  const selected = explicit?.value ?? env.TURBO_ROOT_TURBO_JSON;
+  if ((explicit && !explicit.value) || selected === "") return;
+  const files = selected === undefined
+    ? ["turbo.json", "turbo.jsonc"].map((name) => path.join(root, name)).filter((file) => fs.existsSync(file))
+    : [path.resolve(root, selected)];
+  if (files.length !== 1) return;
+  return { file: files[0], explicit };
+}
+
 function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly string[], env: NodeJS.ProcessEnv, readJson = readJsonObject): TaskNeeds {
   const conservative: TaskNeeds = { toolchainFormal: true, toolchainRuntime: true, evaluator: true, reachesGen: true };
   const boundary = args.indexOf("--");
   const options = boundary < 0 ? args : args.slice(0, boundary);
   const cwd = turboOption(options, "--cwd");
   if (cwd && (!cwd.value || path.resolve(root, cwd.value) !== path.resolve(root))) return conservative;
-  const explicit = turboOption(options, "--root-turbo-json");
-  const selected = explicit?.value ?? env.TURBO_ROOT_TURBO_JSON;
-  if ((explicit && !explicit.value) || selected === "") return conservative;
-  const files = selected === undefined
-    ? ["turbo.json", "turbo.jsonc"].map((name) => path.join(root, name)).filter((file) => fs.existsSync(file))
-    : [path.resolve(root, selected)];
-  if (files.length !== 1) return conservative;
-  const config = readJson(files[0]);
+  const selected = rootTurboConfig(root, options, env);
+  if (!selected) return conservative;
+  const config = readJson(selected.file);
   if (!config || !isRecordObject(config.tasks)) return conservative;
   const taskMap = config.tasks;
   const globalFormalToolchain = Array.isArray(config.globalDependencies)
@@ -435,12 +441,9 @@ async function legacyGenerationConfig(root: string, args: string[], env: NodeJS.
   if (!reachesGen) return;
   const boundary = args.indexOf("--");
   const options = boundary < 0 ? args : args.slice(0, boundary);
-  const explicit = turboOption(options, "--root-turbo-json");
-  const selected = explicit?.value ?? env.TURBO_ROOT_TURBO_JSON;
-  if ((explicit && !explicit.value) || selected === "") return;
-  const files = selected === undefined ? ["turbo.json", "turbo.jsonc"].map((name) => path.join(root, name)).filter((file) => fs.existsSync(file)) : [path.resolve(root, selected)];
-  if (files.length !== 1) return;
-  const [file] = files;
+  const selected = rootTurboConfig(root, options, env);
+  if (!selected) return;
+  const { file, explicit } = selected;
   let text: string;
   try { text = fs.readFileSync(file, "utf8"); } catch { return; }
   if (!text.includes(".proof.dfy")) return;

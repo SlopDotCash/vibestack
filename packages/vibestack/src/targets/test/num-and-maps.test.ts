@@ -18,6 +18,14 @@ import { decodeCachedValue, encodeCachedValue, traceDigest } from "../../trace-v
 import { tsTarget, vibelangTarget } from "../ts.ts";
 import { compileSpecsWithQuint, createTempTracker, makeTestMemory, makeTestOwnerConfig, typecheckSpecsWithQuint } from "./_helpers.ts";
 
+function prepareAdapterProject(genDir: string): void {
+  fs.symlinkSync(path.resolve(import.meta.dirname, "../../../node_modules"), path.join(genDir, "node_modules"), "junction");
+  fs.writeFileSync(path.join(genDir, "tsconfig.json"), JSON.stringify({
+    compilerOptions: { target: "es2023", module: "nodenext", strict: true, noUncheckedIndexedAccess: true, noEmit: true, rewriteRelativeImportExtensions: true, skipLibCheck: true },
+    include: ["*.ts", "*.vibe"],
+  }));
+}
+
 const temps = createTempTracker();
 const makeTempDir = temps.makeTempDir;
 
@@ -529,11 +537,7 @@ pure def getEntryOr(s: State, key: str, fallback: int): int =
     expect(mod.parseLegacyState({ entries: { constructor: 2 } })).toBeUndefined();
     expect(mod.parseState(legacy).entries["$constructor"]).toBe(2);
 
-    fs.symlinkSync(path.resolve(import.meta.dirname, "../../../node_modules"), path.join(genDir, "node_modules"), "junction");
-    fs.writeFileSync(path.join(genDir, "tsconfig.json"), JSON.stringify({
-      compilerOptions: { target: "es2023", module: "nodenext", strict: true, noUncheckedIndexedAccess: true, noEmit: true, rewriteRelativeImportExtensions: true, skipLibCheck: true },
-      include: ["*.ts", "*.vibe"],
-    }));
+    prepareAdapterProject(genDir);
     fs.writeFileSync(path.join(genDir, "registry.effect-ts.ts"), effectAdapterTs("registry", "spec/registry.md", model.declarations, "registry-test"));
     fs.writeFileSync(path.join(genDir, "registry.effect.vibe"), effectAdapterVibe("registry", "spec/registry.md", model.declarations, "registry-test"));
     const run = spawnSync(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `
@@ -946,11 +950,7 @@ pure def lawNote(note: Note): bool = note.wei > 0`);
       [[charge, { ...law, lawsHold: false }], /lawNote/],
     ];
     for (const [steps, detail] of invalid) expect(await run([[first, ...steps]])).toMatchObject({ ok: false, detail: expect.stringMatching(detail) });
-    fs.symlinkSync(path.resolve(import.meta.dirname, "../../../node_modules"), path.join(genDir, "node_modules"), "junction");
-    fs.writeFileSync(path.join(genDir, "tsconfig.json"), JSON.stringify({
-      compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, rewriteRelativeImportExtensions: true, skipLibCheck: true },
-      include: ["*.ts", "*.vibe"],
-    }));
+    prepareAdapterProject(genDir);
     fs.writeFileSync(path.join(genDir, "pricer.effect-ts.ts"), effectAdapterTs("pricer", model.source, model.declarations, "pricer-test"));
     fs.writeFileSync(path.join(genDir, "pricer.effect.vibe"), effectAdapterVibe("pricer", model.source, model.declarations, "pricer-test"));
     const result = spawnSync(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `

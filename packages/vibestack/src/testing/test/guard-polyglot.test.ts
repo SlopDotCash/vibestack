@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { decide, ownedReason } from "../../guard.ts";
+import { decide, ownedReason, shellDeletes, shellWrites, simple } from "../../guard.ts";
 
 const scratchRoots: string[] = [];
 
@@ -88,6 +88,11 @@ describe("guard.ts polyglot test deletion and evidence protection", () => {
       "tests/__traces__/bombadil/run.json": "{}\n",
     });
 
+    const move = "mv src/CounterTest.kt src/Counter.kt";
+    expect(simple(["env", "MODE=test", "/bin/mv", "src/CounterTest.kt", "src/Counter.kt"])).toEqual(move.split(" "));
+    expect(shellDeletes(move, repo)).toEqual([path.join(repo, "src/CounterTest.kt")]);
+    expect(shellWrites(move, repo)).toEqual([path.join(repo, "src/Counter.kt")]);
+    expect(decide({ tool: "Bash", cwd: repo, command: move }).kind).toBe("ask");
     const del = (file: string) => decide({ tool: "Bash", cwd: repo, command: `rm ${file}` }).kind;
     expect(del("src/Vault.t.sol")).toBe("ask");
     expect(del("Sources/AppTests.swift")).toBe("ask");

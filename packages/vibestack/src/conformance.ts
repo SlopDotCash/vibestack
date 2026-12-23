@@ -892,6 +892,10 @@ interface PrecomputedStep<S, E> {
 
 function validateSent<S, E>(oracle: Oracle<S, E>, found: Found<E>, sent: Sent<E>): { event: E; by: unknown } | string {
   const { by, ...raw } = sent as Sent<E> & Record<string, unknown>;
+  return validateEvent(oracle, found, raw, by);
+}
+
+function validateEvent<S, E>(oracle: Oracle<S, E>, found: Found<E>, raw: unknown, by: unknown): { event: E; by: unknown } | string {
   const event = oracle.parseEvent(raw);
   if (event === undefined) return `${show(raw)} is not an event of the spec`;
   if (found.sender ? by === undefined || !oracle.parseSender || oracle.parseSender(by) === undefined : by !== undefined)
@@ -1275,10 +1279,9 @@ export interface Line { event?: unknown; by?: unknown; state?: unknown; out?: un
 
 /** Validate an input once for both driver and recorded-trace conformance. */
 export function transition<S, E>(oracle: Oracle<S, E>, found: Found<E>, before: S, raw: unknown, by: unknown): { event: E; allowed: boolean; after: S; out?: unknown } | string {
-  const event = oracle.parseEvent(raw);
-  if (event === undefined) return `${show(raw)} is not an event of the spec`;
-  if (found.sender ? by === undefined || !oracle.parseSender || oracle.parseSender(by) === undefined : by !== undefined)
-    return found.sender ? "the event needs a valid sender" : "the spec's events have no sender";
+  const sent = validateEvent(oracle, found, raw, by);
+  if (typeof sent === "string") return sent;
+  const { event } = sent;
   const result = oracle.step(before, event, by);
   const { state: after, out } = found.outputShape ? result as { state: S; out: unknown } : { state: result as S, out: undefined };
   return { event, allowed: oracle.enabled(before, event, by), after, out };

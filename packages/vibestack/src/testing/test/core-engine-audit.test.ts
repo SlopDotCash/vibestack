@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { collectGarbage } from "../../cache.ts";
+import { emptyRoles } from "../../gen.ts";
 import { dafnyFastStamps } from "../../gen-fast.ts";
 import { plain } from "../../gen/kinds.ts";
 import { printer } from "../../gen/print.ts";
@@ -351,22 +352,6 @@ describe("secrecy structural tainting", () => {
         },
       },
     };
-    const roles = {
-      stateType: undefined,
-      transitions: [],
-      always: [],
-      sometimes: [],
-      steps: [],
-      leadsTo: [],
-      laws: [],
-      opaques: [],
-      sender: undefined,
-      output: undefined,
-      refines: undefined,
-      admits: undefined,
-      subsets: [],
-      checks: [],
-    };
     expect(() => checkSecrets(
       {
         funs: [fun],
@@ -376,7 +361,7 @@ describe("secrecy structural tainting", () => {
         where: (def) => `spec/sec.md:1 (${def})`,
         variants: new Set(),
       },
-      roles,
+      emptyRoles(),
       ts,
     )).toThrow(/secret/i);
   });

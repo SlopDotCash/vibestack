@@ -1644,15 +1644,13 @@ function uncommented(text: string): string {
 
 /** The array or object literal that opens at `at`, through its matching bracket, strings skipped. */
 function literalAt(text: string, at: number): string {
-  let depth = 0;
-  for (let i = at; i < text.length; i++) {
-    const ch = text[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") {
-      for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
-    } else if (ch === "[" || ch === "{") depth++;
-    else if ((ch === "]" || ch === "}") && --depth === 0) return text.slice(at, i + 1);
-  }
-  return text.slice(at);
+  return spanAt(text, at, "[{", "]}");
+}
+
+function configQuoteEnd(text: string, at: number): number {
+  let end = at + 1;
+  while (end < text.length && text[end] !== text[at]) end += text[end] === "\\" ? 2 : 1;
+  return end;
 }
 
 /** The type annotation a declaration in a TypeScript config may give its name, as `const own: string[] = …`. */
@@ -1684,7 +1682,7 @@ function openers(text: string, positions: number[]): Map<number, number[]> {
   for (let i = 0; i < text.length; i++) {
     if (wanted.has(i)) out.set(i, [...stack]);
     const ch = text[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    if (ch === '"' || ch === "'" || ch === "`") i = configQuoteEnd(text, i);
     else if (ch === "[" || ch === "{" || ch === "(") stack.push(i);
     else if (ch === "]" || ch === "}" || ch === ")") stack.pop();
   }
@@ -1696,7 +1694,7 @@ function walkTopLevel(text: string, from: number, to: number, visit: (ch: string
   let depth = 0;
   for (let i = from; i < to; i++) {
     const ch = text[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
+    if (ch === '"' || ch === "'" || ch === "`") i = configQuoteEnd(text, i);
     else if (ch === "[" || ch === "{" || ch === "(") depth++;
     else if (ch === "]" || ch === "}" || ch === ")") depth--;
     else if (depth === 0 && visit(ch, i) === true) return;
@@ -1726,13 +1724,13 @@ const ERROR_KEY = /(?<![\w$."'`])([A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?(["'`])error
 const SEVERITY_KEYED = /(?:(["'`])[^"'`\s]+\1|[A-Za-z_$][\w$]*)\s*:\s*(?:\[\s*)?$/;
 
 /** The call, array or object literal that opens at `at`, through its matching bracket, strings skipped. */
-function spanAt(text: string, at: number): string {
+function spanAt(text: string, at: number, opening = "[{(", closing = "]})"): string {
   let depth = 0;
   for (let i = at; i < text.length; i++) {
     const ch = text[i]!;
-    if (ch === '"' || ch === "'" || ch === "`") for (i++; i < text.length && text[i] !== ch; i += text[i] === "\\" ? 2 : 1);
-    else if (ch === "[" || ch === "{" || ch === "(") depth++;
-    else if ((ch === "]" || ch === "}" || ch === ")") && --depth === 0) return text.slice(at, i + 1);
+    if (ch === '"' || ch === "'" || ch === "`") i = configQuoteEnd(text, i);
+    else if (opening.includes(ch)) depth++;
+    else if (closing.includes(ch) && --depth === 0) return text.slice(at, i + 1);
   }
   return text.slice(at);
 }
