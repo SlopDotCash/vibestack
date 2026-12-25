@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn, focusRing } from "@repo/ui";
-import { SHAW_URL } from "./links.ts";
+import { SHAW_URL, SLOP_LINKS } from "./links.ts";
 
 interface StackLink {
   readonly name: string;
@@ -147,6 +147,21 @@ export function StackFooter() {
             </a>
           ))}
         </div>
+
+        <nav aria-label="More from Slop" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <span>More from Slop</span>
+          {SLOP_LINKS.map((item) => (
+            <a
+              key={item.name}
+              href={item.href}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(focusRing, "rounded-sm font-medium text-foreground underline-offset-4 transition-colors duration-fast hover:text-primary hover:underline")}
+            >
+              {item.name}
+            </a>
+          ))}
+        </nav>
 
         <p className="text-xs text-muted-foreground">
           Made by{" "}

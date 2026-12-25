@@ -970,6 +970,14 @@ Each example is a standalone project consuming `vibestack` as a package:
 | `selftest/` | Tool self-tests, docs/example checks, and spec fixtures |
 | `.agents/skills/` | Canonical agent skills and references |
 
+## More from Slop
+
+Vibestack is one of four open-source Slop projects:
+
+- [Slop Tech](https://slop.cash/go/vibestack/slop-tech) builds and hosts Vibestack apps from the browser.
+- [Slop Cash](https://slop.cash/go/vibestack) lists open-source projects and splits funded pools among the contributors whose work was merged. [List your repository](https://slop.cash/go/vibestack/projects/new) for free.
+- [Sloperator](https://slop.cash/go/vibestack/sloperator) reviews pull requests and contributes to projects with your own AI subscriptions.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
