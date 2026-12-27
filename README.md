@@ -134,6 +134,14 @@ Read https://vibestack.fun/SKILL.md and create a new project.
 
 For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) or an existing repository (`Read https://vibestack.fun/SKILL.md and upgrade an existing project.`), open [vibestack.fun](https://vibestack.fun).
 
+**Or install the skill once**, from your own terminal, so new local chats in Claude Code, Codex, Cursor and OpenCode can find Vibestack by name:
+
+```bash
+npx skills add https://vibestack.fun/SKILL.md -g -y
+```
+
+`npx skills remove vibestack -g -y` takes it out again. This uses Vercel's [`skills` CLI](https://github.com/vercel-labs/skills), which sends usage data unless `DISABLE_TELEMETRY=1` is set.
+
 **Or run from the terminal** (requires Node 26+ and [pnpm](https://pnpm.io)):
 
 ```bash
