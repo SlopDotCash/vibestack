@@ -971,10 +971,10 @@ window.addEventListener("load",function(){if(!token)notifyReady();},{once:true})
 })`;
 
 function findLastClosingTagOutsideRaw(html: string, tagName: "body" | "html"): number {
-  const tokenRe = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>|<\/(body|html)\s*>/gi;
+  const tokenRe = /<!--[\s\S]*?-->|<(script|style|textarea|title|xmp|iframe|noembed|noframes)\b[^>]*>[\s\S]*?<\/\1\s*>|<\/(body|html)\s*>/gi;
   let last = -1;
   for (const match of html.matchAll(tokenRe)) {
-    if (match[1]?.toLowerCase() === tagName) last = match.index!;
+    if (match[2]?.toLowerCase() === tagName) last = match.index!;
   }
   return last;
 }
