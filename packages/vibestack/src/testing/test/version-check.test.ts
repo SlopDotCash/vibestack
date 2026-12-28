@@ -92,6 +92,28 @@ describe("version-check semver, cache, and project detection", () => {
       });
     }
 
+    const catalogUrl = "https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack.tgz";
+    for (const [specifier, workspace] of [
+      ["catalog:", `catalog:\n  vibestack: ${catalogUrl}\n`],
+      ["catalog:", `catalogs:\n  default:\n    vibestack: ${catalogUrl}\n`],
+      ["catalog:default", `catalogs:\n  default:\n    vibestack: ${catalogUrl}\n`],
+      ["catalog:pinned", `catalogs:\n  pinned:\n    vibestack: ${catalogUrl}\n`],
+    ] as const) {
+      const catalogued = makeTempDir("vs-ver-catalog-");
+      writeJson(path.join(catalogued, "package.json"), {
+        name: "catalog-app",
+        devDependencies: { vibestack: specifier },
+      });
+      writeFile(path.join(catalogued, "pnpm-workspace.yaml"), workspace);
+      writeJson(path.join(catalogued, "node_modules/vibestack/package.json"), { name: "vibestack", version: "0.3.5" });
+      expect(detectProjectVibestack(catalogued)).toMatchObject({
+        mode: "installed",
+        version: "0.3.5",
+        specifier: catalogUrl,
+        movingLatestUrl: true,
+      });
+    }
+
     const linked = makeTempDir("vs-ver-link-");
     writeJson(path.join(linked, "package.json"), {
       name: "local-app",

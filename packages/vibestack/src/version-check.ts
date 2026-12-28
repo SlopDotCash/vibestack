@@ -130,19 +130,34 @@ function readJsonRecord(filePath: string): Record<string, unknown> | undefined {
   }
 }
 
-function readWorkspaceCatalogVibestack(root: string): string | undefined {
+/** The `vibestack` entry of one pnpm catalog: "" (or "default") is `catalog:` or `catalogs.default`, any other name is `catalogs.<name>`. */
+function readWorkspaceCatalogVibestack(root: string, catalogName: string): string | undefined {
   const wsFile = path.join(root, "pnpm-workspace.yaml");
   if (!fs.existsSync(wsFile)) return undefined;
+  const wanted = catalogName === "default" ? "" : catalogName;
   try {
     const lines = fs.readFileSync(wsFile, "utf8").split(/\r?\n/);
-    let inCatalog = false;
+    let block: "catalog" | "catalogs" | undefined;
+    let inWanted = false;
+    let catalogIndent = 0;
     for (const raw of lines) {
       const line = raw.replace(/\s+#.*$/, "");
-      if (/^[^\s#]/.test(line)) {
-        inCatalog = /^catalog:\s*$/.test(line);
+      if (!line.trim() || line.trimStart().startsWith("#")) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        block = /^catalog:\s*$/.test(line) ? "catalog" : /^catalogs:\s*$/.test(line) ? "catalogs" : undefined;
+        inWanted = block === "catalog" && wanted === "";
         continue;
       }
-      if (!inCatalog) continue;
+      if (block === "catalogs") {
+        const heading = /^\s+["']?([^"'\s:]+)["']?:\s*$/.exec(line);
+        if (heading && (!inWanted || indent <= catalogIndent)) {
+          inWanted = (heading[1] === "default" ? "" : heading[1]) === wanted;
+          catalogIndent = indent;
+          continue;
+        }
+      }
+      if (!inWanted) continue;
       const match = /^\s+["']?vibestack["']?:\s*["']?([^"'\s]+)["']?\s*$/.exec(line);
       if (match?.[1]) return match[1];
     }
@@ -160,7 +175,8 @@ function readPackageVibestackSpecifier(root: string, pkg: Record<string, unknown
       const value = (group as Record<string, unknown>).vibestack;
       if (typeof value === "string" && value.trim()) {
         const trimmed = value.trim();
-        if (trimmed === "catalog:") return readWorkspaceCatalogVibestack(root) ?? trimmed;
+        const catalogName = /^catalog:(.*)$/.exec(trimmed)?.[1];
+        if (catalogName !== undefined) return readWorkspaceCatalogVibestack(root, catalogName) ?? trimmed;
         return trimmed;
       }
     }
