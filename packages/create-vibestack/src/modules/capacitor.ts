@@ -1,7 +1,46 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ScaffoldPlan } from "../plan.ts";
-import { toIdent } from "../skeletons/shared.ts";
+import { stripWorkspaceCatalogKeys, toIdent, updateTextFile } from "../skeletons/shared.ts";
+
+const CAPACITOR_SCRIPTS = ["cap:sync", "cap:release", "package:mobile"] as const;
+const CAPACITOR_CATALOG_KEYS = [
+  "@capacitor/android",
+  "@capacitor/cli",
+  "@capacitor/core",
+  "@capacitor/ios",
+] as const;
+
+function stripCapacitorFromPackageJson(pkgPath: string): void {
+  if (!fs.existsSync(pkgPath)) return;
+  const parsed: unknown = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  if (!isRecord(parsed)) return;
+  for (const field of ["dependencies", "devDependencies"] as const) {
+    const group = parsed[field];
+    if (!isRecord(group)) continue;
+    for (const key of Object.keys(group)) {
+      if (key.startsWith("@capacitor/")) delete group[key];
+    }
+  }
+  if (isRecord(parsed.scripts)) {
+    for (const key of CAPACITOR_SCRIPTS) delete parsed.scripts[key];
+  }
+  fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`);
+}
+
+function stripCapacitorModule(targetDir: string): void {
+  const appDir = path.join(targetDir, findWebAppDir(targetDir));
+  for (const name of ["capacitor.config.ts", "capacitor.config.js", "capacitor.config.json"]) {
+    fs.rmSync(path.join(appDir, name), { force: true });
+  }
+  fs.rmSync(path.join(appDir, "scripts", "capacitor-release.mjs"), { force: true });
+  stripCapacitorFromPackageJson(path.join(targetDir, "package.json"));
+  stripCapacitorFromPackageJson(path.join(appDir, "package.json"));
+  stripWorkspaceCatalogKeys(path.join(targetDir, "pnpm-workspace.yaml"), CAPACITOR_CATALOG_KEYS);
+  updateTextFile(path.join(targetDir, ".gitignore"), (content) =>
+    content.replace(/^\.vibestack-cap-dev\.json\r?\n/gm, ""),
+  );
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -56,6 +95,10 @@ if (!skipSync && hasNativePlatform) {
 `;
 
 export function applyCapacitorModule(targetDir: string, plan: ScaffoldPlan): void {
+  if (plan.withoutModules.includes("capacitor")) {
+    stripCapacitorModule(targetDir);
+    return;
+  }
   if (!plan.modules.includes("capacitor")) return;
   const appRel = findWebAppDir(targetDir);
   const appDir = path.join(targetDir, appRel);
