@@ -90,16 +90,75 @@ function unquoteYamlScalar(raw: string): string | undefined {
   return unquoted.length > 0 ? unquoted : undefined;
 }
 
+function flowMappingEntries(text: string): Map<string, string> | undefined {
+  const trimmed = text.trim().replace(/\s+#.*$/, "");
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return undefined;
+  const inner = trimmed.slice(1, -1).trim();
+  const entries = new Map<string, string>();
+  if (!inner) return entries;
+  let depth = 0;
+  let quote: string | undefined;
+  let start = 0;
+  const parts: string[] = [];
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i] ?? "";
+    if (quote) {
+      if (ch === quote && inner[i - 1] !== "\\") quote = undefined;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === "]") depth -= 1;
+    else if (ch === "," && depth === 0) {
+      parts.push(inner.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(inner.slice(start));
+  for (const part of parts) {
+    const match = /^\s*(?:([^:\s'"]+)|"([^"]+)"|'([^']+)')\s*:\s*(.+?)\s*$/.exec(part);
+    const key = match?.[1] ?? match?.[2] ?? match?.[3];
+    if (key !== undefined && match?.[4] !== undefined) entries.set(key, match[4]);
+  }
+  return entries;
+}
+
+function vibestackFromFlowCatalog(text: string, catalogName?: string): string | undefined {
+  const entries = flowMappingEntries(text);
+  if (!entries) return undefined;
+  if (catalogName === undefined) {
+    const raw = entries.get("vibestack");
+    return raw === undefined ? undefined : unquoteYamlScalar(raw);
+  }
+  const named = entries.get(catalogName);
+  if (named === undefined) return undefined;
+  const raw = flowMappingEntries(named)?.get("vibestack");
+  return raw === undefined ? undefined : unquoteYamlScalar(raw);
+}
+
 export function readCatalogVibestackVersion(yamlText: string, catalogName?: string): string | undefined {
   let section: "catalog" | "catalogs" | undefined;
   let inNamedCatalog = false;
   let namedCatalogIndent = -1;
-  for (const line of yamlText.split(/\r?\n/)) {
+  const lines = yamlText.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
     if (section === undefined) {
-      if (catalogName === undefined && /^catalog\s*:\s*(?:#.*)?$/.test(line)) {
-        section = "catalog";
-      } else if (catalogName !== undefined && /^catalogs\s*:\s*(?:#.*)?$/.test(line)) {
-        section = "catalogs";
+      const header = catalogName === undefined ? "catalog" : "catalogs";
+      const flowHeader = new RegExp(`^${header}\\s*:\\s*(\\{.*)$`).exec(line);
+      if (flowHeader?.[1] !== undefined) {
+        let text = flowHeader[1];
+        const depth = (value: string): number =>
+          [...value.replace(/"([^"\\]|\\.)*"|'[^']*'/g, "")].reduce(
+            (sum, ch) => sum + (ch === "{" ? 1 : ch === "}" ? -1 : 0),
+            0,
+          );
+        while (depth(text) > 0 && index + 1 < lines.length) {
+          index += 1;
+          text += ` ${lines[index] ?? ""}`;
+        }
+        return vibestackFromFlowCatalog(text, catalogName);
+      }
+      if (new RegExp(`^${header}\\s*:\\s*(?:#.*)?$`).test(line)) {
+        section = header;
       }
       continue;
     }
@@ -108,6 +167,11 @@ export function readCatalogVibestackVersion(yamlText: string, catalogName?: stri
     if (/^\S/.test(line)) break;
     const indent = line.length - line.trimStart().length;
     if (section === "catalogs" && !inNamedCatalog) {
+      const flowName = /^\s+(?:([^\s:'"]+)|"([^"]+)"|'([^']+)')\s*:\s*(\{.*)$/.exec(line);
+      const flowKey = flowName?.[1] ?? flowName?.[2] ?? flowName?.[3];
+      if (flowKey === catalogName && flowName?.[4] !== undefined) {
+        return vibestackFromFlowCatalog(flowName[4]);
+      }
       const nameMatch = /^\s+(?:([^\s:'"]+)|"([^"]+)"|'([^']+)')\s*:\s*(?:#.*)?$/.exec(line);
       const name = nameMatch?.[1] ?? nameMatch?.[2] ?? nameMatch?.[3];
       if (name === catalogName) {

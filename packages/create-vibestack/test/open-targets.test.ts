@@ -436,6 +436,13 @@ describe.concurrent("open-set directory targets and target version locking", () 
     const yaml = "packages:\n  - apps/*\n\ncatalogs:\n  default:\n    vibestack: ^0.3.1\n  legacy:\n    vibestack: 0.1.0\n";
     const pkg = { devDependencies: { vibestack: "catalog:default" } };
     expect(resolveTargetVibestackVersion("t", undefined, "0.9.0", pkg, yaml)).toBe("^0.3.1");
+    for (const flowYaml of [
+      "catalogs: { default: { vibestack: ^0.3.1 }, legacy: { vibestack: 0.1.0 } }\n",
+      "catalogs:\n  default: { vibestack: '^0.3.1' }\n  legacy:\n    vibestack: 0.1.0\n",
+      "catalogs: {\n  default: { vibestack: ^0.3.1 }\n}\n",
+    ]) {
+      expect(resolveTargetVibestackVersion("t", undefined, "0.9.0", pkg, flowYaml)).toBe("^0.3.1");
+    }
 
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-named-catalog-")));
     try {
