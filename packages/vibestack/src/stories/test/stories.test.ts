@@ -562,3 +562,19 @@ it("keeps component markup local, resolves custom spec roots and invalidates sta
   expect(component("Panel", moved).citations).toBeUndefined();
   expect(moved.diagnostics.join("\n")).toContain("under product/");
 });
+
+it("reports examples whose names become the same story export instead of dropping one silently", () => {
+  const workspace = join(root, "colliding-examples");
+  writeFiles(workspace, {
+    "package.json": '{"name":"@fixture/collide"}',
+    "tsconfig.json": readFileSync(join(root, "tsconfig.json"), "utf8"),
+    "src/Card.tsx": "export function Card({ label }: { label: string }) { return <span>{label}</span>; }\n",
+    "src/Card.meta.ts": 'export const meta = { args: { label: "hi" }, examples: { "signed-in": { label: "A" }, "signed in": { label: "B" }, default: { label: "C" } } };\n',
+  });
+  const result = generator({ root: workspace })();
+  expect(component("Card", result).stories.map((s) => s.name)).toEqual(["Default", "Signed In"]);
+  expect(result.diagnostics).toEqual([
+    'Card: stories "signed-in" and "signed in" both become the story SignedIn; rename one so neither is dropped',
+    'Card: stories "Default" and "default" both become the story Default; rename one so neither is dropped',
+  ]);
+});
