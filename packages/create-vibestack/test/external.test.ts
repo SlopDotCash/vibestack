@@ -88,6 +88,43 @@ describe("external.ts security guardrails", () => {
     expect(() => applyExternalKitDirectory(symManifestKit, targetDir, "@vibestack/test", "demo")).toThrow("refuses symlink");
   }));
 
+  test("rejects a malformed files field and duplicate destinations instead of silently dropping files", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    fs.writeFileSync(path.join(kitDir, "a.txt"), "A");
+    fs.writeFileSync(path.join(kitDir, "b.txt"), "B");
+
+    for (const files of ["oops", 42, true]) {
+      fs.writeFileSync(
+        path.join(kitDir, "vibestack-target.json"),
+        JSON.stringify({ name: "malformed", files }),
+      );
+      expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+        .toThrow("files must be an array or an object");
+    }
+
+    fs.writeFileSync(
+      path.join(kitDir, "vibestack-target.json"),
+      JSON.stringify({
+        name: "dup",
+        files: [{ from: "a.txt", to: "x.txt" }, { from: "b.txt", to: "x.txt" }],
+      }),
+    );
+    expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+      .toThrow('duplicate destination "x.txt"');
+
+    fs.writeFileSync(
+      path.join(kitDir, "vibestack-target.json"),
+      JSON.stringify({
+        name: "dup-inline",
+        files: { "x.txt": "a.txt" },
+        inlineFiles: { "x.txt": "INLINE" },
+      }),
+    );
+    expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+      .toThrow('duplicate destination "x.txt"');
+    expect(fs.existsSync(path.join(targetDir, "x.txt"))).toBe(false);
+  }));
+
   test("applies valid declarative kit with deterministic SHA-256 and projectName rendering", () => withTempDir((dir) => {
     const targetDir = path.join(dir, "out");
     fs.mkdirSync(targetDir, { recursive: true });
