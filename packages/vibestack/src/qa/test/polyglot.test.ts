@@ -148,6 +148,19 @@ describe("qa/runners parsers and selection", () => {
     expect(cases[3]!.status).toBe("skipped");
   });
 
+  it("decodes JUnit entities once, keeps CDATA literal, and survives out-of-range references", () => {
+    const cases = parseJunitXml(`<testsuite>
+  <testcase classname="C" name="a &#38;lt; b">
+    <failure message="expected &amp;lt;tag&amp;gt;"><![CDATA[literal &lt;tag&gt; &amp; text]]></failure>
+  </testcase>
+  <testcase classname="C" name="bad &#x110000; ref" />
+</testsuite>`);
+    expect(cases[0]!.name).toBe("a &lt; b");
+    expect(cases[0]!.failureMessages[0]).toContain("expected &lt;tag&gt;");
+    expect(cases[0]!.failureMessages[0]).toContain("literal &lt;tag&gt; &amp; text");
+    expect(cases[1]!.name).toBe("bad &#x110000; ref");
+  });
+
   it("parses forge test --json output with compiler log preamble and mixed duration formats", () => {
     const forgeOut = [
       "[⠒] Compiling...",

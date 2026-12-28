@@ -7,22 +7,29 @@ export interface ParsedJunitTestCase {
   readonly failureMessages: readonly string[];
 }
 
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  amp: "&",
+};
+
 function decodeXmlEntities(text: string): string {
+  // One pass, so a decoded "&" never starts a second decode ("&#38;lt;" is the
+  // literal text "&lt;", not "<"), and CDATA content stays literal. A numeric
+  // reference past the last code point is kept as written instead of throwing.
   return text
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
-      const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/g)
+    .map((part) => {
+      if (part.startsWith("<![CDATA[") && part.endsWith("]]>")) return part.slice(9, -3);
+      return part.replace(/&#x([0-9a-fA-F]+);|&#([0-9]+);|&(lt|gt|quot|apos|amp);/g, (whole, hex, dec, named) => {
+        if (named !== undefined) return NAMED_ENTITIES[named as string]!;
+        const code = Number.parseInt((hex ?? dec) as string, hex !== undefined ? 16 : 10);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+      });
     })
-    .replace(/&#([0-9]+);/g, (_, dec: string) => {
-      const code = Number.parseInt(dec, 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
-    })
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&amp;", "&");
+    .join("");
 }
 
 function parseXmlAttributes(rawAttrs: string): Record<string, string> {
