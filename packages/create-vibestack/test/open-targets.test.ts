@@ -355,6 +355,38 @@ describe.concurrent("open-set directory targets and target version locking", () 
     });
   }));
 
+  test("strips --without capacitor from external npm:<pkg> kits that ship it", () => inSandbox(async ({ root }) => {
+    const out = path.join(root, "ext-no-capacitor");
+    const cmd = parseArgs([out, "--target", "npm:@vibestack/web-kit", "--without", "capacitor", "--no-install"], root, packageVersion);
+    expect(cmd.kind).toBe("create");
+    if (cmd.kind !== "create") return;
+
+    await composeProject(cmd, packageRoot, packageVersion, {
+      unpacker: makeExternalUnpacker("@vibestack/web-kit", {
+        "package.json": JSON.stringify({ name: "{{projectName}}", scripts: { "cap:sync": "x", build: "y" } }),
+        "apps/app/package.json": JSON.stringify({
+          name: "@repo/app",
+          scripts: { "cap:sync": "x", "cap:release": "x", "package:mobile": "x", dev: "vite" },
+          dependencies: { "@capacitor/core": "^7.0.0", react: "^19.0.0" },
+          devDependencies: { "@capacitor/cli": "^7.0.0", "@capacitor/camera": "^7.0.0" },
+        }),
+        "apps/app/capacitor.config.ts": "export default {};",
+        "apps/app/scripts/capacitor-release.mjs": "// release",
+        "pnpm-workspace.yaml": "packages:\n  - apps/*\n\ncatalog:\n  '@capacitor/core': ^7.0.0\n  react: ^19.0.0\n",
+      }),
+    });
+
+    expect(fs.existsSync(path.join(out, "apps/app/capacitor.config.ts"))).toBe(false);
+    expect(fs.existsSync(path.join(out, "apps/app/scripts/capacitor-release.mjs"))).toBe(false);
+    const appPkg = readJson(path.join(out, "apps/app/package.json")) as { scripts: Record<string, string>; dependencies: Record<string, string>; devDependencies: Record<string, string> };
+    expect(appPkg.scripts).toEqual({ dev: "vite" });
+    expect(appPkg.dependencies).toEqual({ react: "^19.0.0" });
+    expect(appPkg.devDependencies).toEqual({});
+    const rootPkg = readJson(path.join(out, "package.json")) as { scripts: Record<string, string> };
+    expect(rootPkg.scripts).toEqual({ build: "y" });
+    expect(fs.readFileSync(path.join(out, "pnpm-workspace.yaml"), "utf8")).not.toContain("@capacitor/");
+  }));
+
   test("--example order without --vibestack-version uses release tarball and never inherits in-repo file: pin", () => inSandbox(async ({ work }) => {
     await runCli(["order-release", "--example", "order", "--no-install"], work);
     const pkg = readJson(path.join(work, "order-release", "package.json"));
