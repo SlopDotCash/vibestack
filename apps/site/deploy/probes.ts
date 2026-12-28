@@ -17,6 +17,18 @@ export const SITE_PROBES: readonly EndpointCheck[] = [
   },
   { path: "/SKILL.md", expectedStatus: 200, bodyIncludes: ["Vibestack"] },
   {
+    path: "/sitemap.xml",
+    expectedStatus: 200,
+    expectedHeaders: { "content-type": /^text\/xml/ },
+    bodyIncludes: ["https://vibestack.fun/", "<urlset"],
+  },
+  {
+    path: "/llms.txt",
+    expectedStatus: 200,
+    expectedHeaders: { "content-type": /^text\/plain/ },
+    bodyIncludes: ["# Vibestack", "https://vibestack.fun/SKILL.md"],
+  },
+  {
     path: "/docs",
     expectedStatus: 200,
     expectedHeaders: { "x-content-type-options": "nosniff" },

@@ -24,14 +24,15 @@ export async function publishReference(
   if (tree.revision !== data.revision || !readCheckout(repo, () => {})?.evidence) throw new Error("Stale checkout or reference");
   const layout = [...tree.inputs].filter(([file]) => file === "pnpm-lock.yaml" ||
     /^(?:apps\/site|template\/packages\/ui)\/src\//.test(file) && codeFile.test(file));
-  const pages = emitReference(repo, dist, template, preloads, renderer, data, previews, hash(JSON.stringify(layout)));
+  const { routes: referenceRoutes, ...pageStats } = emitReference(repo, dist, template, preloads, renderer, data, previews, hash(JSON.stringify(layout)));
   tree.check();
   const report = {
     revision: data.revision, digest: data.digest, tools: data.tools,
     files: Object.keys(data.files).length, routes: Object.keys(data.routes).length, redirects: data.redirects,
     unknown: Object.values(data.declarations).filter((item) => item.unknown.length).map((item) => item.id),
-    diagnostics: data.diagnostics, compiler: context.stats, pages, gallery,
+    diagnostics: data.diagnostics, compiler: context.stats, pages: pageStats, gallery,
   };
   saveCache(repo, "report", report);
   process.stdout.write("Reference " + JSON.stringify({ ...report, diagnostics: data.diagnostics.length, unknown: report.unknown.length }) + "\n");
+  return referenceRoutes;
 }

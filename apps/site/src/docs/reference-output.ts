@@ -112,7 +112,8 @@ export function emitReference(
     mkdirSync(path.dirname(name), { recursive: true });
     if (writeTextIfChanged(name, text)) stats.written++;
   };
-  const render = (page: ReferenceDoc, canonical: DocPage = page, token?: string) => {
+  const sitemapRoutes: string[] = [];
+  const render = (page: ReferenceDoc, canonical: DocPage = page, token?: string, sitemap = true) => {
     const key = hash(common + JSON.stringify(canonical));
     const prior = previous?.pages[page.path];
     let body: string;
@@ -127,9 +128,10 @@ export function emitReference(
     }
     const current = token ? body.replaceAll(token, data.revision) : body;
     emit(page.path.slice(1) + ".html", renderer.prerenderReference(template, page, current, preloads));
+    if (sitemap) sitemapRoutes.push(page.path);
   };
   for (const page of pages) render(page);
-  render({ ...previewPage(previews), previews });
+  render({ ...previewPage(previews), previews }, undefined, undefined, false);
   for (const [letter, rows] of buckets) emit("reference-search/" + letter + ".json", JSON.stringify(rows));
   for (const route of Object.keys(data.routes)) {
     const token = hash("revision/" + route).slice(0, 40);
@@ -150,5 +152,5 @@ export function emitReference(
     stats.removed++;
   }
   saveCache(repo, "pages", cache);
-  return stats;
+  return { ...stats, routes: sitemapRoutes };
 }

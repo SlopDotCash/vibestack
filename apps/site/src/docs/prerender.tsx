@@ -3,6 +3,8 @@ import { App } from "../App.tsx";
 import { DocsPage } from "./DocsPage.tsx";
 import { plainText } from "./markdown.ts";
 import { DOC_PAGES, type DocPage } from "./pages.ts";
+
+export { DOC_PAGES as SITE_DOC_PAGES };
 import type { RouteKind } from "../Site.tsx";
 import { StatesFigure } from "./StatesFigure.tsx";
 
