@@ -162,12 +162,6 @@ export function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-export function toIdent(projectName: string): string {
-  const cleaned = projectName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
-  if (!cleaned) return "app";
-  return /^[a-z]/.test(cleaned) ? cleaned : `app_${cleaned}`;
-}
-
 export function toPascal(name: string): string {
   const parts = name.split(/[^a-zA-Z0-9]+/).filter((part) => part.length > 0);
   if (parts.length === 0) return "App";

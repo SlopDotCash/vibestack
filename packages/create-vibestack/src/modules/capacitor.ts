@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ScaffoldPlan } from "../plan.ts";
-import { toIdent } from "../skeletons/shared.ts";
+
+/** The project name as one reverse-domain appId segment: letters and digits only, starting with a letter. */
+function appIdSegment(projectName: string): string {
+  const parts = projectName.split(/[^a-zA-Z0-9]+/).filter((part) => part.length > 0);
+  const joined = parts.map((part, i) => (i === 0 ? part : part[0]!.toUpperCase() + part.slice(1))).join("");
+  if (!joined) return "app";
+  return /^[a-zA-Z]/.test(joined) ? joined : `app${joined}`;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -102,7 +109,7 @@ export function applyCapacitorModule(targetDir: string, plan: ScaffoldPlan): voi
   fs.mkdirSync(path.dirname(releaseScriptPath), { recursive: true });
   fs.writeFileSync(releaseScriptPath, CAPACITOR_RELEASE_SCRIPT);
 
-  const appId = `dev.vibestack.${toIdent(plan.projectName)}`;
+  const appId = `dev.vibestack.${appIdSegment(plan.projectName)}`;
   const capConfig = `import type { CapacitorConfig } from "@capacitor/cli";
 
 const isProd = process.env.NODE_ENV === "production";
