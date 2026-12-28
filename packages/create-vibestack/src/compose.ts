@@ -311,8 +311,11 @@ function configuredOwnerPackageDirs(config: Record<string, unknown>): string[] {
   });
 }
 
-function parseWorkspacePatterns(yamlText: string): string[] {
+function parseWorkspacePatterns(yamlText: string): { include: string[]; exclude: string[] } {
   const patterns: string[] = [];
+  const addPattern = (clean: string) => {
+    if (clean) patterns.push(clean);
+  };
   let inPackages = false;
   for (const rawLine of yamlText.split(/\r?\n/)) {
     const line = rawLine.replace(/#.*$/, "");
@@ -324,7 +327,7 @@ function parseWorkspacePatterns(yamlText: string): string[] {
       if (rest.startsWith("[") && rest.endsWith("]")) {
         for (const item of rest.slice(1, -1).split(",")) {
           const clean = item.trim().replace(/^['"]|['"]$/g, "");
-          if (clean && !clean.startsWith("!")) patterns.push(clean);
+          addPattern(clean);
         }
         break;
       }
@@ -335,10 +338,14 @@ function parseWorkspacePatterns(yamlText: string): string[] {
     const item = /^\s*-\s*(.+)$/.exec(line);
     if (item?.[1]) {
       const clean = item[1].trim().replace(/^['"]|['"]$/g, "");
-      if (clean && !clean.startsWith("!")) patterns.push(clean);
+      addPattern(clean);
     }
   }
-  return patterns.map((pattern) => requireProjectPackagePath(pattern, "Workspace package pattern"));
+  const checked = (pattern: string) => requireProjectPackagePath(pattern, "Workspace package pattern");
+  return {
+    include: patterns.filter((pattern) => !pattern.startsWith("!")).map(checked),
+    exclude: patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => checked(pattern.slice(1))),
+  };
 }
 
 export function discoverWorkspacePackageDirs(targetDir: string): string[] {
@@ -355,13 +362,18 @@ export function discoverWorkspacePackageDirs(targetDir: string): string[] {
   const workspacePath = path.join(root, "pnpm-workspace.yaml");
   if (fs.existsSync(workspacePath)) {
     const patterns = parseWorkspacePatterns(fs.readFileSync(workspacePath, "utf8"));
-    for (const pattern of patterns) {
+    const matchedDirs = (pattern: string) => {
       const normalized = pattern.replace(/\/+$/, "");
-      const matched = fs.globSync(`${normalized}/package.json`, {
+      return fs.globSync(`${normalized}/package.json`, {
         cwd: root,
         exclude: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
-      });
-      for (const relManifest of matched) addManifest(relManifest);
+      }).map((relManifest) => path.dirname(relManifest));
+    };
+    const excluded = new Set(patterns.exclude.flatMap(matchedDirs));
+    for (const pattern of patterns.include) {
+      for (const dir of matchedDirs(pattern)) {
+        if (!excluded.has(dir)) addManifest(path.join(dir, "package.json"));
+      }
     }
   }
 

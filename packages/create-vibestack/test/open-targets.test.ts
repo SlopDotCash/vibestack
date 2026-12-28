@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { composeProject } from "../src/compose.ts";
+import { composeProject, discoverWorkspacePackageDirs } from "../src/compose.ts";
 import { parseArgs, releaseTarball, TARGETS_DIR_ENV } from "../src/plan.ts";
 
 const execAsync = promisify(execFile);
@@ -331,6 +331,22 @@ describe.concurrent("open-set directory targets and target version locking", () 
         unpacker: makeExternalUnpacker("@vibestack/bad-kit", files),
       })).rejects.toThrow("must stay within the project directory");
       expect(fs.existsSync(outBad)).toBe(false);
+    }
+  }));
+
+  test("honors pnpm-workspace.yaml negation patterns when discovering workspace packages", () => inSandbox(async ({ root }) => {
+    for (const [label, yaml] of [
+      ["block", "packages:\n  - 'packages/*'\n  - '!packages/excluded'\n"],
+      ["flow", "packages: ['packages/*', '!packages/excluded']\n"],
+      ["glob", "packages:\n  - 'packages/*'\n  - '!packages/ex*'\n"],
+    ] as const) {
+      const ws = path.join(root, label);
+      for (const pkg of ["packages/keep", "packages/excluded"]) {
+        fs.mkdirSync(path.join(ws, pkg), { recursive: true });
+        fs.writeFileSync(path.join(ws, pkg, "package.json"), "{}");
+      }
+      fs.writeFileSync(path.join(ws, "pnpm-workspace.yaml"), yaml);
+      expect(discoverWorkspacePackageDirs(ws)).toEqual(["packages/keep"]);
     }
   }));
 
