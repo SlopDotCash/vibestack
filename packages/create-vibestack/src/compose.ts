@@ -563,6 +563,12 @@ export async function composeProject(
         );
       },
     });
+    const effectivePlan: ScaffoldPlan = resolvedVersion === plan.vibestackVersion
+      ? plan
+      : { ...plan, vibestackVersion: resolvedVersion };
+    applyCapacitorModule(plan.targetDir, effectivePlan);
+    applyAlchemyModule(plan.targetDir, effectivePlan);
+    applyDesignSystemModule(plan.targetDir, effectivePlan);
     applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode);
     return { externalKit, resolvedVibestackVersion: resolvedVersion };
   }

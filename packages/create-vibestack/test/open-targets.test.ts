@@ -334,6 +334,27 @@ describe.concurrent("open-set directory targets and target version locking", () 
     }
   }));
 
+  test("applies --with modules to external npm:<pkg> kits, as for directory targets", () => inSandbox(async ({ root }) => {
+    const out = path.join(root, "ext-capacitor");
+    const cmd = parseArgs([out, "--target", "npm:@vibestack/web-kit", "--with", "capacitor", "--no-install"], root, packageVersion);
+    expect(cmd.kind).toBe("create");
+    if (cmd.kind !== "create") return;
+    expect(cmd.modules).toEqual(["capacitor"]);
+
+    await composeProject(cmd, packageRoot, packageVersion, {
+      unpacker: makeExternalUnpacker("@vibestack/web-kit", {
+        "package.json": JSON.stringify({ name: "{{projectName}}" }),
+        "apps/app/package.json": JSON.stringify({ name: "@repo/app" }),
+      }),
+    });
+
+    expect(fs.existsSync(path.join(out, "apps/app/capacitor.config.ts"))).toBe(true);
+    expect(readJson(path.join(out, "apps/app/package.json"))).toMatchObject({
+      scripts: { "cap:sync": "NODE_ENV=production npx cap sync" },
+      dependencies: { "@capacitor/core": "^7.0.0" },
+    });
+  }));
+
   test("--example order without --vibestack-version uses release tarball and never inherits in-repo file: pin", () => inSandbox(async ({ work }) => {
     await runCli(["order-release", "--example", "order", "--no-install"], work);
     const pkg = readJson(path.join(work, "order-release", "package.json"));
