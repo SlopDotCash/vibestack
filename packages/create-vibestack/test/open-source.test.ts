@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { composeProject } from "../src/compose.ts";
+import { applyOpenSourceFiles } from "../src/open-source.ts";
 import { BUILTIN_TARGETS, EXAMPLES, formatUsage, parseArgs } from "../src/plan.ts";
 import { loadEverythingDevShellFixture } from "./everything-dev-fixture.ts";
 
@@ -137,6 +138,74 @@ describe("--open-source", () => {
     expect(fs.existsSync(path.join(command.targetDir, "CONTRIBUTING.md"))).toBe(true);
     expect(fs.existsSync(path.join(command.targetDir, "SECURITY.md"))).toBe(true);
     const readme = fs.readFileSync(path.join(command.targetDir, "README.md"), "utf8");
+    expect(readme).toContain("Mine.");
+    expect(readme).toContain("## Get help with this project");
+  }));
+
+  test("a malformed package.json does not throw when CONTRIBUTING already exists", () => withTempDir((cwd) => {
+    fs.writeFileSync(path.join(cwd, "package.json"), "{not json\n");
+    fs.writeFileSync(path.join(cwd, "CONTRIBUTING.md"), "Mine.\n");
+    applyOpenSourceFiles(cwd, "app", openSource);
+    expect(fs.readFileSync(path.join(cwd, "CONTRIBUTING.md"), "utf8")).toBe("Mine.\n");
+    expect(fs.existsSync(path.join(cwd, "LICENSE"))).toBe(true);
+    expect(fs.existsSync(path.join(cwd, "SECURITY.md"))).toBe(true);
+    expect(fs.existsSync(path.join(cwd, "README.md"))).toBe(true);
+  }));
+
+  test("a malformed package.json with no CONTRIBUTING stops before any file is written", () => withTempDir((cwd) => {
+    fs.writeFileSync(path.join(cwd, "package.json"), "{not json\n");
+    expect(() => applyOpenSourceFiles(cwd, "app", openSource)).toThrow();
+    for (const file of ["LICENSE", "CONTRIBUTING.md", "SECURITY.md", "README.md"]) {
+      expect(fs.existsSync(path.join(cwd, file)), file).toBe(false);
+    }
+  }));
+
+  test("CONTRIBUTING follows the declared packageManager over a stray lockfile", () => withTempDir((cwd) => {
+    fs.writeFileSync(
+      path.join(cwd, "package.json"),
+      `${JSON.stringify({ name: "app", packageManager: "npm@10.8.0", scripts: { dev: "true", check: "true" } })}\n`,
+    );
+    fs.writeFileSync(path.join(cwd, "pnpm-lock.yaml"), "");
+    applyOpenSourceFiles(cwd, "app", openSource);
+    const contributing = fs.readFileSync(path.join(cwd, "CONTRIBUTING.md"), "utf8");
+    expect(contributing).toContain("npm install");
+    expect(contributing).toContain("npm run dev");
+    expect(contributing).toContain("npm run check");
+    expect(contributing).not.toContain("pnpm");
+  }));
+
+  for (const [lockfile, install, run] of [
+    ["package-lock.json", "npm install", "npm run check"],
+    ["yarn.lock", "yarn install", "yarn check"],
+    ["bun.lockb", "bun install", "bun run check"],
+  ] as const) {
+    test(`CONTRIBUTING follows a ${lockfile} lockfile`, () => withTempDir((cwd) => {
+      fs.writeFileSync(
+        path.join(cwd, "package.json"),
+        `${JSON.stringify({ name: "app", scripts: { check: "true" } })}\n`,
+      );
+      fs.writeFileSync(path.join(cwd, lockfile), "");
+      applyOpenSourceFiles(cwd, "app", openSource);
+      const contributing = fs.readFileSync(path.join(cwd, "CONTRIBUTING.md"), "utf8");
+      expect(contributing).toContain(install);
+      expect(contributing).toContain(run);
+      expect(contributing).not.toContain("pnpm");
+    }));
+  }
+
+  test("lowercase readme and license and docs/CONTRIBUTING.md are not duplicated", () => withTempDir((cwd) => {
+    fs.writeFileSync(path.join(cwd, "package.json"), `${JSON.stringify({ name: "app", scripts: {} })}\n`);
+    fs.writeFileSync(path.join(cwd, "readme.md"), "# App\n\nMine.\n");
+    fs.writeFileSync(path.join(cwd, "license"), "My own license.\n");
+    fs.mkdirSync(path.join(cwd, "docs"));
+    fs.writeFileSync(path.join(cwd, "docs/CONTRIBUTING.md"), "Mine too.\n");
+    applyOpenSourceFiles(cwd, "app", openSource);
+    expect(fs.existsSync(path.join(cwd, "README.md"))).toBe(false);
+    expect(fs.existsSync(path.join(cwd, "LICENSE"))).toBe(false);
+    expect(fs.existsSync(path.join(cwd, "CONTRIBUTING.md"))).toBe(false);
+    expect(fs.readFileSync(path.join(cwd, "license"), "utf8")).toBe("My own license.\n");
+    expect(fs.readFileSync(path.join(cwd, "docs/CONTRIBUTING.md"), "utf8")).toBe("Mine too.\n");
+    const readme = fs.readFileSync(path.join(cwd, "readme.md"), "utf8");
     expect(readme).toContain("Mine.");
     expect(readme).toContain("## Get help with this project");
   }));
