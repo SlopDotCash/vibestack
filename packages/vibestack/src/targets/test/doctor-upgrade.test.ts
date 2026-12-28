@@ -741,6 +741,19 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(fs.readFileSync(file, "utf8")).toBe(before);
   });
 
+  it("bumps a root vibestack pin declared in both dependency fields", async () => {
+    const root = makeTempDir("vs-bump-both-");
+    writeJson(path.join(root, "package.json"), {
+      name: "consumer",
+      devDependencies: { vibestack: "file:old.tgz" },
+      dependencies: { vibestack: "file:older.tgz" },
+    });
+    const dry = await upgradeProject(root, { version: "9.8.7", dryRun: true, warn: () => {} });
+    const spec = "https://github.com/SlopDotCash/vibestack/releases/download/v9.8.7/vibestack-9.8.7.tgz";
+    expect(dry.bumped).toContain(`package.json devDependencies.vibestack -> ${spec}`);
+    expect(dry.bumped).toContain(`package.json dependencies.vibestack -> ${spec}`);
+  });
+
   it("refuses the wrong package or a damaged local archive before changing dependency pins", async () => {
     const root = makeTempDir("vs-source-check-");
     writeJson(path.join(root, "package.json"), { name: "consumer", devDependencies: { vibestack: "file:old.tgz" } });
