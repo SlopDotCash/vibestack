@@ -132,4 +132,19 @@ describe("external.ts security guardrails", () => {
       expect(fs.readdirSync(targetDir)).toEqual([]);
     }
   }));
+
+  test("rejects destinations blocked by an existing target file before writing anything", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    fs.writeFileSync(path.join(kitDir, "a.txt"), "A");
+    fs.writeFileSync(path.join(kitDir, "b.txt"), "B");
+    fs.writeFileSync(path.join(targetDir, "x"), "existing");
+    fs.writeFileSync(
+      path.join(kitDir, "vibestack-target.json"),
+      JSON.stringify({ name: "blocked", files: { "a.txt": "a.txt", "x/y.txt": "b.txt" } }),
+    );
+    expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+      .toThrow('destination "x/y.txt" needs "x" to be a directory');
+    expect(fs.readdirSync(targetDir)).toEqual(["x"]);
+    expect(fs.readFileSync(path.join(targetDir, "x"), "utf8")).toBe("existing");
+  }));
 });
