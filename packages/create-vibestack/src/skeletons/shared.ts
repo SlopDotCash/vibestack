@@ -287,7 +287,7 @@ export interface CheckWorkflowOptions {
 
 function resolveCiVibestackSpec(version: string | undefined): { readonly spec: string; readonly cacheTag: string } {
   const raw = version?.trim() ?? "";
-  if (raw.length === 0 || /^(?:file|link|workspace):/i.test(raw) || raw.startsWith(".") || raw.startsWith("/")) {
+  if (raw.length === 0 || /^(?:file|link|portal|workspace):/i.test(raw) || raw.startsWith(".") || raw.startsWith("/")) {
     return { spec: VIBESTACK_LATEST_URL, cacheTag: "latest" };
   }
   if (/^https?:\/\//i.test(raw)) {

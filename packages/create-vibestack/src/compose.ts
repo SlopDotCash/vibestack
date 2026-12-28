@@ -58,7 +58,7 @@ function parseJsonObjectText(label: string, text: string): Record<string, unknow
 
 export function isAuthoringRepoPin(spec: string): boolean {
   const trimmed = spec.trim();
-  return /^(?:file|link|workspace):/i.test(trimmed) || trimmed.startsWith(".") || trimmed.startsWith("/");
+  return /^(?:file|link|portal|workspace):/i.test(trimmed) || trimmed.startsWith(".") || trimmed.startsWith("/");
 }
 
 function formatYamlScalar(value: string): string {

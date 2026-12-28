@@ -245,11 +245,12 @@ describe.concurrent("open-set directory targets and target version locking", () 
     });
   }));
 
-  test("refuses authoring-repo-only pins (file:, workspace:, link:, relative/abs paths, and catalog relative pins) with nothing written", () => inSandbox(async ({ root, targetsRoot, env }) => {
+  test("refuses authoring-repo-only pins (file:, workspace:, link:, portal:, relative/abs paths, and catalog relative pins) with nothing written", () => inSandbox(async ({ root, targetsRoot, env }) => {
     const badPins: readonly (readonly [string, Record<string, string>])[] = [
       ["bad-file", { "package.json": JSON.stringify({ name: "bad-file", devDependencies: { vibestack: "file:../../packages/vibestack" } }) }],
       ["bad-workspace", { "package.json": JSON.stringify({ name: "bad-ws", dependencies: { vibestack: "workspace:*" } }) }],
       ["bad-link", { "package.json": JSON.stringify({ name: "bad-link", devDependencies: { vibestack: "link:../vibestack" } }) }],
+      ["bad-portal", { "package.json": JSON.stringify({ name: "bad-portal", devDependencies: { vibestack: "portal:../vibestack" } }) }],
       ["bad-dot", { "package.json": JSON.stringify({ name: "bad-dot", devDependencies: { vibestack: "./vibestack.tgz" } }) }],
       ["bad-abs", { "package.json": JSON.stringify({ name: "bad-abs", devDependencies: { vibestack: "/tmp/vibestack.tgz" } }) }],
       ["bad-catalog", {
