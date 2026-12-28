@@ -114,6 +114,25 @@ describe("version-check semver, cache, and project detection", () => {
     expect(detectProjectVibestack(authoring).mode).toBe("authoring");
   });
 
+  it("resolves the default catalog written under catalogs: and named catalog:default", () => {
+    const movingUrl = "https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack.tgz";
+    for (const specifier of ["catalog:", "catalog:default"]) {
+      const dir = makeTempDir("vs-ver-catalogs-");
+      writeJson(path.join(dir, "package.json"), { name: "catalog-app", devDependencies: { vibestack: specifier } });
+      writeFile(path.join(dir, "pnpm-workspace.yaml"), [
+        "packages:",
+        "  - apps/*",
+        "catalogs:",
+        "  legacy:",
+        "    vibestack: 0.1.0",
+        "  default:",
+        `    vibestack: ${movingUrl}`,
+        "",
+      ].join("\n"));
+      expect(detectProjectVibestack(dir)).toMatchObject({ specifier: movingUrl, movingLatestUrl: true });
+    }
+  });
+
   it("honors cache TTL, negative cache, offline fail-open, CI skip, and env overrides", () => {
     const dir = makeTempDir("vs-ver-cache-");
     const cacheFile = path.join(dir, "latest-release.json");
