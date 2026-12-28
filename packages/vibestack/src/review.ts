@@ -474,9 +474,16 @@ function contractOf(file: string, code: string, absFile?: string): string[] {
   }
   const ts = tsApi();
   const sf = parsedSourceFile(file, code);
+  const functionValued = (n: TS.Node | undefined): boolean => {
+    while (n && ts.isParenthesizedExpression(n)) n = n.expression;
+    return !!n && (ts.isArrowFunction(n) || ts.isFunctionExpression(n));
+  };
   const named = (n: TS.Node): string | undefined =>
-    // A local variable is not a declaration a contract is about; a constant of the file is.
+    // A local variable is not a declaration a contract is about, unless it holds a function an annotation can sit in;
+    // a constant of the file is. A top-level function-valued constant is named by its statement, not twice.
     ts.isVariableStatement(n) ? (ts.isSourceFile(n.parent) ? n.declarationList.declarations.map((d) => d.name.getText(sf)).join(", ") : undefined)
+    : ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && functionValued(n.initializer)
+      && !ts.isSourceFile(n.parent.parent.parent) ? n.name.text
     : (ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isClassDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)
       || ts.isPropertyDeclaration(n) || ts.isPropertySignature(n)) && n.name ? n.name.getText(sf) : undefined;
   /** The names of the declarations around a position, outermost first; a comment belongs to the declaration it leads. */
