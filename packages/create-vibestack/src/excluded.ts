@@ -29,10 +29,12 @@ const EXCLUDED_ENTRIES = new Set([
 ]);
 
 export function excludedEntry(name: string): boolean {
+  const lower = name.toLowerCase();
   return EXCLUDED_ENTRIES.has(name)
+    || lower === ".git"
     || name.startsWith(".coverage.")
     || name.endsWith(".egg-info")
     || name.endsWith(".vibe.node.d.ts")
     || /\.(?:py[co]|tsbuildinfo)$/.test(name)
-    || name === ".env" || (name.startsWith(".env.") && name !== ".env.example");
+    || lower === ".env" || (lower.startsWith(".env.") && lower !== ".env.example");
 }
