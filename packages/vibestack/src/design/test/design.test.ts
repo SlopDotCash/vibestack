@@ -188,6 +188,14 @@ test("check passes on the project's tokens and design.md, and detects a stale de
   expect(check(next, syncDoc(doc, next))).toEqual([])
 })
 
+test("a token value holding the tokens:end marker does not break design.md sync", () => {
+  const marked = parseTokens({ ...tokens, font: { ...tokens.font, sans: "Inter <!-- tokens:end --> sans-serif" } })
+  const doc = syncDoc(readFileSync(join(dir, "design.md"), "utf8"), marked)
+  expect(doc).toContain("| `font.sans` | Inter &lt;!-- tokens:end --> sans-serif |")
+  expect(syncDoc(doc, marked)).toBe(doc)
+  expect(check(marked, doc)).toEqual([])
+})
+
 test("a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes", async () => {
   // The CLI builds a copy under the project's .cache/, so this never races the project's own build; Tailwind still resolves from the project.
   mkdirSync(join(dir, ".cache"), { recursive: true })
