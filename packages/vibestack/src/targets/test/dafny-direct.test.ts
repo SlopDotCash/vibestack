@@ -796,6 +796,20 @@ export function bounded(): bigint {
     expect(await mutateSpec(file, { ...options, concurrency: 1 })).toEqual(parallel);
   }, 120_000);
 
+  it("mutates a guard whose string ends in a backslash, which Quint does not treat as an escape", async () => {
+    const file = path.join(SUITE_CACHE, "backslash.md");
+    fs.writeFileSync(file, [
+      "# Count", "## Limit", "### One increment", "```quint",
+      "pure val initial = 0",
+      'pure def canInc(n: int): bool = "a\\" != "b" and n < 1',
+      "pure def inc(n: int): int = n + 1",
+      "pure def alwaysValid(n: int): bool = n <= 1",
+      "```",
+    ].join("\n"));
+    const result = await mutateSpec(file, { samples: 3, steps: 4, checkInvariants: false });
+    expect(result.mutants.map((m) => [m.expr, m.status])).toEqual([['"a\\" != "b"', "survived"], ["n < 1", "killed"]]);
+  }, 120_000);
+
   it("mutates the actual opaque harness and requires a settled trace before judging the guard", async () => {
     const spec = path.join(SUITE_CACHE, "slots.md");
     const run = (law: string, initial = "0") => {

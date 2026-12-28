@@ -103,11 +103,9 @@ function scanNext(src: string, i: number): number {
     return nl < 0 ? src.length : nl;
   }
   if (ch === '"') {
-    for (let j = i + 1; j < src.length; j++) {
-      if (src[j] === "\\") { j++; continue; }
-      if (src[j] === '"') return j + 1;
-    }
-    return src.length;
+    // A Quint string ends at its next quote; it has no escapes (parse.ts, `scan`).
+    const close = src.indexOf('"', i + 1);
+    return close < 0 ? src.length : close + 1;
   }
   return i + 1;
 }
