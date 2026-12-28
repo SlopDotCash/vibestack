@@ -634,6 +634,19 @@ describe("offline example packages", () => {
     }
   }), 120_000);
 
+  test("copying a target omits credential files beside .env", () => withTempDir(async (cwd) => {
+    const source = path.join(cwd, "source");
+    const dest = path.join(cwd, "dest");
+    const credentials = [".envrc", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", ".aws/credentials", ".ssh/config", "src/.netrc"];
+    for (const file of [...credentials, "package.json", "src/index.ts", "id_rsa.pub"]) {
+      fs.mkdirSync(path.dirname(path.join(source, file)), { recursive: true });
+      fs.writeFileSync(path.join(source, file), "x");
+    }
+    await copyDirectory(source, dest, { skipLockfile: false });
+    for (const file of credentials) expect(fs.existsSync(path.join(dest, file))).toBe(false);
+    for (const file of ["package.json", "src/index.ts", "id_rsa.pub"]) expect(fs.existsSync(path.join(dest, file))).toBe(true);
+  }));
+
   test("rebuilding from a source archive prunes stale examples and omits private files and build output", () => withTempDir(async (cwd) => {
     const build = path.join(cwd, "packages/create-vibestack");
     for (const file of ["package.json", "src", "scripts/build.mjs", "tsconfig.build.json", "../vibestack/scripts/compile.mjs", "../vibestack/src/remote/lock.ts"]) {
