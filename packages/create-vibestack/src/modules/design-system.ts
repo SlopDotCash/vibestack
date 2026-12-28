@@ -28,6 +28,30 @@ function stripDesignSystemFromPackageJson(pkgPath: string): void {
   stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"]);
 }
 
+/** Add `packages/*` to the workspace `packages:` list, wherever that list sits in the file. */
+function addWorkspacePackagesPattern(yamlText: string): string {
+  const eol = yamlText.includes("\r\n") ? "\r\n" : "\n";
+  const lines = yamlText.split(/\r?\n/);
+  const packagesIndex = lines.findIndex((line) => /^packages\s*:/.test(line));
+  if (packagesIndex === -1) {
+    return `${yamlText.trimEnd()}${eol}packages:${eol}  - packages/*${eol}`;
+  }
+  const flow = /^(packages\s*:\s*\[)(.*)(\]\s*(?:#.*)?)$/.exec(lines[packagesIndex] ?? "");
+  if (flow) {
+    const items = (flow[2] ?? "").trim();
+    lines[packagesIndex] = `${flow[1]}${items ? `${items}, ` : ""}'packages/*'${flow[3]}`;
+    return lines.join(eol);
+  }
+  let insertAt = packagesIndex + 1;
+  for (let i = packagesIndex + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (/^\S/.test(line)) break;
+    if (/^\s*-\s/.test(line)) insertAt = i + 1;
+  }
+  lines.splice(insertAt, 0, "  - packages/*");
+  return lines.join(eol);
+}
+
 export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): void {
   if (plan.withoutModules.includes("design-system")) {
     fs.rmSync(path.join(targetDir, "packages", "design-system"), { recursive: true, force: true });
@@ -90,7 +114,7 @@ export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): 
   if (fs.existsSync(wsPath)) {
     const current = fs.readFileSync(wsPath, "utf8");
     if (!current.includes("packages/*")) {
-      fs.writeFileSync(wsPath, `${current.trimEnd()}\n  - packages/*\n`);
+      fs.writeFileSync(wsPath, addWorkspacePackagesPattern(current));
     }
   }
 }
