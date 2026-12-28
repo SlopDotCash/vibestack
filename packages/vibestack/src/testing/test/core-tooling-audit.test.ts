@@ -117,6 +117,24 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(cleanedAws).not.toContain("stoken99");
     expect(cleanedAws).not.toContain("oauthcode123");
   });
+
+  it("redacts passphrase and passcode fields, params and headers like passwords", () => {
+    const payload = {
+      passphrase: "correct-horse-battery",
+      nested: { userPasscode: "864209" },
+      url: "https://example.com/cb?passphrase=abc123&passcode=9999",
+      headers: { "x-passphrase": "abc123" },
+    };
+    const scrubbed = redactPayload(payload);
+    expect(scrubbed.passphrase).toBe("[REDACTED]");
+    expect(scrubbed.nested.userPasscode).toBe("[REDACTED]");
+    expect(scrubbed.url).not.toContain("abc123");
+    expect(scrubbed.url).not.toContain("9999");
+    expect(scrubbed.headers["x-passphrase"]).toBe("[REDACTED]");
+    expect(findSecrets(payload).length).toBeGreaterThanOrEqual(4);
+    expect(findSecrets(scrubbed)).toEqual([]);
+    expect(redactStringSecrets("see ?passphrase=abc123 end")).not.toContain("abc123");
+  });
 });
 
 describe("eslint.ts security, bypass, and false-positive fixes", () => {
