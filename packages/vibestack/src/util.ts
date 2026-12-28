@@ -1728,20 +1728,49 @@ function unescapeTitle(raw: string) {
   return { text, offset };
 }
 
-export function jvmSource(text: string) {
+/** Strings and comments blanked out; Kotlin block comments nest, Java's do not. */
+export function jvmSource(text: string, nested = false) {
   const comments: CitationRange[] = [];
-  const code = text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (part: string, at: number) => {
-    if (part.startsWith("/")) comments.push([at, at + part.length]);
-    return part.replace(/[^\r\n]/g, " ");
-  });
-  return { comments, code };
+  const blanked = text.split("");
+  const blank = (from: number, to: number) => {
+    for (let i = from; i < to; i++) if (blanked[i] !== "\n" && blanked[i] !== "\r") blanked[i] = " ";
+  };
+  let i = 0;
+  while (i < text.length) {
+    const pair = text.slice(i, i + 2);
+    if (pair === "//") {
+      const end = text.indexOf("\n", i);
+      const to = end < 0 ? text.length : end;
+      comments.push([i, to]); blank(i, to); i = to;
+    } else if (pair === "/*") {
+      let depth = 1;
+      let j = i + 2;
+      while (j < text.length && depth > 0) {
+        if (nested && text.startsWith("/*", j)) { depth++; j += 2; }
+        else if (text.startsWith("*/", j)) { depth--; j += 2; }
+        else j++;
+      }
+      comments.push([i, j]); blank(i, j); i = j;
+    } else if (text.startsWith('"""', i)) {
+      const end = text.indexOf('"""', i + 3);
+      const to = end < 0 ? text.length : end + 3;
+      blank(i, to); i = to;
+    } else if (text[i] === '"' || text[i] === "'") {
+      const quote = text[i];
+      let j = i + 1;
+      while (j < text.length && text[j] !== quote && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+      const to = Math.min(j + 1, text.length);
+      blank(i, to); i = to;
+    } else i++;
+  }
+  return { comments, code: blanked.join("") };
 }
 
 function citationMatches(file: string, text: string, specDir: string, script?: ScriptRegistration) {
   const found: { start: number; end: number; citation: Citation }[] = [];
   if (!text.includes(specDir + "/")) return found;
   let ranges: CitationRange[];
-  if (/\.(?:java|kt)$/.test(file)) ranges = jvmSource(text).comments;
+  if (/\.(?:java|kt)$/.test(file)) ranges = jvmSource(text, file.endsWith(".kt")).comments;
   else if (/\.(?:[cm]?[jt]sx?|vibex?)$/i.test(file)) ranges = scriptCitationRanges(file, text, script);
   else ranges = [[0, text.length]];
   const pattern = citationMatcher(specDir).prefix;
@@ -2121,6 +2150,7 @@ export function findCodeBraceBlockEnd(lines: readonly string[], startIdx: number
   let blockCommentDepth = 0;
   let inTripleQuote = false;
   const supportsTriple = ext === ".swift" || ext === ".kt" || ext === ".java";
+  const nestedComments = ext === ".swift" || ext === ".kt" || ext === ".dfy";
 
   for (let i = startIdx; i < lines.length; i += 1) {
     const line = lines[i]!;
@@ -2130,6 +2160,7 @@ export function findCodeBraceBlockEnd(lines: readonly string[], startIdx: number
       const next = line[k + 1];
 
       if (blockCommentDepth > 0) {
+        if (nestedComments && ch === "/" && next === "*") { blockCommentDepth += 1; k += 2; continue; }
         if (ch === "*" && next === "/") { blockCommentDepth -= 1; k += 2; continue; }
         k += 1;
         continue;

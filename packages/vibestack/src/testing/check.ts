@@ -644,7 +644,7 @@ const SOLIDITY_GEN_BASE_RE = /(?:^|\/)test\/gen\/[^/]*ConformanceBase\.t\.sol$/;
 const SWIFT_STD_AND_TEST_MODS = new Set(["XCTest", "Testing", "Foundation", "Combine", "SwiftUI", "UIKit", "Darwin", "Glibc"]);
 
 function stripLineCommentsByExt(lines: readonly string[], ext: string): string[] {
-  if (ext === ".java" || ext === ".kt") return jvmSource(lines.join("\n")).code.split("\n");
+  if (ext === ".java" || ext === ".kt") return jvmSource(lines.join("\n"), ext === ".kt").code.split("\n");
   const out: string[] = [];
   let inBlock = false;
   for (const raw of lines) {
