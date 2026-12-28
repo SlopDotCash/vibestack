@@ -100,6 +100,13 @@ describe("version-check semver, cache, and project detection", () => {
     writeJson(path.join(linked, "node_modules/vibestack/package.json"), { name: "vibestack", version: "0.3.5" });
     expect(detectProjectVibestack(linked).isLocalLink).toBe(true);
 
+    for (const spec of ["link:../vibestack", "portal:../vibestack", "workspace:*"]) {
+      const local = makeTempDir("vs-ver-local-");
+      writeJson(path.join(local, "package.json"), { name: "local-app", devDependencies: { vibestack: spec } });
+      writeJson(path.join(local, "node_modules/vibestack/package.json"), { name: "vibestack", version: "0.3.5" });
+      expect(detectProjectVibestack(local).isLocalLink, spec).toBe(true);
+    }
+
     const vendored = makeTempDir("vs-ver-vendored-");
     writeJson(path.join(vendored, "package.json"), { name: "vibestack", version: "0.1.0" });
     writeFile(path.join(vendored, "vibestack/spec.ts"), "export {};\n");
