@@ -436,6 +436,8 @@ describe.concurrent("open-set directory targets and target version locking", () 
     for (const yaml of [
       "packages:\n- apps/*\n- packages/*\n\ncatalog:\n  effect: 4.1.1\n",
       "packages: [\n  'apps/*',\n  'packages/*',\n]\ncatalog:\n  effect: 4.1.1\n",
+      "packages: [\n  'packages/{ui,api}',\n  'apps/*',\n]\ncatalog:\n  effect: 4.1.1\n",
+      "packages: ['apps/[a]pp', 'packages/*']\ncatalog:\n  effect: 4.1.1\n",
     ]) {
       const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-ws-patterns-")));
       try {
