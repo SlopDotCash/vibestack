@@ -368,6 +368,16 @@ function pageInputsInfo(
     }
   };
   for (const file of packageFiles(base, (file) => !checkedOnly(file) && !file.startsWith("gen/"), { onSymlink })) read(path.join(base, file), true);
+  for (let dir = base, depth = 0; depth < 4; depth++) {
+    const tokens = [path.join(dir, "tokens.json"), path.join(dir, "packages", "design-system", "tokens.json")].find((candidate) => checkFile(candidate));
+    if (tokens) {
+      if (withinScope(tokens)) read(tokens, false);
+      break;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
   const own = manifest(base);
   const words = new Set(reachableScriptBodies(own.scripts ?? {}, launch).flatMap((script) => script.split(/\s+/)));
   for (const word of words) if (word.startsWith("./") || word.startsWith("../")) follow(path.join(base, "package.json"), word);
