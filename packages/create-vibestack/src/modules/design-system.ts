@@ -28,6 +28,33 @@ function stripDesignSystemFromPackageJson(pkgPath: string): void {
   stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"]);
 }
 
+function hasWorkspacePackagesPattern(yamlText: string): boolean {
+  const lines = yamlText.split(/\r?\n/);
+  const packagesIndex = lines.findIndex((line) => /^packages\s*:/.test(line));
+  if (packagesIndex === -1) return false;
+  const clean = (raw: string): string =>
+    raw.trim().replace(/\s+#.*$/, "").trim().replace(/^['"]|['"]$/g, "");
+  const first = lines[packagesIndex] ?? "";
+  if (/^packages\s*:\s*\[/.test(first)) {
+    let flow = first.slice(first.indexOf("[") + 1);
+    for (let i = packagesIndex + 1; !flow.includes("]") && i < lines.length; i += 1) {
+      flow += ` ${lines[i] ?? ""}`;
+    }
+    const inner = flow.slice(0, flow.indexOf("]") === -1 ? undefined : flow.indexOf("]"));
+    return inner.split(",").some((item) => clean(item) === "packages/*");
+  }
+  for (let i = packagesIndex + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    const item = /^\s*-\s+(.+)$/.exec(line);
+    if (item?.[1]) {
+      if (clean(item[1]) === "packages/*") return true;
+      continue;
+    }
+    if (/^\S/.test(line)) break;
+  }
+  return false;
+}
+
 /** Add `packages/*` to the workspace `packages:` list, wherever that list sits in the file. */
 function addWorkspacePackagesPattern(yamlText: string): string {
   const eol = yamlText.includes("\r\n") ? "\r\n" : "\n";
@@ -44,9 +71,19 @@ function addWorkspacePackagesPattern(yamlText: string): string {
   }
   if (/^packages\s*:\s*\[/.test(lines[packagesIndex] ?? "")) {
     const closeIndex = lines.findIndex(
-      (line, i) => i > packagesIndex && /^\s*\]\s*(?:#.*)?$/.test(line),
+      (line, i) => i > packagesIndex && line.includes("]"),
     );
-    if (closeIndex === -1) return yamlText;
+    if (closeIndex === -1) {
+      throw new Error("pnpm-workspace.yaml packages flow list is missing its closing ].");
+    }
+    const closeLine = lines[closeIndex] ?? "";
+    if (!/^\s*\]/.test(closeLine)) {
+      const bracket = closeLine.indexOf("]");
+      const before = closeLine.slice(0, bracket).trimEnd();
+      const separator = before.endsWith(",") || before.endsWith("[") ? " " : ", ";
+      lines[closeIndex] = `${before}${separator}'packages/*'${closeLine.slice(bracket)}`;
+      return lines.join(eol);
+    }
     let prev = closeIndex - 1;
     while (prev > packagesIndex && !(lines[prev] ?? "").trim()) prev -= 1;
     const prevLine = lines[prev] ?? "";
@@ -133,7 +170,7 @@ export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): 
   const wsPath = path.join(targetDir, "pnpm-workspace.yaml");
   if (fs.existsSync(wsPath)) {
     const current = fs.readFileSync(wsPath, "utf8");
-    if (!current.includes("packages/*")) {
+    if (!hasWorkspacePackagesPattern(current)) {
       fs.writeFileSync(wsPath, addWorkspacePackagesPattern(current));
     }
   }

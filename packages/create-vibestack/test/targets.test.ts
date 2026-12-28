@@ -805,6 +805,13 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
        "packages: [\n  'apps/*',\n  'packages/*',\n]\ncatalog:\n  effect: 4.1.1\n"],
       ["packages: [\n  'apps/*'\n]\n",
        "packages: [\n  'apps/*',\n  'packages/*',\n]\n"],
+      ["# packages/*\npackages:\n  - apps/*\n",
+       "# packages/*\npackages:\n  - apps/*\n  - packages/*\n"],
+      ["packages:\n  - apps/*\n  - '!packages/*'\n",
+       "packages:\n  - apps/*\n  - '!packages/*'\n  - packages/*\n"],
+      ["packages: [\n  'apps/*']\n",
+       "packages: [\n  'apps/*', 'packages/*']\n"],
+      ["packages:\n  - packages/*\n", "packages:\n  - packages/*\n"],
     ];
     for (const [before, after] of cases) {
       const target = fs.mkdtempSync(path.join(dir, "case-"));
