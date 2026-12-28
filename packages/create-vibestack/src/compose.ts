@@ -90,18 +90,33 @@ function unquoteYamlScalar(raw: string): string | undefined {
   return unquoted.length > 0 ? unquoted : undefined;
 }
 
-export function readCatalogVibestackVersion(yamlText: string): string | undefined {
-  let inCatalog = false;
+export function readCatalogVibestackVersion(yamlText: string, catalogName?: string): string | undefined {
+  let section: "catalog" | "catalogs" | undefined;
+  let inNamedCatalog = false;
+  let namedCatalogIndent = -1;
   for (const line of yamlText.split(/\r?\n/)) {
-    if (!inCatalog) {
-      if (/^catalog\s*:\s*(?:#.*)?$/.test(line)) {
-        inCatalog = true;
+    if (section === undefined) {
+      if (catalogName === undefined && /^catalog\s*:\s*(?:#.*)?$/.test(line)) {
+        section = "catalog";
+      } else if (catalogName !== undefined && /^catalogs\s*:\s*(?:#.*)?$/.test(line)) {
+        section = "catalogs";
       }
       continue;
     }
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
     if (/^\S/.test(line)) break;
+    const indent = line.length - line.trimStart().length;
+    if (section === "catalogs" && !inNamedCatalog) {
+      const nameMatch = /^\s+(?:([^\s:'"]+)|"([^"]+)"|'([^']+)')\s*:\s*(?:#.*)?$/.exec(line);
+      const name = nameMatch?.[1] ?? nameMatch?.[2] ?? nameMatch?.[3];
+      if (name === catalogName) {
+        inNamedCatalog = true;
+        namedCatalogIndent = indent;
+      }
+      continue;
+    }
+    if (section === "catalogs" && indent <= namedCatalogIndent) break;
     const match = /^\s+(?:vibestack|"vibestack"|'vibestack')\s*:\s*(.+)$/.exec(line);
     if (match?.[1] !== undefined) {
       return unquoteYamlScalar(match[1]);
@@ -176,9 +191,10 @@ function extractTargetVibestackPin(
   let resolved: string | undefined;
   for (const spec of rawSpecs) {
     let effective = spec;
-    if (effective === "catalog:") {
+    const catalogRef = /^catalog:(.*)$/.exec(effective);
+    if (catalogRef) {
       if (workspaceYaml === undefined) continue;
-      const catalogSpec = readCatalogVibestackVersion(workspaceYaml);
+      const catalogSpec = readCatalogVibestackVersion(workspaceYaml, catalogRef[1] || undefined);
       if (catalogSpec === undefined) continue;
       effective = catalogSpec;
     }
@@ -430,7 +446,7 @@ function rewriteManifest(
     if (
       isRecord(group)
       && typeof group.vibestack === "string"
-      && (replaceCatalog || group.vibestack !== "catalog:")
+      && (replaceCatalog || !/^catalog:/.test(group.vibestack))
       && group.vibestack !== vibestackVersion
     ) {
       group.vibestack = vibestackVersion;

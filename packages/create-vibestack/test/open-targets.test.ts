@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { composeProject } from "../src/compose.ts";
+import { applyProjectCustomizations, composeProject, resolveTargetVibestackVersion } from "../src/compose.ts";
 import { parseArgs, releaseTarball, TARGETS_DIR_ENV } from "../src/plan.ts";
 
 const execAsync = promisify(execFile);
@@ -431,4 +431,21 @@ describe.concurrent("open-set directory targets and target version locking", () 
     for (const name of ["ts-web", "ts-api", "evm", "specs-only"]) expect(errOut).toContain(name);
     expect(fs.readdirSync(work)).toEqual([]);
   }));
+
+  test("named catalog pin resolves from catalogs: and keeps the catalog: reference", () => {
+    const yaml = "packages:\n  - apps/*\n\ncatalogs:\n  default:\n    vibestack: ^0.3.1\n  legacy:\n    vibestack: 0.1.0\n";
+    const pkg = { devDependencies: { vibestack: "catalog:default" } };
+    expect(resolveTargetVibestackVersion("t", undefined, "0.9.0", pkg, yaml)).toBe("^0.3.1");
+
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-named-catalog-")));
+    try {
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", devDependencies: { vibestack: "catalog:default" } }));
+      fs.writeFileSync(path.join(dir, "pnpm-workspace.yaml"), yaml);
+      applyProjectCustomizations(dir, "x", "^0.3.1", undefined);
+      expect(readJson(path.join(dir, "package.json"))).toMatchObject({ devDependencies: { vibestack: "catalog:default" } });
+      expect(fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8")).toBe(yaml);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
