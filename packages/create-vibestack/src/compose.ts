@@ -317,14 +317,40 @@ function parseWorkspacePatterns(yamlText: string): string[] {
     const clean = raw.trim().replace(/^['"]|['"]$/g, "");
     if (clean && !clean.startsWith("!")) patterns.push(clean);
   };
+  const flowItems = (flow: string): string[] | undefined => {
+    const items: string[] = [];
+    let quote: string | undefined;
+    let braces = 0;
+    let start = 1;
+    for (let i = 1; i < flow.length; i++) {
+      const char = flow[i]!;
+      if (quote) {
+        if (char === quote && quote === "'" && flow[i + 1] === "'") i++;
+        else if (char === quote && flow[i - 1] !== "\\") quote = undefined;
+        continue;
+      }
+      if (char === "'" || char === '"') quote = char;
+      else if (char === "{") braces++;
+      else if (char === "}") braces = Math.max(0, braces - 1);
+      else if (char === "," && braces === 0) {
+        items.push(flow.slice(start, i));
+        start = i + 1;
+      } else if (char === "]" && braces === 0) {
+        items.push(flow.slice(start, i));
+        return items;
+      }
+    }
+    return undefined;
+  };
   let inPackages = false;
   let flow: string | undefined;
   for (const rawLine of yamlText.split(/\r?\n/)) {
     const line = rawLine.replace(/#.*$/, "");
     if (flow !== undefined) {
       flow += ` ${line.trim()}`;
-      if (flow.includes("]")) {
-        for (const item of flow.slice(1, flow.indexOf("]")).split(",")) push(item);
+      const items = flowItems(flow);
+      if (items) {
+        for (const item of items) push(item);
         break;
       }
       continue;
@@ -335,8 +361,9 @@ function parseWorkspacePatterns(yamlText: string): string[] {
       inPackages = true;
       const rest = match[1]?.trim() ?? "";
       if (rest.startsWith("[")) {
-        if (rest.includes("]")) {
-          for (const item of rest.slice(1, rest.indexOf("]")).split(",")) push(item);
+        const items = flowItems(rest);
+        if (items) {
+          for (const item of items) push(item);
           break;
         }
         flow = rest;
