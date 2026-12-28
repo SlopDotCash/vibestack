@@ -6,6 +6,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { siteDocsPlugin } from "./src/docs/plugin.ts";
+import { writeSiteFiles } from "./src/docs/site-files.ts";
+import type { DocPage } from "./src/docs/pages.ts";
 import type { prerenderReference, prerenderSite, renderReference, RoutePreloads } from "./src/docs/prerender.tsx";
 import { receiptFile } from "./src/docs/checkout-manifest.ts";
 import type * as Reference from "./src/docs/reference-run.ts";
@@ -129,12 +131,14 @@ interface Prerender {
   readonly prerenderSite: typeof prerenderSite;
   readonly renderReference: typeof renderReference;
   readonly prerenderReference: typeof prerenderReference;
+  readonly SITE_DOC_PAGES: readonly DocPage[];
 }
 
 const isPrerender = (module: unknown): module is Prerender =>
   typeof module === "object" && module !== null && "prerenderSite" in module && typeof module.prerenderSite === "function"
   && "renderReference" in module && typeof module.renderReference === "function"
-  && "prerenderReference" in module && typeof module.prerenderReference === "function";
+  && "prerenderReference" in module && typeof module.prerenderReference === "function"
+  && Array.isArray((module as Prerender).SITE_DOC_PAGES);
 
 export default defineConfig({
   plugins: [siteDocsPlugin(watchedRepoFiles), react(), tailwindcss(), repositoryInputsListed],
@@ -169,7 +173,9 @@ export default defineConfig({
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, page.html);
       }));
-      await reference?.publishReference(REPOSITORY, dist, template, preloads.docs, prerender);
+      const referenceRoutes = (await reference?.publishReference(REPOSITORY, dist, template, preloads.docs, prerender)) ?? [];
+      const written = await writeSiteFiles(dist, prerender.SITE_DOC_PAGES, referenceRoutes);
+      process.stdout.write("Site files " + JSON.stringify({ sitemap: written.length }) + "\n");
     },
   },
 });
