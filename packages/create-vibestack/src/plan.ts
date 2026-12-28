@@ -196,9 +196,10 @@ export function normalizeVersionSpec(raw: string, cwd: string): string {
   if (raw === "latest") {
     return VIBESTACK_LATEST_URL;
   }
-  if (raw.startsWith("file:")) {
-    const rest = raw.slice("file:".length);
-    return path.isAbsolute(rest) ? raw : `file:${path.resolve(cwd, rest)}`;
+  const local = /^(file|link|portal):(.+)$/.exec(raw);
+  if (local) {
+    const rest = local[2]!;
+    return path.isAbsolute(rest) ? raw : `${local[1]}:${path.resolve(cwd, rest)}`;
   }
   const looksLocal = raw.startsWith(".") || raw.startsWith("/") || path.isAbsolute(raw);
   const resolved = path.resolve(cwd, raw);
