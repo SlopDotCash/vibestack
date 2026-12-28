@@ -73,6 +73,13 @@ function assertCleanRelativePath(relPath: string, label: string): string {
   if (!normalized || segments.some((seg) => seg === "" || seg === "." || seg === "..")) {
     throw new Error(`External kit ${label} path escapes its root: ${JSON.stringify(relPath)}`);
   }
+  if (label === "destination") {
+    const lower = segments.map((seg) => seg.toLowerCase());
+    const base = lower[lower.length - 1] ?? "";
+    if (lower.includes(".git") || base === ".env" || (base.startsWith(".env.") && base !== ".env.example")) {
+      throw new Error(`External kit destination must not write into .git or an env file: ${JSON.stringify(relPath)}`);
+    }
+  }
   return normalized;
 }
 
