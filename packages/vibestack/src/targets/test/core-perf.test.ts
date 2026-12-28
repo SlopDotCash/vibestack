@@ -159,6 +159,8 @@ describe("codeDirs auxiliary owners and servedAt punctuation stripping", () => {
     expect(servedAt("Listening on http://127.0.0.1:3000.")).toBe("http://127.0.0.1:3000");
     expect(servedAt("Server ready (http://localhost:8080/console);")).toBe("http://localhost:8080/console");
     expect(servedAt("Serving [http://[::1]:4000/]")).toBe("http://[::1]:4000/");
+    expect(servedAt("INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)")).toBe("http://127.0.0.1:8000");
+    expect(servedAt("Listening on http://[::]:3000/")).toBe("http://[::1]:3000/");
   });
 });
 
