@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { TargetLang } from "../config.ts";
-import { findBin, isExecutableFile, localBin, onPath, resolveSafeGradlewPath, startAttached, stopAttached } from "../run.ts";
+import { escapeRegex, findBin, isExecutableFile, localBin, onPath, resolveSafeGradlewPath, startAttached, stopAttached } from "../run.ts";
 import { polyglotTestNames } from "../testing/check.ts";
 import { parseJunitXml } from "../testing/junit.ts";
 import { citationKey, fileCitations, findCodeBraceBlockEnd } from "../util.ts";
@@ -847,6 +847,10 @@ function resolveSoliditySurgicalFunctions(absFile: string, stories: readonly QaS
   );
 }
 
+/** Forge reads --match-path as a regex, so a literal path is escaped and anchored. */
+export const foundryPathPattern = (paths: readonly string[]) =>
+  `^(?:${paths.map(escapeRegex).join("|")})$`;
+
 export const foundryRunner: QaRunner = {
   id: "foundry",
   matchesFile(relFile: string, ownerLang?: TargetLang): boolean {
@@ -884,9 +888,7 @@ export const foundryRunner: QaRunner = {
     }
 
     if (wholeFiles.length > 0) {
-      const pathPattern = wholeFiles.length === 1
-        ? wholeFiles[0]!.localRel
-        : `^(?:${wholeFiles.map((f) => f.localRel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`;
+      const pathPattern = foundryPathPattern(wholeFiles.map((f) => f.localRel));
       const args = ["test", "--json", "--match-path", pathPattern];
       const batchStart = performance.now();
       const res = await spawnSafe(forgeBin, args, req.ownerDir, forgePathEnv, limits);
@@ -903,7 +905,7 @@ export const foundryRunner: QaRunner = {
         "test",
         "--json",
         "--match-path",
-        localRel,
+        foundryPathPattern([localRel]),
         "--match-test",
         `^(?:${fns.join("|")})$`,
       ];
