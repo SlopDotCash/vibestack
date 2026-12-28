@@ -127,7 +127,6 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
 
   const rawSteps: PackageStep[] = [];
   const bosManifestsAtRoot = findBosAppManifests(resolvedRoot);
-  const hasEverythingDev = bosManifestsAtRoot.length > 0;
   const candidates = collectOwnerCandidates(resolvedRoot, config);
 
   for (const { owner, cwd, lang } of candidates) {
@@ -230,7 +229,7 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
       }
     }
 
-    if (!hasEverythingDev && !hasFoundry && !hasSwiftPkg && !hasGradle && nativeMode === "web") {
+    if (bosManifests.length === 0 && !hasFoundry && !hasSwiftPkg && !hasGradle && nativeMode === "web") {
       const studioBuild = cwd === resolvedRoot ? config.studio.build : undefined;
       const scripts = hasPackageJson ? packageScripts(cwd) : {};
       const jsTarget = lang === "vibelang" ? "vibelang" : "ts";

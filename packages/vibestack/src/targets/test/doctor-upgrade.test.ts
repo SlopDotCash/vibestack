@@ -168,6 +168,16 @@ describe("contract, native and web projects", () => {
     expect(report.steps.flatMap((step) => step.artifacts)).toEqual(["bos.app.ts", "Dockerfile"]);
   });
 
+  it("plans a web owner build beside a root everything-dev manifest", () => {
+    const root = makeTempDir("vs-package-bos-owner-");
+    writeJson(path.join(root, "package.json"), { name: "demo", type: "module", scripts: { build: "node build.mjs" } });
+    fs.writeFileSync(path.join(root, "bos.app.ts"), 'export const bosApp = { id: "demo", contract: {}, mounts: [{ route: "/demo" }] };\n');
+    writeJson(path.join(root, "vibestack.json"), { spec: { owners: { web: { dir: "apps/web", lang: "ts" } } } });
+    fs.mkdirSync(path.join(root, "apps", "web"), { recursive: true });
+    writeJson(path.join(root, "apps", "web", "package.json"), { name: "web", scripts: { build: "vite build" } });
+    expect(planPackage(root, { owner: "web" }).map(({ label }) => label)).toEqual(["pnpm run build"]);
+  });
+
   it("verifies a default everything-dev descriptor and refuses missing or redirected mounts and malformed legacy exports", async () => {
     const base = makeTempDir("vs-package-descriptor-");
     const outside = path.join(base, "outside");
