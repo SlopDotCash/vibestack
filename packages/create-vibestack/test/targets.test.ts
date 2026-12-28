@@ -8,6 +8,8 @@ import { loadEverythingDevShellFixture } from "./everything-dev-fixture.ts";
 import { normalizeVersionSpec } from "../src/plan.ts";
 import { baseCheckWorkflow } from "../src/skeletons/shared.ts";
 import { copyDirectory } from "../src/compose.ts";
+import { applyDesignSystemModule } from "../src/modules/design-system.ts";
+import { parseArgs } from "../src/plan.ts";
 
 const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -786,5 +788,23 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(checkMissingVaultArtifact(contracts, script)).toContain(artifact);
     expect(checkMissingVaultArtifact(path.join(contracts, "test/drivers"), "vault.driver.ts")).toContain(artifact);
     expect(fs.existsSync(path.join(contracts, "out"))).toBe(false);
+  }));
+
+  test("design-system module adds packages/* inside the packages list, not at end of file", () => withTempDir(async (dir) => {
+    const plan = parseArgs(["app", "--target", "ts-web", "--with", "design-system", "--no-install"], dir, "0.1.0");
+    if (plan.kind !== "create") throw new Error("expected create plan");
+    const cases: readonly (readonly [string, string])[] = [
+      ["packages:\n  - apps/*\n\ncatalog:\n  effect: 4.1.1\n",
+       "packages:\n  - apps/*\n  - packages/*\n\ncatalog:\n  effect: 4.1.1\n"],
+      ["catalog:\n  effect: 4.1.1\n",
+       "catalog:\n  effect: 4.1.1\npackages:\n  - packages/*\n"],
+      ["packages: ['apps/*']\n", "packages: ['apps/*', 'packages/*']\n"],
+    ];
+    for (const [before, after] of cases) {
+      const target = fs.mkdtempSync(path.join(dir, "case-"));
+      fs.writeFileSync(path.join(target, "pnpm-workspace.yaml"), before);
+      applyDesignSystemModule(target, plan);
+      expect(fs.readFileSync(path.join(target, "pnpm-workspace.yaml"), "utf8")).toBe(after);
+    }
   }));
 });
