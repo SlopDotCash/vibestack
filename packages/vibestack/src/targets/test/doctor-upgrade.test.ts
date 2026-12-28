@@ -17,7 +17,7 @@ import {
   requireTarget,
   unregisterTarget,
 } from "../index.ts";
-import { formatUpgradeResult, gitignoreEntriesFor, initProject, resolveReleaseSpec, upgradeProject } from "../../upgrade.ts";
+import { formatUpgradeResult, gitignoreEntriesFor, initProject, linkAgents, resolveReleaseSpec, upgradeProject } from "../../upgrade.ts";
 
 const tempDirs: string[] = [];
 const VIBESTACK_PKG_DIR = path.resolve(import.meta.dirname, "../../..");
@@ -702,6 +702,32 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     });
     expect(JSON.parse(fs.readFileSync(path.join(foundryDir, "package.json"), "utf8"))).toEqual(origPkg);
     expect(fs.existsSync(path.join(foundryDir, "tsconfig.json"))).toBe(false);
+  });
+
+  it("keeps allowBuilds entries that carry YAML comments when repairing a pre-0.3.3 workspace root", () => {
+    const dir = makeTempDir("vs-allowbuilds-comments-");
+    writeJson(path.join(dir, "package.json"), { name: "consumer", private: true });
+    writeJson(path.join(dir, ".agents/.vibestack-manifest.json"), { version: "0.3.0", files: {} });
+    fs.writeFileSync(path.join(dir, "pnpm-workspace.yaml"), [
+      "packages:",
+      "  - apps/*",
+      "allowBuilds:",
+      "  esbuild: true # native binary",
+      "# refused below",
+      "  sharp: false # no install scripts",
+      "",
+    ].join("\n"), "utf8");
+    const savedPath = process.env.PATH;
+    process.env.PATH = makeTempDir("vs-empty-path-");
+    try {
+      linkAgents(dir, () => {});
+    } finally {
+      process.env.PATH = savedPath;
+    }
+    const workspace = fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8");
+    expect(workspace).not.toContain("allowBuilds:");
+    expect(workspace).toMatch(/onlyBuiltDependencies:\n  - esbuild/);
+    expect(workspace).toMatch(/ignoredBuiltDependencies:\n  - sharp/);
   });
 
   it("pins latest only from a successful tag response for this release channel", async () => {

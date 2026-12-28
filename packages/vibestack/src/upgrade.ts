@@ -1201,13 +1201,13 @@ function takeYamlBlock(lines: string[], key: string): { at: number; body: string
   const start = lines.findIndex((line) => yamlBlockKey(line) === key);
   if (start < 0) return undefined;
   let end = start + 1;
-  while (end < lines.length && (/^\s/.test(lines[end]) || lines[end].trim() === "")) end++;
-  while (end > start + 1 && lines[end - 1].trim() === "") end--;
+  while (end < lines.length && (/^\s/.test(lines[end]) || lines[end].trim() === "" || lines[end].trimStart().startsWith("#"))) end++;
+  while (end > start + 1 && (lines[end - 1].trim() === "" || lines[end - 1].trimStart().startsWith("#"))) end--;
   const at = start > 0 && lines[start - 1].trim() === "" ? start - 1 : start;
   return { at, body: lines.splice(at, end - at).slice(start - at + 1) };
 }
 
-const yamlName = (line: string) => /^\s+(?:-\s+)?["']?([^"':\s]+)["']?/.exec(line)?.[1];
+const yamlName = (line: string) => line.trimStart().startsWith("#") ? undefined : /^\s+(?:-\s+)?["']?([^"':\s]+)["']?/.exec(line)?.[1];
 
 /**
  * pnpm-workspace.yaml with an `allowBuilds:` map, which pnpm 10.24 ignores, rewritten as the lists it reads: a package allowed
@@ -1223,7 +1223,7 @@ function builtDependencyLists(raw: string): string | undefined {
   const allow = takeYamlBlock(lines, "allowBuilds")!;
   for (const line of allow.body) {
     const name = yamlName(line);
-    const allowed = /:\s*(true|false)\s*$/.exec(line)?.[1];
+    const allowed = /:\s*(true|false)\s*(?:#.*)?$/.exec(line)?.[1];
     if (name && allowed) (allowed === "true" ? only : ignored).add(name);
   }
   const block = (key: string, names: Set<string>) => names.size ? ["", `${key}:`, ...[...names].sort().map((name) => `  - ${formatYamlScalar(name)}`)] : [];
