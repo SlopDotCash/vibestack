@@ -455,4 +455,18 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
   });
+
+  it("re-simulates when a side-effect import of the gen module changes", async ({ onTestFinished }) => {
+    const root = makeTempDir("studio-side-effect-");
+    writeFiles(root, {
+      "package.json": JSON.stringify({ name: "side-effect-test", type: "module" }),
+      "gen/mod.ts": 'import "./dep.ts";\nexport const initial = { v: globalThis.__v };\nexport const enabled = () => false;\nexport const step = (s) => s;\n',
+      "gen/dep.ts": "globalThis.__v = 1;\n",
+    });
+    const simulator = new Simulator();
+    onTestFinished(() => simulator.close());
+    expect((await simulator.simulate(root, "mod", {})).state).toEqual({ v: 1 });
+    fs.writeFileSync(path.join(root, "gen/dep.ts"), "globalThis.__v = 2;\n");
+    expect((await simulator.simulate(root, "mod", {})).state).toEqual({ v: 2 });
+  });
 });
