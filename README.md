@@ -155,6 +155,7 @@ pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/down
 | `--lang <lang>` | `vibelang`, `ts`, `solidity`, `specs-only` | Selects primary implementation language (`--mode typescript` aliases `--lang ts`) |
 | `--runtime <rt>` | `effect` (default), `plain` | For TypeScript owners, chooses `gen/<m>.effect.ts` vs zero-Effect `gen/<m>.store.ts` |
 | `--with <mods>` / `--without <mods>` | `capacitor`, `alchemy`, `design-system` | Composes or omits optional feature modules (comma-separated or repeatable) |
+| `--open-source` | `create-vibestack my-app --open-source` | Adds an MIT `LICENSE` (current year and the name from `git config user.name`; without a name it stops and says how to set one), `CONTRIBUTING.md` naming the commands the project really has, `SECURITY.md` for private reporting through GitHub, and a "Get help with this project" README section linking to Slop Cash (listing is free and optional); never overwrites a file the target already provides, and creates no GitHub repository |
 | `--target npm:<pkg>` | `create-vibestack my-app --target npm:<pkg>` (`--allow-external` for third-party scopes outside the `@vibestack` org) | Loads a declarative external `vibestack-target.json` kit with `--ignore-scripts` and path/symlink checks |
 
 ### Your first change
@@ -420,7 +421,7 @@ Preserve existing witnesses, driver observations and proof records. The bundled 
 
 | Command | Does |
 | --- | --- |
-| `pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
+| `pnpm dlx --package=https://github.com/SlopDotCash/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--open-source] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
 | `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | After [preflight](#check-an-older-project-before-upgrading), initializes an existing repository (including non-Node Foundry, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
 | `pnpm exec vibestack review <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag>\|--project\|--reject\|--cancel [--rebase\|--apply <confirmation>] [--components <names>] [--port <n>] [--json]` | [Review a change](SPEC.md#reviewing-a-proposal) with its source, contracts and examples. Read back either version or apply a confirmed edit without signing off. |
 | `pnpm exec vibestack english <spec>` | Print the selected file with supported legacy declarations converted to rules. Reject a lossy conversion. |

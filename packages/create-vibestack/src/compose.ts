@@ -8,6 +8,7 @@ import { loadExternalTarget, type ExternalKitResult, type LoadExternalTargetOpti
 import { applyAlchemyModule } from "./modules/alchemy.ts";
 import { applyCapacitorModule } from "./modules/capacitor.ts";
 import { applyDesignSystemModule } from "./modules/design-system.ts";
+import { applyOpenSourceFiles, requireGitUserName, type OpenSourceOptions } from "./open-source.ts";
 import {
   releaseTarball,
   TEMPLATE_PACKAGE_PREFIX,
@@ -489,6 +490,7 @@ export function applyProjectCustomizations(
 
 export interface ComposeProjectOptions {
   readonly unpacker?: LoadExternalTargetOptions["unpacker"];
+  readonly openSource?: OpenSourceOptions;
   /** Runs everything.dev's `bos init` for --target everything-dev; tests pass one that copies a recorded shell. */
   readonly bosInit?: BosInitRunner;
 }
@@ -519,6 +521,10 @@ export async function composeProject(
   pkgVersion: string,
   options?: ComposeProjectOptions,
 ): Promise<ComposeResult> {
+  if (plan.openSource) requireGitUserName(options?.openSource);
+  const finish = (): void => {
+    if (plan.openSource) applyOpenSourceFiles(plan.targetDir, plan.projectName, options?.openSource);
+  };
   if (plan.source.kind === "example") {
     fs.mkdirSync(plan.targetDir, { recursive: true });
     await populateFromTemplateOrExample(plan.source, packageRoot, plan.targetDir);
@@ -526,6 +532,7 @@ export async function composeProject(
     applyAlchemyModule(plan.targetDir, plan);
     applyDesignSystemModule(plan.targetDir, plan);
     applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, plan.mode);
+    finish();
     return { resolvedVibestackVersion: plan.vibestackVersion };
   }
 
@@ -545,6 +552,7 @@ export async function composeProject(
     applyAlchemyModule(plan.targetDir, effectivePlan);
     applyDesignSystemModule(plan.targetDir, effectivePlan);
     applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode);
+    finish();
     return { resolvedVibestackVersion: resolvedVersion };
   }
 
@@ -564,6 +572,7 @@ export async function composeProject(
       },
     });
     applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode);
+    finish();
     return { externalKit, resolvedVibestackVersion: resolvedVersion };
   }
 
@@ -600,5 +609,6 @@ export async function composeProject(
     renderWorkspaceScope(plan.targetDir, packagePrefix);
   }
   applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, plan.mode);
+  finish();
   return { resolvedVibestackVersion: plan.vibestackVersion };
 }

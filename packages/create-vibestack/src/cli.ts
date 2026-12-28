@@ -110,6 +110,12 @@ function enclosingRepositoryCi(targetDir: string, repository: Repository, hasNod
     : [`${enclosing}, so ${guidance}`];
 }
 
+function gitUserName(): string | undefined {
+  const result = spawnSync("git", ["config", "--get", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const name = result.status === 0 ? result.stdout.trim() : "";
+  return name.length > 0 ? name : undefined;
+}
+
 function commitProject(targetDir: string, projectName: string): void {
   const git = (args: readonly string[]) => spawnSync("git", args, { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
   const failed = [["add", "--all"], ["commit", "--quiet", "--message", `Create ${projectName} with create-vibestack`]]
@@ -418,7 +424,7 @@ async function main(): Promise<void> {
     case "create": {
       refuseOlderNode(process.versions.node);
       const createdTarget = validateTargetDir(command.targetDir);
-      const composed = await composeProject(command, PACKAGE_ROOT, PACKAGE_VERSION).catch((error: unknown) => {
+      const composed = await composeProject(command, PACKAGE_ROOT, PACKAGE_VERSION, command.openSource ? { openSource: { gitUserName: gitUserName() } } : {}).catch((error: unknown) => {
         if (createdTarget) fs.rmSync(command.targetDir, { recursive: true, force: true });
         throw error;
       });

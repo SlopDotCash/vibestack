@@ -66,6 +66,7 @@ export interface ScaffoldPlan {
   readonly modules: readonly ScaffoldModule[];
   readonly withoutModules: readonly ScaffoldModule[];
   readonly allowExternal: boolean;
+  readonly openSource: boolean;
   readonly install: boolean;
   readonly dev: DevStart;
   readonly explicitVibestackVersion: string | undefined;
@@ -153,6 +154,7 @@ export function formatUsage(discovered: ReadonlyMap<string, string> = new Map())
     `  --without <${MODULES.join(",")}>`,
     "                                                   Omit default feature modules (comma-separated or repeatable)",
     "  --allow-external                                 Allow non-@vibestack/ external npm:<pkg> target kits",
+    "  --open-source                                    Add an MIT LICENSE (from git config user.name), CONTRIBUTING.md and SECURITY.md, and a get-help section in the README; never overwrites a file the target already provides",
     `  --example <${EXAMPLES.join("|")}>`,
     "                                                   Scaffold an official example",
     `  --mode <${MODES.join("|")}>          Set project mode (legacy alias for --lang)`,
@@ -300,6 +302,7 @@ interface RawFlags {
   withModules: ScaffoldModule[];
   withoutModules: ScaffoldModule[];
   allowExternal: boolean;
+  openSource: boolean;
   install: boolean;
   dev: DevStart;
   explicitVibestackVersion: string | undefined;
@@ -436,6 +439,7 @@ function resolvePlan(raw: RawFlags, cwd: string): CliCommand {
     modules: resolvedModules.modules,
     withoutModules: resolvedModules.without,
     allowExternal: raw.allowExternal,
+    openSource: raw.openSource,
     install: raw.install,
     dev: raw.dev,
     explicitVibestackVersion: raw.explicitVibestackVersion,
@@ -462,6 +466,7 @@ export function parseArgs(
     withModules: [],
     withoutModules: [],
     allowExternal: false,
+    openSource: false,
     install: true,
     dev: "ask",
     explicitVibestackVersion: undefined,
@@ -479,6 +484,10 @@ export function parseArgs(
     }
     if (arg === "--allow-external") {
       raw.allowExternal = true;
+      continue;
+    }
+    if (arg === "--open-source") {
+      raw.openSource = true;
       continue;
     }
     if (arg === "--dev" || arg === "--no-dev") {
