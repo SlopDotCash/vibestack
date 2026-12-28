@@ -51,7 +51,10 @@ export interface TextSize { size: string; leading?: string; tracking?: string }
 /** The only way a proposed change enters: a token's dotted path, its new value and why. */
 interface TokenChange { path: string; value: string; reason: string }
 
-const text: [RegExp, string] = [/\S/, "a value"]
+// A free-text token becomes one declaration's value in the generated CSS, so outside quotes it may not hold
+// `;`, `{` or `}` (which would end the declaration and write rules of its own) or `/*` (an unterminated
+// comment would swallow what follows). A quoted part, such as a data URI, keeps whatever it holds.
+const text: [RegExp, string] = [/^(?=[\s\S]*\S)(?:'[^'\n\r\f]*'|"[^"\n\r\f]*"|(?!\/\*)[^;{}'"])+$/, "a CSS value with no ;, {, } or /* outside quotes"]
 const length: [RegExp, string] = [/^\d*\.?\d+(?:rem|px)$/, "a length in rem or px"]
 const leading: [RegExp, string] = [/^\d*\.?\d+(?:rem|px)?$/, "a line height: a number, or a length in rem or px"]
 const tracking: [RegExp, string] = [/^(?:0|-?\d*\.?\d+em)$/, "a letter spacing in em"]
