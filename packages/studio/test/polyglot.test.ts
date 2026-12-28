@@ -127,6 +127,9 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
       env: { APP_ROOT: ".:src", APP_ENV: "dev mode", FLAG: "a=b" },
     });
     expect(parseCommandString("ONLY_ENV=1")).toBeUndefined();
+    expect(parseCommandString('swift run "Server')).toBeUndefined();
+    expect(parseCommandString("swift run 'Server")).toBeUndefined();
+    expect(parseCommandString('APP_ENV="dev swift run Server')).toBeUndefined();
 
     const configuredDir = makeTempDir("studio-cfg-");
     writeFiles(configuredDir, {
