@@ -796,6 +796,28 @@ export function bounded(): bigint {
     expect(await mutateSpec(file, { ...options, concurrency: 1 })).toEqual(parallel);
   }, 120_000);
 
+  it("mutates each conjunct of a grouped guard, and none inside a block comment", async () => {
+    const file = path.join(SUITE_CACHE, "grouped.md");
+    const run = (guard: string) => {
+      fs.writeFileSync(file, [
+        "# Count", "## Limit", "### One increment", "```quint",
+        "pure val initial = 0",
+        "pure def canInc(n: int): bool = " + guard,
+        "pure def inc(n: int): int = n + 1",
+        "pure def alwaysValid(n: int): bool = n <= 1",
+        "```",
+      ].join("\n"));
+      return mutateSpec(file, { samples: 3, steps: 4, checkInvariants: false });
+    };
+    const grouped = await run("(n >= 0 and n <= 5) and n < 1");
+    expect(grouped.mutants.map((m) => [m.expr, m.status])).toEqual([
+      ["n >= 0", "survived"], ["n <= 5", "survived"], ["n < 1", "killed"],
+    ]);
+    const commented = await run("n >= 0 /* and */ and n < 1");
+    expect(commented.total).toBe(2);
+    expect(commented.mutants.map((m) => m.status)).toEqual(["survived", "killed"]);
+  }, 120_000);
+
   it("mutates the actual opaque harness and requires a settled trace before judging the guard", async () => {
     const spec = path.join(SUITE_CACHE, "slots.md");
     const run = (law: string, initial = "0") => {
