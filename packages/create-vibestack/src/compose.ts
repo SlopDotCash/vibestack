@@ -313,30 +313,43 @@ function configuredOwnerPackageDirs(config: Record<string, unknown>): string[] {
 
 function parseWorkspacePatterns(yamlText: string): string[] {
   const patterns: string[] = [];
+  const push = (raw: string): void => {
+    const clean = raw.trim().replace(/^['"]|['"]$/g, "");
+    if (clean && !clean.startsWith("!")) patterns.push(clean);
+  };
   let inPackages = false;
+  let flow: string | undefined;
   for (const rawLine of yamlText.split(/\r?\n/)) {
     const line = rawLine.replace(/#.*$/, "");
+    if (flow !== undefined) {
+      flow += ` ${line.trim()}`;
+      if (flow.includes("]")) {
+        for (const item of flow.slice(1, flow.indexOf("]")).split(",")) push(item);
+        break;
+      }
+      continue;
+    }
     if (!inPackages) {
       const match = /^packages\s*:(.*)$/.exec(line);
       if (!match) continue;
       inPackages = true;
       const rest = match[1]?.trim() ?? "";
-      if (rest.startsWith("[") && rest.endsWith("]")) {
-        for (const item of rest.slice(1, -1).split(",")) {
-          const clean = item.trim().replace(/^['"]|['"]$/g, "");
-          if (clean && !clean.startsWith("!")) patterns.push(clean);
+      if (rest.startsWith("[")) {
+        if (rest.includes("]")) {
+          for (const item of rest.slice(1, rest.indexOf("]")).split(",")) push(item);
+          break;
         }
-        break;
+        flow = rest;
       }
       continue;
     }
     if (!line.trim()) continue;
-    if (/^\S/.test(line)) break;
     const item = /^\s*-\s*(.+)$/.exec(line);
     if (item?.[1]) {
-      const clean = item[1].trim().replace(/^['"]|['"]$/g, "");
-      if (clean && !clean.startsWith("!")) patterns.push(clean);
+      push(item[1]);
+      continue;
     }
+    if (/^\S/.test(line)) break;
   }
   return patterns.map((pattern) => requireProjectPackagePath(pattern, "Workspace package pattern"));
 }
