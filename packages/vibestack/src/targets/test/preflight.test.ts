@@ -112,6 +112,10 @@ describe("preflight before writes", () => {
     ["invalid", { "vibestack.json": "{bad" }, "config"],
     ["broken package manifest", { "package.json": "{" }, "config"],
     ["sign-off type", { "vibestack.json": '{"signOff":"do-not-print"}' }, "config"],
+    ["command substitution", { "package.json": "{\"scripts\": {\"check\": \"echo $(cargo test)\"}}" }, "rust"],
+    ["backtick substitution", { "package.json": "{\"scripts\": {\"check\": \"echo `cargo test`\"}}" }, "rust"],
+    ["subshell", { "package.json": "{\"scripts\": {\"check\": \"(cargo test)\"}}" }, "rust"],
+    ["brace group", { "package.json": "{\"scripts\": {\"check\": \"{ cargo test; }\"}}" }, "rust"],
     ["ambiguous", { "spec/api/index.md": "", "apps/api/package.json": "{}", "packages/api/package.json": "{}" }, "config"],
   ];
   it.each(cases)("stops %s without mutating any project file", (_label, files, area) => {
