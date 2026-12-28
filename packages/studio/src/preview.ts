@@ -97,7 +97,7 @@ function isAllowedOrigin(origin: string | undefined, allowedOrigins: Set<string>
   return allowedOrigins.size > 0 ? allowedOrigins.has(origin) : LOCAL_ORIGIN_RE.test(origin);
 }
 
-function siblingMetaFile(root: string, relFile: string): string | null {
+export function siblingMetaFile(root: string, relFile: string, name?: string): string | null {
   if (!relFile || relFile.includes("\0") || relFile.includes("\\")) return null;
   let realRoot: string;
   try {
@@ -107,8 +107,11 @@ function siblingMetaFile(root: string, relFile: string): string | null {
   }
   const clean = relFile.replace(/^\/+/, "");
   const stem = clean.replace(/\.[jt]sx?$/, "");
-  for (const ext of [".meta.tsx", ".meta.ts"]) {
-    const resolved = path.resolve(realRoot, `${stem}${ext}`);
+  const stems = name && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)
+    ? [...new Set([path.posix.join(path.posix.dirname(stem), name), stem])]
+    : [stem];
+  for (const candidate of stems) for (const ext of [".meta.tsx", ".meta.ts"]) {
+    const resolved = path.resolve(realRoot, `${candidate}${ext}`);
     if (!resolved.startsWith(realRoot + path.sep)) continue;
     if (!fs.existsSync(resolved)) continue;
     try {
@@ -422,7 +425,7 @@ function previewHtml(root: string, reqUrl: string): string {
   ].join("\n");
 }
 
-function previewEntryCode(allowedOrigins: Set<string>): string {
+export function previewEntryCode(allowedOrigins: Set<string>): string {
   const originsLiteral = JSON.stringify([...allowedOrigins]);
   return `
 import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -532,7 +535,7 @@ function PreviewApp() {
     inspect: params.get("inspect") === "1",
     theme: params.get("theme") || "system",
   }));
-  const [loaded, setLoaded] = useState({ key: "", Comp: null, metaArgs: {}, error: null });
+  const [loaded, setLoaded] = useState({ key: "", Comp: null, metaArgs: {}, decorator: null, error: null });
   const [hoverBox, setHoverBox] = useState(null);
 
   useEffect(() => {
@@ -571,23 +574,25 @@ function PreviewApp() {
     const unsafe = !clean || clean.includes("\\0") || clean.includes("\\\\") || clean.includes("://") || clean.startsWith("@")
       || segs.some((s) => !s || s === "." || s === ".." || s.startsWith("@"));
     if (unsafe) {
-      setLoaded({ key, Comp: null, metaArgs: {}, error: "Refused unsafe component path: " + spec.file });
+      setLoaded({ key, Comp: null, metaArgs: {}, decorator: null, error: "Refused unsafe component path: " + spec.file });
       return;
     }
     Promise.all([
       import(/* @vite-ignore */ "/" + clean),
-      fetch("/@studio-preview/meta?file=" + encodeURIComponent(clean))
+      fetch("/@studio-preview/meta?file=" + encodeURIComponent(clean) + "&name=" + encodeURIComponent(spec.name))
         .then((r) => (r.ok ? r.json() : { metaFile: null }))
         .then((info) => (info && info.metaFile ? import(/* @vite-ignore */ "/" + info.metaFile).catch(() => null) : null))
         .catch(() => null),
     ]).then(([mod, metaMod]) => {
       if (cancelled) return;
       const Comp = mod[spec.name] || mod.default || null;
-      const metaArgs = metaMod && metaMod.meta && metaMod.meta.args && typeof metaMod.meta.args === "object" ? metaMod.meta.args : {};
-      setLoaded({ key, Comp, metaArgs, error: Comp ? null : "Export " + spec.name + " not found in " + spec.file });
+      const meta = metaMod && metaMod.meta && typeof metaMod.meta === "object" ? metaMod.meta : {};
+      const metaArgs = meta.args && typeof meta.args === "object" ? meta.args : {};
+      const decorator = typeof meta.decorator === "function" ? meta.decorator : null;
+      setLoaded({ key, Comp, metaArgs, decorator, error: Comp ? null : "Export " + spec.name + " not found in " + spec.file });
     }).catch((err) => {
       if (cancelled) return;
-      setLoaded({ key, Comp: null, metaArgs: {}, error: err instanceof Error ? err.message : String(err) });
+      setLoaded({ key, Comp: null, metaArgs: {}, decorator: null, error: err instanceof Error ? err.message : String(err) });
     });
     return () => { cancelled = true; };
   }, [spec.file, spec.name]);
@@ -648,7 +653,7 @@ function PreviewApp() {
     loaded.error
       ? React.createElement("div", { className: "rounded-md border border-destructive bg-card p-4 text-sm text-destructive" }, loaded.error)
       : Comp
-        ? React.createElement(PreviewBoundary, { resetKey }, React.createElement(Comp, bound))
+        ? React.createElement(PreviewBoundary, { resetKey }, loaded.decorator ? loaded.decorator(() => React.createElement(Comp, bound)) : React.createElement(Comp, bound))
         : React.createElement("div", { className: "text-sm text-muted-foreground" }, "Waiting for component…"),
     hoverBox
       ? React.createElement(
@@ -759,10 +764,11 @@ function previewPlugin(root: string, dirs: string[], useTailwind: boolean, allow
         }
         const pathname = (req.url ?? "/").split("?")[0];
         if (pathname === "/@studio-preview/meta") {
-          const file = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("file") ?? "";
+          const params = new URL(req.url ?? "/", "http://127.0.0.1").searchParams;
+          const file = params.get("file") ?? "";
           res.statusCode = 200;
           res.setHeader("content-type", "application/json; charset=utf-8");
-          res.end(JSON.stringify({ metaFile: file ? siblingMetaFile(root, file) : null }));
+          res.end(JSON.stringify({ metaFile: file ? siblingMetaFile(root, file, params.get("name") ?? undefined) : null }));
           return;
         }
         if (pathname === "/" || pathname === "/index.html") {
