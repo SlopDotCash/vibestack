@@ -327,6 +327,12 @@ describe("GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fi
     expect(ownerConfigsFor(root, dirs).get(dirs[1])?.lang).toBe("solidity");
     fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ cacheDir: ".local-checks" }));
     expect(cacheDirectory(root)).toBe(path.join(root, ".local-checks"));
+    for (const cacheDir of ["spec", "spec/sub", ".git", "node_modules", "gen", "services", "services/api/.cache"]) {
+      fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({
+        cacheDir, spec: { owners: { api: "services/api" } },
+      }));
+      expect(() => loadConfig(root), cacheDir).toThrow(/cacheDir cannot point to reserved directory/);
+    }
     const original = {
       FOUNDRY_FUZZ_RUNS: process.env.FOUNDRY_FUZZ_RUNS,
       FOUNDRY_PROFILE: process.env.FOUNDRY_PROFILE,

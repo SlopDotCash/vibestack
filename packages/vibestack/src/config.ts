@@ -519,6 +519,17 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
     if (!isRecord(raw.remote)) throw new Error(`${source}: remote must be an object`);
     parsed.remote = raw.remote;
   }
+  if (parsed.cacheDir !== undefined) {
+    // The cache is pruned recursively, so it must not overlap the spec tree, an
+    // owner directory, or a reserved root: cacheDir "spec" would delete the specs.
+    const overlaps = (a: string, b: string) => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+    const specDir = parsed.spec?.dir ?? "spec";
+    const ownerDirs = Object.values(parsed.spec?.owners ?? {}).map((owner) => owner.dir).filter(Boolean);
+    if ([".git", "node_modules", "gen"].includes(parsed.cacheDir.split("/")[0])
+      || overlaps(parsed.cacheDir, specDir) || ownerDirs.some((dir) => overlaps(parsed.cacheDir!, dir))) {
+      throw new Error(`${source}: cacheDir cannot point to reserved directory ${parsed.cacheDir}`);
+    }
+  }
   return parsed;
 }
 
