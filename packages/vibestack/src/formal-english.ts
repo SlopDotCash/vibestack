@@ -36,8 +36,9 @@ export function formalSymbols(source: string): FormalSymbols {
       if (![...fields.values()].some((type) => type.startsWith("List["))) records.set(name, fields);
     }
   }
-  for (const [, name, body] of source.matchAll(/^\s*type\s+(\w+)\s*=\s*\|?\s*([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)+)[ \t]*$/gm)) {
-    enums.set(name, body.split("|").map((member) => member.trim()));
+  // A leading `|` makes even one variant an enumeration; without it, `type Role = Shopper` is an alias.
+  for (const [, name, led, plain] of source.matchAll(/^\s*type\s+(\w+)\s*=\s*(?:\|\s*([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)*)|([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)+))[ \t]*$/gm)) {
+    enums.set(name, (led ?? plain).split("|").map((member) => member.trim()));
   }
   return { shapes, fieldTypes, records, enums, declarations };
 }
