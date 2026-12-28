@@ -1121,9 +1121,26 @@ const WORKSPACE_SCAN_EXCLUDES = [
   "**/test/fixtures/**",
 ];
 
+/** Whether the project declares its workspace members, even if the declaration names none. */
+function declaresWorkspace(root: string): boolean {
+  const yamlPath = path.join(root, "pnpm-workspace.yaml");
+  if (fs.existsSync(yamlPath) && parsePnpmWorkspacePackages(fs.readFileSync(yamlPath, "utf8")) !== undefined) return true;
+  const rootPkgPath = path.join(root, "package.json");
+  if (!fs.existsSync(rootPkgPath)) return false;
+  try {
+    const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, "utf8")) as { workspaces?: unknown };
+    return Array.isArray(rootPkg.workspaces)
+      || (rootPkg.workspaces !== null && typeof rootPkg.workspaces === "object"
+        && Array.isArray((rootPkg.workspaces as { packages?: unknown }).packages));
+  } catch {
+    return false;
+  }
+}
+
 export function workspaceMemberDirs(root: string): string[] {
   const globs = workspaceGlobs(root);
   if (globs.include.length === 0) {
+    if (declaresWorkspace(root)) return [];
     return ["apps", "packages"].flatMap((container) => {
       const containerDir = path.join(root, container);
       if (!fs.existsSync(containerDir)) return [];

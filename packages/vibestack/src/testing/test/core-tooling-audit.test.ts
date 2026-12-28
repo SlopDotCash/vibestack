@@ -254,6 +254,26 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
     expect(workspaceGlobs(root).include).toEqual(["packages/[a-z]*"]);
     expect(workspaceMemberDirs(root)).toEqual(["packages/alpha"]);
   });
+
+  it("honors an explicitly empty workspace declaration instead of discovering apps/ and packages/", () => {
+    const members = {
+      "packages/alpha/package.json": JSON.stringify({ name: "alpha" }),
+      "apps/web/package.json": JSON.stringify({ name: "web" }),
+    };
+    for (const files of [
+      { "package.json": JSON.stringify({ name: "root" }), "pnpm-workspace.yaml": "packages: []\n", ...members },
+      { "package.json": JSON.stringify({ name: "root" }), "pnpm-workspace.yaml": "packages:\n  - '!packages/alpha'\n", ...members },
+      { "package.json": JSON.stringify({ name: "root", workspaces: [] }), ...members },
+      { "package.json": JSON.stringify({ name: "root", workspaces: { packages: [] } }), ...members },
+    ]) {
+      const root = makeTempDir("vibestack-empty-workspace-");
+      writeTree(root, files);
+      expect(workspaceMemberDirs(root)).toEqual([]);
+    }
+    const undeclared = makeTempDir("vibestack-undeclared-workspace-");
+    writeTree(undeclared, { "package.json": JSON.stringify({ name: "root" }), ...members });
+    expect(workspaceMemberDirs(undeclared)).toEqual(["apps/web", "packages/alpha"]);
+  });
 });
 
 describe("config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes", () => {
