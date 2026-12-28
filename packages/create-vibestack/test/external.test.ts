@@ -116,4 +116,20 @@ describe("external.ts security guardrails", () => {
     expect(fs.readFileSync(path.join(targetDir, "README.md"), "utf8")).toBe("# cool-app\n");
     expect(fs.readFileSync(path.join(targetDir, "spec/index.md"), "utf8")).toBe("# Demo Spec\n");
   }));
+
+  test("rejects destinations that are both a file and a directory before writing anything", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    fs.writeFileSync(path.join(kitDir, "a.txt"), "A");
+    fs.writeFileSync(path.join(kitDir, "b.txt"), "B");
+
+    for (const manifest of [
+      { name: "conflict", files: { x: "a.txt", "x/y.txt": "b.txt" } },
+      { name: "conflict-inline", files: { "x/y.txt": "b.txt" }, inlineFiles: { x: "INLINE" } },
+    ]) {
+      fs.writeFileSync(path.join(kitDir, "vibestack-target.json"), JSON.stringify(manifest));
+      expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+        .toThrow('destination "x" is also a directory for "x/y.txt"');
+      expect(fs.readdirSync(targetDir)).toEqual([]);
+    }
+  }));
 });
