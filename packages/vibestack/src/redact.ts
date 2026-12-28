@@ -472,6 +472,22 @@ function redactHeadersObject(
   return out;
 }
 
+/** Headers as `[name, value]` pairs (the `HeadersInit` / rawHeaders shape), redacted like the object form. */
+function redactHeaderPairs(pairs: readonly unknown[], seen: WeakSet<object>): unknown[] {
+  return pairs.map((pair) => {
+    if (!Array.isArray(pair) || typeof pair[0] !== "string") return redactValueInner(pair, seen, undefined, "headers");
+    const [name, ...values] = pair as [string, ...unknown[]];
+    const lower = name.toLowerCase();
+    return [name, ...values.map((value) => {
+      if (isSecretHeaderName(lower)) {
+        return typeof value === "string" ? (value.length === 0 ? "" : REDACTED) : redactValueInner(value, seen, name, name);
+      }
+      if (isUrlHeaderName(lower) && typeof value === "string") return redactUrl(value);
+      return redactValueInner(value, seen, undefined, name);
+    })];
+  });
+}
+
 function redactValueInner(
   value: unknown,
   seen: WeakSet<object>,
@@ -499,14 +515,10 @@ function redactValueInner(
     const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
       if (FORBIDDEN_KEYS.has(key)) continue;
-      if (
-        inheritedSecretKey === undefined &&
-        key === "headers" &&
-        entry !== null &&
-        typeof entry === "object" &&
-        !Array.isArray(entry)
-      ) {
-        out[key] = redactHeadersObject(entry as Record<string, unknown>, seen);
+      if (inheritedSecretKey === undefined && key === "headers" && entry !== null && typeof entry === "object") {
+        out[key] = Array.isArray(entry)
+          ? redactHeaderPairs(entry, seen)
+          : redactHeadersObject(entry as Record<string, unknown>, seen);
         continue;
       }
       const secretKey = isSecretKeyName(key) ? key : inheritedSecretKey;
@@ -685,9 +697,21 @@ function scanSecretsInner(
     const rec = value as Record<string, unknown>;
     for (const [key, entry] of Object.entries(rec)) {
       const childPath = currentPath ? `${currentPath}.${key}` : key;
-      if (inheritedSecretKey === undefined && key === "headers" && entry !== null && typeof entry === "object" && !Array.isArray(entry)) {
-        for (const [headerName, headerVal] of Object.entries(entry as Record<string, unknown>)) {
-          scanHeaderValue(headerName.toLowerCase(), headerVal, `${childPath}.${headerName}`, out);
+      if (inheritedSecretKey === undefined && key === "headers" && entry !== null && typeof entry === "object") {
+        if (Array.isArray(entry)) {
+          entry.forEach((pair, i) => {
+            if (Array.isArray(pair) && typeof pair[0] === "string") {
+              const headerName = pair[0].toLowerCase();
+              pair.slice(1).forEach((headerVal, j) =>
+                scanHeaderValue(headerName, headerVal, `${childPath}[${i}][${j + 1}]`, out));
+            } else {
+              scanSecretsInner(pair, `${childPath}[${i}]`, out, seen, undefined, key);
+            }
+          });
+        } else {
+          for (const [headerName, headerVal] of Object.entries(entry as Record<string, unknown>)) {
+            scanHeaderValue(headerName.toLowerCase(), headerVal, `${childPath}.${headerName}`, out);
+          }
         }
         continue;
       }
