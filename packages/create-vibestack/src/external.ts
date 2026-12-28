@@ -213,6 +213,18 @@ function prepareExternalKitDirectory(
     }
   }
 
+  for (const cleanTo of staged.keys()) {
+    const segments = cleanTo.split("/");
+    for (let i = 1; i < segments.length; i += 1) {
+      const ancestor = segments.slice(0, i).join("/");
+      if (staged.has(ancestor)) {
+        throw new Error(
+          `External kit manifest destination "${ancestor}" is also a directory for "${cleanTo}".`,
+        );
+      }
+    }
+  }
+
   const hash = createHash("sha256");
   const sortedFiles = [...staged.keys()].sort();
   for (const rel of sortedFiles) {
