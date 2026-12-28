@@ -168,6 +168,15 @@ describe("contract, native and web projects", () => {
     expect(report.steps.flatMap((step) => step.artifacts)).toEqual(["bos.app.ts", "Dockerfile"]);
   });
 
+  it("verifies a Dockerfile FROM instruction case-insensitively and outside heredocs", async () => {
+    const lower = makeTempDir("vs-package-docker-lower-");
+    fs.writeFileSync(path.join(lower, "Dockerfile"), "from scratch\n");
+    expect((await runPackage(lower)).ok).toBe(true);
+    const heredoc = makeTempDir("vs-package-docker-heredoc-");
+    fs.writeFileSync(path.join(heredoc, "Dockerfile"), "RUN <<EOF\nFROM scratch\nEOF\n");
+    expect((await runPackage(heredoc)).ok).toBe(false);
+  });
+
   it("verifies a default everything-dev descriptor and refuses missing or redirected mounts and malformed legacy exports", async () => {
     const base = makeTempDir("vs-package-descriptor-");
     const outside = path.join(base, "outside");

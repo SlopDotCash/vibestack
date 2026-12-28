@@ -306,7 +306,17 @@ async function verifyManifestStep(step: PackageStep): Promise<{ ok: boolean; out
   const rel = path.relative(step.cwd, file).split(path.sep).join("/") || path.basename(file);
   if (path.basename(file) === "Dockerfile") {
     const text = fs.readFileSync(file, "utf8");
-    if (!/^\s*FROM\s+\S+/m.test(text)) {
+    const instructions: string[] = [];
+    let heredocs: string[] = [];
+    for (const line of text.split(/\r?\n/)) {
+      if (heredocs.length) {
+        if (line.trim() === heredocs[0]) heredocs.shift();
+        continue;
+      }
+      instructions.push(line);
+      heredocs = [...line.matchAll(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g)].map((match) => match[2]!);
+    }
+    if (!/^\s*FROM\s+\S+/im.test(instructions.join("\n"))) {
       return { ok: false, output: `${rel}: missing FROM instruction`, artifacts: [] };
     }
     return { ok: true, output: `Dockerfile valid (${rel})`, artifacts: [rel] };
