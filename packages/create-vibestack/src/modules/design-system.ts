@@ -42,13 +42,33 @@ function addWorkspacePackagesPattern(yamlText: string): string {
     lines[packagesIndex] = `${flow[1]}${items ? `${items}, ` : ""}'packages/*'${flow[3]}`;
     return lines.join(eol);
   }
+  if (/^packages\s*:\s*\[/.test(lines[packagesIndex] ?? "")) {
+    const closeIndex = lines.findIndex(
+      (line, i) => i > packagesIndex && /^\s*\]\s*(?:#.*)?$/.test(line),
+    );
+    if (closeIndex === -1) return yamlText;
+    let prev = closeIndex - 1;
+    while (prev > packagesIndex && !(lines[prev] ?? "").trim()) prev -= 1;
+    const prevLine = lines[prev] ?? "";
+    if (prev > packagesIndex && !/,\s*(?:#.*)?$/.test(prevLine)) {
+      lines[prev] = `${prevLine.trimEnd()},`;
+    }
+    lines.splice(closeIndex, 0, "  'packages/*',");
+    return lines.join(eol);
+  }
   let insertAt = packagesIndex + 1;
+  let itemIndent = "  ";
   for (let i = packagesIndex + 1; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
+    const item = /^(\s*)-\s/.exec(line);
+    if (item) {
+      insertAt = i + 1;
+      itemIndent = item[1] ?? "  ";
+      continue;
+    }
     if (/^\S/.test(line)) break;
-    if (/^\s*-\s/.test(line)) insertAt = i + 1;
   }
-  lines.splice(insertAt, 0, "  - packages/*");
+  lines.splice(insertAt, 0, `${itemIndent}- packages/*`);
   return lines.join(eol);
 }
 
