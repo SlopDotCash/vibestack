@@ -40,6 +40,16 @@ function makeProject(files: Record<string, string>): string {
 
 afterEach(() => temps.cleanup());
 
+describe("explore page path", () => {
+  it("rejects a backslash traversal in explore.page", () => {
+    const dir = makeProject({
+      "vibestack.json": JSON.stringify({ explore: { page: "..\\secret.html" } }),
+      "spec/index.md": "# Web",
+    });
+    expect(() => loadConfig(dir)).toThrow(/explore\.page must stay within the owner directory/);
+  });
+});
+
 describe("vibestack.json v1 backward compatibility", () => {
   it("isolates native, contract and web owners including manifests nested beside generated code", () => {
     const studio = { dev: "pnpm dev", build: "pnpm build" };

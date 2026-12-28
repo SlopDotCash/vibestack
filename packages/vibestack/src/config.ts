@@ -291,7 +291,7 @@ function parseExplore(raw: unknown, field: string, source: string): OwnerExplore
     explore.url = url;
   }
   if (raw.page !== undefined) {
-    const page = parseNonEmptyString(raw.page, `${field}.page`, source);
+    const page = parseNonEmptyString(raw.page, `${field}.page`, source).replaceAll("\\", "/");
     if (page.includes("\0") || page.split("/").includes("..")) {
       throw new Error(`${source}: ${field}.page must stay within the owner directory`);
     }
