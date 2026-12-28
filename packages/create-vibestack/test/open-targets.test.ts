@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { composeProject } from "../src/compose.ts";
+import { composeProject, discoverWorkspacePackageDirs } from "../src/compose.ts";
 import { parseArgs, releaseTarball, TARGETS_DIR_ENV } from "../src/plan.ts";
 
 const execAsync = promisify(execFile);
@@ -431,4 +431,25 @@ describe.concurrent("open-set directory targets and target version locking", () 
     for (const name of ["ts-web", "ts-api", "evm", "specs-only"]) expect(errOut).toContain(name);
     expect(fs.readdirSync(work)).toEqual([]);
   }));
+
+  test("workspace package discovery reads indentless and multi-line flow packages lists", () => {
+    for (const yaml of [
+      "packages:\n- apps/*\n- packages/*\n\ncatalog:\n  effect: 4.1.1\n",
+      "packages: [\n  'apps/*',\n  'packages/*',\n]\ncatalog:\n  effect: 4.1.1\n",
+      "packages: [\n  'packages/{ui,api}',\n  'apps/*',\n]\ncatalog:\n  effect: 4.1.1\n",
+      "packages: ['apps/[a]pp', 'packages/*']\ncatalog:\n  effect: 4.1.1\n",
+    ]) {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-ws-patterns-")));
+      try {
+        fs.writeFileSync(path.join(dir, "pnpm-workspace.yaml"), yaml);
+        for (const rel of ["apps/app", "packages/ui"]) {
+          fs.mkdirSync(path.join(dir, rel), { recursive: true });
+          fs.writeFileSync(path.join(dir, rel, "package.json"), JSON.stringify({ name: rel }));
+        }
+        expect(discoverWorkspacePackageDirs(dir)).toEqual(["apps/app", "packages/ui"]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
 });
