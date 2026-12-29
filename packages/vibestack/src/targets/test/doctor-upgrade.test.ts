@@ -988,6 +988,21 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     for (const token of ["compare", "mutate", "device", "package", "--only", "--lang"]) expect(help.stdout).toContain(token);
   });
 
+  it("refuses a package --owner or --target that matches no step instead of succeeding with none", async () => {
+    const root = makeTempDir("vs-pkg-filter-");
+    fs.writeFileSync(path.join(root, "Dockerfile"), "FROM scratch\n");
+    for (const args of [["--owner", "nope"], ["--target", "nope"]]) {
+      const cli = await runSpecCli(["package", "--dry-run", ...args], root);
+      expect(cli.code).toBe(2);
+      expect(cli.stderr).toContain(`unknown ${args[0]} nope`);
+    }
+    const json = await runSpecCli(["package", "--dry-run", "--json", "--target", "nope"], root);
+    expect(json.code).toBe(2);
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, steps: [], error: expect.stringContaining("unknown --target nope") });
+    const known = await runSpecCli(["package", "--dry-run", "--owner", ".", "--target", "docker"], root);
+    expect(known.code).toBe(0);
+  });
+
   it("plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles", async () => {
     const hybridDir = makeTempDir("vs-pkg-hybrid-");
     writeJson(path.join(hybridDir, "vibestack.json"), {
