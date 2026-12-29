@@ -219,18 +219,43 @@ const isStayOn = (value: unknown): value is StayOn => isRecord(value) && Array.i
 const isPackRemote = (value: unknown): value is PackRemote =>
   isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" && (value.mode === "rw" || value.mode === "r");
 
-function isRunRequest(run: unknown): run is RunRequest {
-  return isRecord(run) && isName(run.repoKey) && isName(run.key) && isSha(run.state) && isSha(run.tree)
-    && (run.upstream === null || isSha(run.upstream)) && typeof run.home === "string"
-    && typeof run.cwd === "string" && (run.cwd === "" || safePath(run.cwd))
-    && Array.isArray(run.argv) && run.argv.length > 0 && run.argv.every((arg) => typeof arg === "string")
-    && isJobKey(run.job) && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs))
-    && isRecord(run.needs) && isLifetime(run.needs.lifetime);
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+const isStringRecord = (value: unknown): value is Record<string, string> =>
+  isRecord(value) && Object.values(value).every((item) => typeof item === "string");
+const isPositive = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
+
+/** Every Requirements field, so a malformed start is refused here instead of crashing inside the box. */
+function isRequirements(needs: unknown): needs is Requirements {
+  return isRecord(needs)
+    && isPositive(needs.memoryBytes) && isPositive(needs.reserveBytes) && isPositive(needs.setupMemoryBytes) && isPositive(needs.cpus)
+    && typeof needs.watch === "boolean" && typeof needs.local === "boolean" && isLifetime(needs.lifetime)
+    && isStrings(needs.include) && isStrings(needs.outputs) && isStrings(needs.lazyOutputs) && isStrings(needs.envNames)
+    && isStringRecord(needs.envValues)
+    && isStrings(needs.setup) && isStrings(needs.setupInputs) && isStrings(needs.provision) && isStrings(needs.provisionInputs) && isStrings(needs.start)
+    && typeof needs.node === "string" && /^\d+\.\d+\.\d+$/.test(needs.node);
 }
+
+function isRunRequest(run: unknown): run is RunRequest {
+  return isRecord(run) && typeof run.agent === "string" && isName(run.repoKey) && isName(run.key)
+    && typeof run.worktree === "string" && typeof run.home === "string"
+    && typeof run.cwd === "string" && (run.cwd === "" || safePath(run.cwd))
+    && (run.origin === null || typeof run.origin === "string")
+    && (run.upstream === null || isSha(run.upstream)) && isSha(run.state) && isSha(run.tree)
+    && (run.head === null || isSha(run.head)) && (run.delivered === null || isSha(run.delivered))
+    && Array.isArray(run.argv) && run.argv.length > 0 && run.argv.every((arg) => typeof arg === "string")
+    && (run.script === null || typeof run.script === "string") && isStringRecord(run.env)
+    && isJobKey(run.job) && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs))
+    && isRequirements(run.needs);
+}
+
+/** A `refs/vs/…` ref whose components cannot walk out of the vs namespace. */
+const isVsRef = (value: unknown): value is string =>
+  typeof value === "string" && /^refs\/vs\/[A-Za-z0-9._/-]+$/.test(value)
+  && value.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
 function toBox(frame: Record<string, unknown>): ToBox {
   if (frame.t === "start" && isRunRequest(frame.run)) return { t: "start", run: frame.run };
-  if (frame.t === "pushed" && isSha(frame.state) && typeof frame.ref === "string" && /^refs\/vs\/[A-Za-z0-9._/-]+$/.test(frame.ref)) return { t: "pushed", state: frame.state, ref: frame.ref };
+  if (frame.t === "pushed" && isSha(frame.state) && isVsRef(frame.ref)) return { t: "pushed", state: frame.state, ref: frame.ref };
   if (frame.t === "stdin" && typeof frame.data === "string") return { t: "stdin", data: frame.data };
   if (frame.t === "stdin-end") return { t: "stdin-end" };
   if (frame.t === "token" && (frame.token === null || typeof frame.token === "string")) return { t: "token", token: frame.token };
@@ -248,10 +273,10 @@ function fromBox(frame: Record<string, unknown>): FromBox {
     case "ask-token": return { t: "ask-token" };
     case "phase": if (typeof frame.phase === "string" && PHASES.has(frame.phase) && typeof frame.detail === "string") return frame as unknown as FromBox; break;
     case "out": case "err": if (typeof frame.data === "string") return { t: frame.t, data: frame.data }; break;
-    case "port": if (Number.isInteger(frame.port) && typeof frame.open === "boolean") return { t: "port", port: frame.port as number, open: frame.open }; break;
+    case "port": if (Number.isInteger(frame.port) && (frame.port as number) >= 0 && (frame.port as number) <= 65_535 && typeof frame.open === "boolean") return { t: "port", port: frame.port as number, open: frame.open }; break;
     case "synced": if (isSha(frame.state)) return { t: "synced", state: frame.state }; break;
     case "stay-on": if ((frame.by === "self" || frame.by === "laptop") && typeof frame.why === "string") return { t: "stay-on", by: frame.by, why: frame.why }; break;
-    case "result": if (isSha(frame.base) && isSha(frame.result) && typeof frame.ref === "string") return { t: "result", base: frame.base, result: frame.result, ref: frame.ref }; break;
+    case "result": if (isSha(frame.base) && isSha(frame.result) && isVsRef(frame.ref)) return { t: "result", base: frame.base, result: frame.result, ref: frame.ref }; break;
     case "exit": if (isRecord(frame.record) && Number.isInteger(frame.record.exitCode)) return frame as unknown as FromBox; break;
     case "fatal": if (typeof frame.message === "string") return { t: "fatal", message: frame.message }; break;
   }
