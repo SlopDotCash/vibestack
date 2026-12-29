@@ -150,6 +150,8 @@ function collectMappings(manifest: ExternalTargetManifest): ExternalKitFileMappi
       }
       out.push({ from: entry.from, to: entry.to });
     }
+  } else if (manifest.files !== undefined && !isRecord(manifest.files)) {
+    throw new Error("External kit manifest files must be an object mapping destinations to sources, or a list of {from, to} entries.");
   } else if (isRecord(manifest.files)) {
     for (const [to, from] of Object.entries(manifest.files)) {
       if (typeof from !== "string") {
