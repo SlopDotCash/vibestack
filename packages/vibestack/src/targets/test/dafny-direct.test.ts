@@ -579,6 +579,12 @@ export function bounded(): bigint {
     }
   }, 180_000);
 
+  it("compareSpecs refuses a blank equiv instead of silently comparing under the automatic relation", async () => {
+    await expect(compareSpecs("a.md", "b.md", { equiv: "" })).rejects.toThrow(/equiv must be a non-empty/);
+    await expect(compareSpecs("a.md", "b.md", { equiv: "  " })).rejects.toThrow(/equiv must be a non-empty/);
+    await expect(compareSpecs("a.md", "b.md", { dafnyEquiv: "" })).rejects.toThrow(/equiv must be a non-empty/);
+  });
+
   it.concurrent("compareSpecs proves equivalence for equivalent specs and catches divergence for differing specs", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-compare-test-"));
     try {

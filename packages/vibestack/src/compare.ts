@@ -405,12 +405,15 @@ function buildProductDafny(
 }
 
 function resolveEquivPredicate(equiv: string | undefined, cwd: string): string | undefined {
-  if (!equiv) return undefined;
+  if (equiv === undefined) return undefined;
   const candidate = path.resolve(cwd, equiv);
-  if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-    return fs.readFileSync(candidate, "utf8").trim();
-  }
-  return equiv.trim();
+  const predicate = fs.existsSync(candidate) && fs.statSync(candidate).isFile()
+    ? fs.readFileSync(candidate, "utf8").trim()
+    : equiv.trim();
+  // A blank relation is not the automatic one: falling back to it would report a verdict
+  // under a relation the caller never asked for.
+  if (!predicate) throw new Error("compare equiv must be a non-empty expression or a file holding one");
+  return predicate;
 }
 
 export async function compareSpecs(specAPath: string, specBPath: string, opts: CompareOptions = {}): Promise<CompareResult> {
