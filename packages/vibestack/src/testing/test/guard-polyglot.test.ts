@@ -46,6 +46,11 @@ describe("guard.ts polyglot gen/ and non-git root protection", () => {
     expect(ownedReason(path.join(swift, "gen/CounterBridge.swift"))).toBeDefined();
     expect(decide({ tool: "Bash", cwd: swift, command: "echo '// edit' > gen/CounterBridge.swift" }).kind).toBe("deny");
     expect(decide({ tool: "Bash", cwd: swift, command: "sed -i '' 's/Counter/Game/' gen/CounterBridge.swift" }).kind).toBe("deny");
+    expect(decide({ tool: "Bash", cwd: swift, command: "ruby -pi -e 'gsub(/Counter/,\"Game\")' gen/CounterBridge.swift" }).kind).toBe("deny");
+    expect(decide({ tool: "Bash", cwd: swift, command: "ruby -i.bak -pe '$_ = upcase' gen/CounterBridge.swift" }).kind).toBe("deny");
+    expect(decide({ tool: "Bash", cwd: swift, command: "ruby -i fix.rb gen/CounterBridge.swift" }).kind).toBe("deny");
+    expect(decide({ tool: "Bash", cwd: swift, command: "ruby -ri json -e 'puts 1' gen/CounterBridge.swift" }).kind).toBe("allow");
+    expect(decide({ tool: "Bash", cwd: swift, command: "ruby -e 'puts 1' gen/CounterBridge.swift" }).kind).toBe("allow");
     expect(decide({ tool: "Write", cwd: swift, filePath: "gen/CounterBridge.swift", content: "" }).kind).toBe("deny");
     expect(decide({ tool: "Write", cwd: swift, filePath: "NOTES.md" }).kind).toBe("deny");
     expect(decide({ tool: "Write", cwd: swift, filePath: "spec/lock.json" }).kind).toBe("deny");

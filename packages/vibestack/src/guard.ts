@@ -1218,18 +1218,34 @@ const command = (words: string[]) => {
 /** Whether a sed or perl option edits its files in place: `-i`, `-i.bak`, `-pi`, `--in-place`, not perl's `-M…`, `-I…` or `-e`. */
 const inPlace = (word: string) => /^--in-place(?:=|$)/.test(word) || /^-(?![MIe])[a-zA-Z]*i/.test(word);
 
+/** Whether ruby's options edit its files in place: `-i`, `-i.bak` or `-pi` before its `-e` program or script file, not the `i` a `-r`, `-I`, `-E`, `-C`, `-F`, `-W`, `-0` or `-x` value starts with. */
+function rubyInPlace(args: string[]): boolean {
+  for (let at = 0; at < args.length; at++) {
+    const word = args[at]!;
+    if (!word.startsWith("-") || word === "-" || word === "--") return false;
+    if (word.startsWith("--")) continue;
+    for (let i = 1; i < word.length; i++) {
+      const letter = word[i]!, rest = word.slice(i + 1);
+      if (letter === "i") return true;
+      if (/[erIECF]/.test(letter)) { if (!rest) at++; break; }
+      if (/[W0x]/.test(letter)) break;
+    }
+  }
+  return false;
+}
+
 /**
- * The files `sed -i` or `perl -i` edits: its operands past its options, the values of sed's `-e`, `-f` and `-l` and of
+ * The files `sed -i`, `perl -i` or `ruby -i` edits: its operands past its options, the values of sed's `-e`, `-f` and `-l` and of
  * perl's `-e` and `-E` left out, as is the script or program file it is given without them; sed's `-i` at the end of a
  * word takes a suffix as the next word, as BSD's `-i ''`, `-Ei ''` and `-i .bak` do, and perl reads `-0`, `-l` and `-i`
  * with what is attached to them.
  */
-function editedFiles(verb: "sed" | "perl", args: string[]): string[] {
+function editedFiles(verb: "sed" | "perl" | "ruby", args: string[]): string[] {
   const operands: string[] = [];
   let script = false, options = true;
   for (let at = 0; at < args.length; at++) {
     const word = args[at]!;
-    if (!options || word === "-" || !word.startsWith("-")) { operands.push(word); if (verb === "perl") options = false; continue; }
+    if (!options || word === "-" || !word.startsWith("-")) { operands.push(word); if (verb !== "sed") options = false; continue; }
     if (word === "--") { options = false; continue; }
     if (word.startsWith("--")) {
       const [long, attached] = word.split(/=(.*)/s);
@@ -1242,7 +1258,9 @@ function editedFiles(verb: "sed" | "perl", args: string[]): string[] {
       if (letter === "i") { if (verb === "sed" && !rest && (args[at + 1] === "" || args[at + 1]?.startsWith("."))) at++; break; }
       if (verb === "perl" && (letter === "0" || letter === "l")) { i += (letter === "0" ? /^(?:x[\da-fA-F]*|[0-7]*)/ : /^[0-7]*/).exec(rest)![0].length; continue; }
       if (verb === "perl" && /[IMmdDCxV]/.test(letter)) break;
-      if (verb === "sed" ? /[efl]/.test(letter) : /[eE]/.test(letter)) { if (letter !== "l") script = true; if (!rest) at++; break; }
+      if (verb === "ruby" && /[W0x]/.test(letter)) break;
+      if (verb === "ruby" && /[rIECF]/.test(letter)) { if (!rest) at++; break; }
+      if (verb === "sed" ? /[efl]/.test(letter) : verb === "perl" ? /[eE]/.test(letter) : letter === "e") { if (letter !== "l") script = true; if (!rest) at++; break; }
     }
   }
   return script ? operands : operands.slice(1);
@@ -1313,6 +1331,7 @@ function verbWrites([verb = "", ...args]: string[], dir: string, reads: string[]
   const expanded = (list: string[], base = dir) => files(list.flatMap((word) => expandGlob(base, word)), base);
   if (verb === "tee" || verb === "sponge") return expanded(operands(args));
   if (verb === "sed" || verb === "perl") return args.some(inPlace) ? expanded(editedFiles(verb, args)) : [];
+  if (verb === "ruby") return rubyInPlace(args) ? expanded(editedFiles(verb, args)) : [];
   if (Object.hasOwn(COPY_VALUES, verb)) return placing(verb, args, dir);
   if (verb === "dd") return expanded(args.filter((word) => word.startsWith("of=")).map((word) => word.slice(3)));
   if (verb === "truncate") return expanded(operands(args, ["-s", "-r", "--size", "--reference"]));
