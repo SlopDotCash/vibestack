@@ -256,6 +256,47 @@ describe("Swift and Kotlin TargetBackends", () => {
     fs.rmSync(path.join(ownerDir, "Sources", "BadUser.swift"), { force: true });
   }, 60_000);
 
+  it.concurrent("refuses enum variants that collapse to one Swift or Kotlin name", async () => {
+    const COLLIDING_SPEC = `# Colliding
+
+## Types
+
+### Status types
+
+\`\`\`quint
+type Status = open_order | openOrder | closed
+
+type State = {
+  status: Status,
+  count: int
+}
+\`\`\`
+
+## Initial state
+
+### Starts open
+
+\`\`\`quint
+pure val initial: State = { status: open_order, count: 0 }
+\`\`\`
+
+## Transitions
+
+### Close it
+
+\`\`\`quint
+pure def canClose(s: State): bool =
+  s.status == open_order
+
+pure def close(s: State): State =
+  { ...s, status: closed }
+\`\`\`
+`;
+    const { model } = await compileSpecMarkdown(makeTempDir, "colliding", COLLIDING_SPEC, "vs-native-collision");
+    expect(() => emitSwiftModule(model.ir)).toThrow(/open_order.*openOrder.*openOrder/);
+    expect(() => emitKotlinModule(model.ir)).toThrow(/open_order.*openOrder.*OpenOrder/);
+  }, 60_000);
+
   it.concurrent("validates bounded ints and bigint precision, preserves Kotlin enum wireName and JSON escapes, and emits real Kotlin trace replay", async () => {
     const BOUNDED_ENUM_SPEC = `# Bounded Ledger
 
