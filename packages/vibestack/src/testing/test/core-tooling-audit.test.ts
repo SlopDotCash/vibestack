@@ -629,3 +629,13 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
     expect(isFreshDist(root)).toBe(false);
   });
 });
+
+describe("redact.ts Headers key casing", () => {
+  it("treats a capitalised Headers key as a header map", () => {
+    const sig = "sha256=" + "deadbeefcafe47";
+    const payload = { Headers: { "x-hub-signature-256": sig } };
+    expect(JSON.stringify(redactPayload(payload))).not.toContain(sig);
+    expect(findSecrets(payload).length).toBeGreaterThanOrEqual(1);
+    expect(findSecrets(redactPayload(payload))).toEqual([]);
+  });
+});
