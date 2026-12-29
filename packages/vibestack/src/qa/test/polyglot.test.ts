@@ -148,6 +148,15 @@ describe("qa/runners parsers and selection", () => {
     expect(cases[3]!.status).toBe("skipped");
   });
 
+  it("keeps a literal > inside a quoted JUnit attribute", () => {
+    const cases = parseJunitXml(`<testsuite>
+  <testcase classname="C" name="a > b" time="0.1" />
+  <testcase classname="C" name='c > d'><failure message="x > y">boom</failure></testcase>
+</testsuite>`);
+    expect(cases.map((c) => [c.name, c.status, c.durationMs])).toEqual([["a > b", "passed", 100], ["c > d", "failed", 0]]);
+    expect(cases[1]!.failureMessages[0]).toContain("x > y");
+  });
+
   it("parses forge test --json output with compiler log preamble and mixed duration formats", () => {
     const forgeOut = [
       "[⠒] Compiling...",
