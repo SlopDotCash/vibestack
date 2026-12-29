@@ -34,7 +34,11 @@ export function simulationLimit(args: readonly string[], index: number) {
   const arg = args[index];
   for (const name of ["samples", "steps"] as const) {
     const flag = `--${name}`;
-    if (arg === flag && index + 1 < args.length) return { name, value: Number(args[index + 1]), last: index + 1 };
+    if (arg === flag) {
+      const next = args[index + 1];
+      if (next === undefined || next.startsWith("--")) throw new Error(`${flag} requires a value`);
+      return { name, value: Number(next), last: index + 1 };
+    }
     if (arg.startsWith(flag + "=")) return { name, value: Number(arg.slice(flag.length + 1)), last: index };
   }
   return undefined;
