@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { AGENT_GUIDANCE, largestBoat, stoppedToDelete, suggestLimit, turboPassesChrome, withAgentBlock, withShellBlock } from "../cli.ts";
+import { describe, expect, it, vi } from "vitest";
+import { AGENT_GUIDANCE, largestBoat, main, stoppedToDelete, suggestLimit, turboPassesChrome, withAgentBlock, withShellBlock } from "../cli.ts";
 import type { RunRecord } from "../wire.ts";
 
 const GB = 1024 ** 3;
@@ -123,6 +123,51 @@ describe("withShellBlock", () => {
       const said = (shell: string, flag: string) => spawnSync(shell, [flag, `export PATH="${nvm}:$PATH"; pnpm run x`], { env, encoding: "utf8" }).stdout.trim();
       expect(shells.map(([shell, flag]) => said(shell!, flag!))).toEqual(shells.map(() => "shim run x"));
     } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("remote add argument validation", () => {
+  it("refuses a non-numeric or out-of-range ssh port and unknown arguments before writing machine config", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-add-"));
+    const saved = { ...process.env };
+    process.env.HOME = home;
+    process.env.XDG_CONFIG_HOME = path.join(home, ".config");
+    process.env.XDG_CACHE_HOME = path.join(home, ".cache");
+    try {
+      for (const args of [
+        ["add", "ssh", "127.0.0.1", "--port", "abc"],
+        ["add", "ssh", "127.0.0.1", "--port", "99999"],
+        ["add", "ssh", "127.0.0.1", "--port", "22.5"],
+        ["add", "ssh", "127.0.0.1", "--bogus", "x"],
+        ["add", "ssh", "127.0.0.1", "--name", "--user", "bob"],
+      ]) {
+        expect(await main(args, home), args.join(" ")).toBe(1);
+        expect(fs.existsSync(path.join(home, ".config", "vibestack", "remote.json"))).toBe(false);
+      }
+    } finally {
+      process.env = saved;
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a bad boat idle time or type before trying to install or log in to the boat CLI", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-add-boat-"));
+    const saved = { ...process.env };
+    const logged = vi.spyOn(console, "log").mockImplementation(() => {});
+    process.env.HOME = home;
+    process.env.XDG_CONFIG_HOME = path.join(home, ".config");
+    process.env.XDG_CACHE_HOME = path.join(home, ".cache");
+    process.env.PATH = home;
+    try {
+      expect(await main(["add", "boat", "--idle-minutes", "abc"], home)).toBe(1);
+      expect(await main(["add", "boat", "--max-type", "huge"], home)).toBe(1);
+      expect(logged.mock.calls.flat().join("\n")).not.toContain("installing the boat CLI");
+      expect(fs.existsSync(path.join(home, ".config", "vibestack", "remote.json"))).toBe(false);
+    } finally {
+      logged.mockRestore();
+      process.env = saved;
       fs.rmSync(home, { recursive: true, force: true });
     }
   });
