@@ -468,9 +468,21 @@ export function parseArgs(
     vibestackVersion: releaseTarball("vibestack", defaultVersion),
   };
 
+  let positionalOnly = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === undefined) continue;
+    if (!positionalOnly && arg === "--") {
+      positionalOnly = true;
+      continue;
+    }
+    if (positionalOnly) {
+      if (raw.targetArg !== undefined) {
+        return { kind: "error", message: `Unexpected extra argument "${arg}".` };
+      }
+      raw.targetArg = arg;
+      continue;
+    }
     if (arg === "-h" || arg === "--help") return { kind: "help" };
     if (arg === "-v" || arg === "--version") return { kind: "version" };
     if (arg === "--no-install") {
