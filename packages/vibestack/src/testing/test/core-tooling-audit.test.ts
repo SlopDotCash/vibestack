@@ -20,7 +20,7 @@ import { canonical } from "../../conformance.ts";
 import { appDirAt, APP_DIR_PATH } from "../../device.ts";
 import { installDafnyArchive } from "../../doctor.ts";
 import { machineRules, vibestackConfig, withWorkspaceBarrels } from "../../eslint.ts";
-import { explored, isFreshDist } from "../../explore.ts";
+import { explored, isFreshDist, pageInputs, recordPreviewBuild } from "../../explore.ts";
 import { prove } from "../../machine.ts";
 import { findSecrets, redactPayload, redactStringSecrets, redactUrl } from "../../redact.ts";
 import remoteCache, { resolvePrefix } from "../../remote-cache.ts";
@@ -627,5 +627,18 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
       "dist/index.html": "<html></html>\n",
     });
     expect(isFreshDist(root)).toBe(false);
+
+    const cts = makeTempDir("vibestack-dist-cts-");
+    writeTree(cts, {
+      "package.json": JSON.stringify({ name: "dist-probe-cts", type: "module" }),
+      "index.html": '<!doctype html><script type="module" src="/src/main.ts"></script>',
+      "src/main.ts": "console.log(1);\n",
+      "vite.config.cts": 'export default { server: { proxy: { "/api": "http://localhost:8787" } } };\n',
+      "dist/index.html": "<html></html>\n",
+    });
+    const inputs = pageInputs(cts);
+    expect(inputs).toBeDefined();
+    recordPreviewBuild(cts, inputs!);
+    expect(isFreshDist(cts)).toBe(false);
   });
 });
