@@ -28,8 +28,15 @@ const EXCLUDED_ENTRIES = new Set([
   "__pycache__",
 ]);
 
+/** Files and directories that hold credentials, excluded from a copy like `.env` is. */
+const CREDENTIAL_ENTRIES = new Set([
+  ".envrc", ".netrc", ".npmrc", ".pypirc", ".aws", ".ssh", ".gnupg",
+  "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+]);
+
 export function excludedEntry(name: string): boolean {
   return EXCLUDED_ENTRIES.has(name)
+    || CREDENTIAL_ENTRIES.has(name)
     || name.startsWith(".coverage.")
     || name.endsWith(".egg-info")
     || name.endsWith(".vibe.node.d.ts")
