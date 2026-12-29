@@ -285,7 +285,9 @@ function parseExplore(raw: unknown, field: string, source: string): OwnerExplore
   }
   if (raw.url !== undefined) {
     const url = parseNonEmptyString(raw.url, `${field}.url`, source);
-    if (!/^https?:\/\/\S+$/.test(url)) {
+    let parsed: URL | undefined;
+    try { parsed = new URL(url); } catch { /* refused below */ }
+    if (!/^https?:\/\/\S+$/.test(url) || !parsed?.hostname) {
       throw new Error(`${source}: ${field}.url must be an http:// or https:// URL`);
     }
     explore.url = url;
