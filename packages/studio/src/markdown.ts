@@ -132,3 +132,23 @@ export const bodyOf = (items: Item[]) => items.filter((i) => i.text.trim()).map(
 }).join("") + "\n";
 /** A story's text, or a spec's introduction, from what was typed. */
 export const textBody = (text: string) => (text.trim() ? `\n${text.trim()}\n\n` : "\n");
+
+/** Strip leading Markdown blockquote `> ` markers from a story narrative for clean inline editing. */
+export function stripQuote(body: string): string {
+  const trimmed = body.trim();
+  if (!trimmed) return "";
+  const lines = trimmed.split("\n");
+  if (lines.every((l) => !l.trim() || /^\s*>/.test(l))) {
+    return lines.map((l) => l.replace(/^\s*>\s?/, "")).join("\n").trim();
+  }
+  return trimmed;
+}
+
+/** Format a story narrative as a Markdown blockquote; empty text becomes a blank line. Every line is quoted, so a
+ * line that itself starts with `>` stays nested and `stripQuote` hands it back unchanged. */
+export function quoteBody(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "\n";
+  const quoted = trimmed.split("\n").map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
+  return `\n${quoted}\n\n`;
+}
