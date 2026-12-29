@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entry, installedProgram, remembered } from "../../cache.ts";
 import { loadConfig } from "../../config.ts";
-import { lscFastStamps, writeCheckManifest } from "../../gen-fast.ts";
+import { lscFastStamps, snapshotGenDir, writeCheckManifest } from "../../gen-fast.ts";
 import { absoluteEntries } from "../../path-entries.ts";
 import { findBin } from "../../run.ts";
 import { createTempTracker, makeTestMemory, writeTestFiles } from "../../targets/test/_helpers.ts";
@@ -525,5 +525,13 @@ describe("portable test inputs", () => {
     fs.unlinkSync(entry);
     fs.symlinkSync("other.js", entry);
     expect(lscFastStamps(exe)).toBeUndefined();
+  });
+  it("sees an edit to a nested generated file in the gen snapshot", () => {
+    const root = temps.makeTempDir("vs-gen-snapshot-");
+    const gen = path.join(root, "gen");
+    writeTestFiles(gen, { "top.ts": "export const a = 1;\n", "test/FooTest.kt": "class FooTest {}\n" });
+    const before = snapshotGenDir(gen, true);
+    fs.writeFileSync(path.join(gen, "test/FooTest.kt"), "class FooTest { }\n");
+    expect(snapshotGenDir(gen, true)).not.toEqual(before);
   });
 });
