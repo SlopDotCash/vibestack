@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { ResolvedOwnerConfig } from "../../config.ts";
 import type { Model } from "../../gen.ts";
-import { emitSolidityModule } from "../../gen/solidity.ts";
+import { emitSolidityModule, toSolidityCamel } from "../../gen/solidity.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
 import { check } from "../../pipeline.ts";
 import {
@@ -406,6 +406,16 @@ function makeMinimalFoundryProject(prefix: string): { root: string; contractsDir
 }
 
 describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
+  it("escapes sized elementary type names used as identifiers", () => {
+    // uint256/bytes32/fixed128x18 are type names, not usable identifiers,
+    // exactly like the address/string/bool already escaped.
+    for (const name of ["uint8", "uint256", "int128", "bytes1", "bytes32", "fixed128x18", "ufixed8x2", "address", "string"]) {
+      expect(toSolidityCamel(name)).toBe(`${name}_`);
+    }
+    expect(toSolidityCamel("uint256Amount")).toBe("uint256Amount");
+    expect(toSolidityCamel("bytes33")).toBe("bytes33");
+  });
+
   it.concurrent("emits I<Name>.sol and <Name>ConformanceBase.t.sol with bounded types, events, errors, snapshot, and citations", async () => {
     const { specs, models, model } = await compileSpecMd("vault", VAULT_SPEC_MD);
     const emitted = emitSolidityModule(model.ir);
