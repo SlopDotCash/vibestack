@@ -854,6 +854,9 @@ describe("qa CLI commands", () => {
       ["<!-- " + html + " -->", "add data-story"],
       ['<main style="display: none !important">' + html + "</main>", "add data-story"],
       ['<main style="display: none /* hidden */">' + html + "</main>", "add data-story"],
+      // A value CSS does not know is dropped, so it cannot undo the `none` before it; a custom property can carry it.
+      ['<main style="display: none; display: bogus">' + html + "</main>", "add data-story"],
+      ['<main style="--shown: none; display: var(--shown)">' + html + "</main>", "add data-story"],
       ["<main hidden>" + html + "</main>", "add data-story"],
       ["<script data-story='" + id + "'></script>", "add data-story"],
       ["<meta data-story='" + id + "'>", "add data-story"],

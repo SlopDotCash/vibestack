@@ -23,14 +23,37 @@ export const isPrototype = (file: string) => /(?:^|\/)prototype\//.test(file);
 
 const inertElement = /^(?:head|title|link|style|script|meta|base|template|noscript)$/i;
 
+const DISPLAY = /^(?:none|block|inline|inline-block|flex|inline-flex|grid|inline-grid|flow-root|contents|list-item|table|inline-table|table-(?:row|cell|column|caption|row-group|header-group|footer-group|column-group)|ruby|ruby-(?:base|text)|-webkit-(?:inline-)?box|inherit|initial|unset|revert|revert-layer|(?:block|inline|run-in)(?: (?:flow|flow-root|flex|grid|ruby))?(?: list-item)?)$/;
+
 function displayNone(style: string) {
+  const declarations = style.replace(/\/\*[\s\S]*?\*\//g, " ").split(";")
+    .map((declaration) => /^\s*(--[\w-]+|display)\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration))
+    .filter((declaration) => declaration !== null);
+  const custom = new Map<string, { value: string; important: boolean }>();
+  for (const [, name, value, bang] of declarations) {
+    if (!name.startsWith("--")) continue;
+    const held = custom.get(name);
+    if (!held || bang || !held.important) custom.set(name, { value: value.trim(), important: !!bang });
+  }
+  // What a `display` value comes to: a `var()` of this element's own custom properties, or undefined where one is
+  // unset or cyclic, which leaves `display` unset rather than what an earlier declaration said.
+  const resolve = (value: string, seen = new Set<string>()): string | undefined => {
+    const variable = /^var\(\s*(--[\w-]+)\s*(?:,([\s\S]*))?\)$/i.exec(value.trim());
+    if (!variable) return value.trim().toLowerCase().replace(/\s+/g, " ");
+    const held = seen.has(variable[1]) ? undefined : custom.get(variable[1]);
+    if (held) return resolve(held.value, new Set([...seen, variable[1]]));
+    return variable[2] === undefined ? undefined : resolve(variable[2], seen);
+  };
   let hidden = false;
   let important = false;
-  for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, " ").split(";")) {
-    const display = /^\s*display\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration);
-    if (!display || important && !display[2]) continue;
-    important = !!display[2];
-    hidden = display[1].trim().toLowerCase() === "none";
+  for (const [, name, value, bang] of declarations) {
+    if (name.toLowerCase() !== "display" || important && !bang) continue;
+    const resolved = resolve(value);
+    // A value CSS does not know is dropped where it is written, so it cannot undo an earlier `none`; one that
+    // arrives through `var()` is only found wrong once substituted, and then `display` is unset: shown.
+    if (resolved !== undefined && !DISPLAY.test(resolved) && !/var\(/i.test(value)) continue;
+    important = !!bang;
+    hidden = resolved === "none";
   }
   return hidden;
 }
