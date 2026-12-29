@@ -148,6 +148,20 @@ describe("qa/runners parsers and selection", () => {
     expect(cases[3]!.status).toBe("skipped");
   });
 
+  it("keeps CDATA literal and survives a numeric entity outside the Unicode range in JUnit XML", () => {
+    const xml = `<testsuite>
+      <testcase classname="Tests.MathTests" name="test_literal" time="0.001">
+        <failure message="literal &amp;lt;tag&amp;gt;"><![CDATA[expected &lt;tag&gt; verbatim]]></failure>
+      </testcase>
+      <testcase classname="Tests.MathTests" name="test_bad_entity_&#x110000;" time="0.001" />
+    </testsuite>`;
+    const cases = parseJunitXml(xml);
+    expect(cases).toHaveLength(2);
+    expect(cases[0]!.failureMessages[0]).toContain("literal &lt;tag&gt;");
+    expect(cases[0]!.failureMessages[0]).toContain("expected &lt;tag&gt; verbatim");
+    expect(cases[1]!.name).toContain("test_bad_entity_");
+  });
+
   it("parses forge test --json output with compiler log preamble and mixed duration formats", () => {
     const forgeOut = [
       "[⠒] Compiling...",
