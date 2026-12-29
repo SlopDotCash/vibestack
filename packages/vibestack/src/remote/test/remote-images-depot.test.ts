@@ -388,6 +388,24 @@ describe("depot", () => {
     expect((JSON.parse(read(paths.pool, "ledger.json")) as Ledger).fresh).toEqual([`.spec-cache/${path.basename(entry)}`]);
   });
 
+  it("replaces a copied pool entry remade at the same size with different bytes", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-copied-remade-"));
+    dirs.push(root);
+    const paths = depotPaths({ root: path.join(root, "depot"), store: "copied" }, "r");
+    const entry = ".spec-cache/action-0123456789abcdef01234567.json.zst";
+    const worktree = path.join(root, "wt");
+    const wholeSecond = (ms: number) => new Date(Math.floor(ms / 1000) * 1000);
+    write(worktree, entry, "result");
+    const first = wholeSecond(Date.now() - 5000);
+    fs.utimesSync(path.join(worktree, entry), first, first);
+    expect(await harvest(paths, worktree, "copied", "rw")).toBe(1);
+    write(worktree, entry, "resulT");
+    const remade = wholeSecond(Date.now() + 60_000);
+    fs.utimesSync(path.join(worktree, entry), remade, remade);
+    expect(await harvest(paths, worktree, "copied", "rw")).toBe(1);
+    expect(read(paths.pool, entry)).toBe("resulT");
+  });
+
   function aroundFixture() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
     dirs.push(root);
