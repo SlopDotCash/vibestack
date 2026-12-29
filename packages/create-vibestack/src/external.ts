@@ -165,15 +165,21 @@ function writeValidatedTargetFile(
   targetReal: string,
   cleanTo: string,
   bytes: Buffer,
+  executableBits = 0,
 ): void {
   const destAbs = assertNoSymlinksAlongPath(targetReal, cleanTo, false);
   fs.mkdirSync(path.dirname(destAbs), { recursive: true });
   assertNoSymlinksAlongPath(targetReal, path.dirname(cleanTo) === "." ? cleanTo : path.dirname(cleanTo), false);
   fs.writeFileSync(destAbs, bytes);
+  if (executableBits !== 0) {
+    fs.chmodSync(destAbs, fs.statSync(destAbs).mode | executableBits);
+  }
 }
 
 interface PreparedExternalKit {
   readonly staged: ReadonlyMap<string, Buffer>;
+  /** The executable bits (`mode & 0o111`) of each staged file that has any, by destination. */
+  readonly executableBits: ReadonlyMap<string, number>;
   readonly result: ExternalKitResult;
 }
 
@@ -187,6 +193,7 @@ function prepareExternalKitDirectory(
   const mappings = collectMappings(manifest);
 
   const staged = new Map<string, Buffer>();
+  const executableBits = new Map<string, number>();
 
   for (const mapping of mappings) {
     const cleanFrom = assertCleanRelativePath(mapping.from, "source");
@@ -197,6 +204,9 @@ function prepareExternalKitDirectory(
       throw new Error(`External kit source must be a regular file: ${cleanFrom}`);
     }
     staged.set(cleanTo, fs.readFileSync(srcAbs));
+    const bits = srcStat.mode & 0o111;
+    if (bits !== 0) executableBits.set(cleanTo, bits);
+    else executableBits.delete(cleanTo);
   }
 
   if (manifest.inlineFiles !== undefined) {
@@ -210,6 +220,7 @@ function prepareExternalKitDirectory(
       const cleanTo = assertCleanRelativePath(to, "destination");
       const rendered = content.replaceAll("{{projectName}}", projectName);
       staged.set(cleanTo, Buffer.from(rendered, "utf8"));
+      executableBits.delete(cleanTo);
     }
   }
 
@@ -226,6 +237,7 @@ function prepareExternalKitDirectory(
 
   return {
     staged,
+    executableBits,
     result: {
       specifier,
       files: sortedFiles,
@@ -234,11 +246,11 @@ function prepareExternalKitDirectory(
   };
 }
 
-function commitStagedExternalKit(staged: ReadonlyMap<string, Buffer>, targetDir: string): void {
+function commitStagedExternalKit(prepared: PreparedExternalKit, targetDir: string): void {
   fs.mkdirSync(targetDir, { recursive: true });
   const targetReal = fs.realpathSync(targetDir);
-  for (const [cleanTo, bytes] of staged) {
-    writeValidatedTargetFile(targetReal, cleanTo, bytes);
+  for (const [cleanTo, bytes] of prepared.staged) {
+    writeValidatedTargetFile(targetReal, cleanTo, bytes, prepared.executableBits.get(cleanTo) ?? 0);
   }
 }
 
@@ -251,7 +263,7 @@ export function applyExternalKitDirectory(
 ): ExternalKitResult {
   const prepared = prepareExternalKitDirectory(kitDir, specifier, projectName);
   validateStaged?.(prepared.staged);
-  commitStagedExternalKit(prepared.staged, targetDir);
+  commitStagedExternalKit(prepared, targetDir);
   return prepared.result;
 }
 
