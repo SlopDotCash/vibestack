@@ -7,6 +7,7 @@ import { checkLint, checkPolyglotToolchainExtras, checkSkillLinks, checkTargetTo
 import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
 import { planPackage, runPackage } from "../../package.ts";
 import { parseInitArgs } from "../../pipeline.ts";
+import { parseUpgradeArgs } from "../../commands.ts";
 import {
   allCodeExtensions,
   allIgnoreDirs,
@@ -849,6 +850,17 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     });
     expect(() => parseInitArgs(["--lang", "solidity", "--mode", "vibelang"])).toThrow(/cannot be combined/);
     expect(() => parseInitArgs(["--lang", "bogus"])).toThrow(/--lang must be one of/);
+    // A value option must not swallow the next flag, and an exclude list of
+    // separators alone excludes nothing the user named.
+    expect(() => parseInitArgs(["--exclude", "--yes"])).toThrow(/--exclude requires/);
+    expect(() => parseInitArgs(["--exclude=,,"])).toThrow(/--exclude requires/);
+    expect(parseInitArgs(["--exclude", "a, b", "--yes"])).toEqual({
+      dir: undefined,
+      options: { exclude: ["a", "b"], yes: true },
+    });
+    expect(() => parseUpgradeArgs(["--from", "--force"])).toThrow(/--from requires a path/);
+    expect(() => parseUpgradeArgs(["--from-version", "--dry-run"])).toThrow(/--from-version requires a version/);
+    expect(parseUpgradeArgs(["--from", "some/path", "--force"])).toMatchObject({ from: "some/path", force: true });
 
     const swiftDir = makeTempDir("vs-init-lang-swift-");
     initProject(swiftDir, { lang: "swift", yes: true, warn: () => {} });
