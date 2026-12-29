@@ -1236,7 +1236,9 @@ function computeGenModuleHash(genFile: string): { hash: string; deps: Map<string
     const text = fs.readFileSync(abs, "utf8");
     deps.set(abs, short(text));
     parts.push(`${abs}\0${text}`);
-    for (const match of text.matchAll(/(?:^|\n)\s*(?:import|export)\s+[\s\S]*?\bfrom\s+["'](\.[^"']+)["']/g)) {
+    // `import/export ... from "./x"` and the side-effect `import "./x"` alike: either changing
+    // must change the hash, or the worker keeps serving the module it first loaded.
+    for (const match of text.matchAll(/(?:^|\n)\s*(?:(?:import|export)\s+[\s\S]*?\bfrom|import)\s*["'](\.[^"']+)["']/g)) {
       const target = path.resolve(path.dirname(abs), match[1]);
       if (fs.existsSync(target)) walk(target);
     }
