@@ -292,7 +292,8 @@ function parseExplore(raw: unknown, field: string, source: string): OwnerExplore
   }
   if (raw.page !== undefined) {
     const page = parseNonEmptyString(raw.page, `${field}.page`, source);
-    if (page.includes("\0") || page.split("/").includes("..")) {
+    if (page.includes("\0") || page.startsWith("/") || page.startsWith("\\") || /^[A-Za-z]:/.test(page)
+      || page.split(/[\\/]/).includes("..")) {
       throw new Error(`${source}: ${field}.page must stay within the owner directory`);
     }
     explore.page = page;
@@ -302,8 +303,12 @@ function parseExplore(raw: unknown, field: string, source: string): OwnerExplore
   }
   if (raw.readyPath !== undefined) {
     const readyPath = parseNonEmptyString(raw.readyPath, `${field}.readyPath`, source);
-    if (!readyPath.startsWith("/") || readyPath.includes("\0")) {
-      throw new Error(`${source}: ${field}.readyPath must start with "/"`);
+    // A path on the served origin, not a protocol-relative URL: "//host/…"
+    // (or "/\\host/…", which URL parsing reads the same way) would send the
+    // readiness probe to another host entirely.
+    if (!readyPath.startsWith("/") || readyPath.startsWith("//") || readyPath.includes("\\")
+      || readyPath.includes("\0") || /\s/.test(readyPath)) {
+      throw new Error(`${source}: ${field}.readyPath must be a path starting with a single "/"`);
     }
     explore.readyPath = readyPath;
   }
