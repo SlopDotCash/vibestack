@@ -488,8 +488,18 @@ contract ${contractName}Test is VaultConformanceBase {
   };
 }
 
+const GENERATED_SOLIDITY_NAMES = new Set([
+  "IVault",
+  "IScriptVm",
+  "DeployScript",
+  "VaultConformanceBase",
+  "VaultReplayHarness",
+  "VaultReplayTest",
+]);
+
 export function scaffoldEvm(plan: ScaffoldPlan): void {
-  const contractName = toPascal(plan.projectName);
+  const named = toPascal(plan.projectName);
+  const contractName = GENERATED_SOLIDITY_NAMES.has(named) ? `${named}App` : named;
 
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontracts/cache/\ncontracts/broadcast/\ncontracts/lib/forge-std/\n`,
