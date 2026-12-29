@@ -11,7 +11,7 @@ import { checkoutFile, checkoutGroup, checkoutPage } from "./checkout-page.ts";
 import { generatedNavigation, generatedPage, serveReferenceAssets } from "./reference-dev.ts";
 import { readCheckout, receiptFile } from "./checkout-manifest.ts";
 import type { DocFile, DocPage } from "virtual:docs-data";
-import { plainText, slugOf, type Block, type Inline, type Resolve } from "./markdown.ts";
+import { plainText, slugOf, slugger, type Block, type Inline, type Resolve } from "./markdown.ts";
 
 const DOCS_ID = "virtual:docs-data";
 const RESOLVED_DOCS_ID = `\0${DOCS_ID}`;
@@ -130,11 +130,11 @@ const UNRESOLVED: Resolve = {
 
 const headingSlug = (heading: Tokens.Heading): string => slugOf(plainText(inlines(tokensOf(heading.tokens), UNRESOLVED)));
 
-function toBlocks(tokens: readonly MarkedToken[], resolve: Resolve): Block[] {
+function toBlocks(tokens: readonly MarkedToken[], resolve: Resolve, slugs: ReadonlyMap<MarkedToken, string> = new Map()): Block[] {
   return tokens.flatMap((token): Block[] => {
     switch (token.type) {
       case "heading":
-        return [{ kind: "heading", depth: token.depth, slug: headingSlug(token), children: inlines(tokensOf(token.tokens), resolve) }];
+        return [{ kind: "heading", depth: token.depth, slug: slugs.get(token) ?? headingSlug(token), children: inlines(tokensOf(token.tokens), resolve) }];
       case "paragraph": {
         const [only, ...rest] = tokensOf(token.tokens);
         if (only?.type === "link" && rest.length === 0 && decoded(only.href) === EXPLAINER_URL) return [{ kind: "explainer" }];
@@ -145,13 +145,13 @@ function toBlocks(tokens: readonly MarkedToken[], resolve: Resolve): Block[] {
       case "code":
         return [{ kind: "code", lang: token.lang ?? "", text: token.text }];
       case "blockquote":
-        return [{ kind: "quote", blocks: toBlocks(tokensOf(token.tokens), resolve) }];
+        return [{ kind: "quote", blocks: toBlocks(tokensOf(token.tokens), resolve, slugs) }];
       case "list":
         return [{
           kind: "list",
           ordered: token.ordered,
           start: token.start === "" ? 1 : token.start,
-          items: token.items.map((item) => toBlocks(tokensOf(item.tokens), resolve)),
+          items: token.items.map((item) => toBlocks(tokensOf(item.tokens), resolve, slugs)),
         }];
       case "table":
         return [{
@@ -261,6 +261,22 @@ function emitPagesLiteral(pages: readonly unknown[], assets: ReadonlyMap<string,
   return { imports, literal };
 }
 
+/** Every heading token in the order `toBlocks` reaches it, blockquotes and list items included. */
+function headingTokens(tokens: readonly MarkedToken[]): Tokens.Heading[] {
+  return tokens.flatMap((token): Tokens.Heading[] => {
+    if (token.type === "heading") return [token];
+    if (token.type === "blockquote") return headingTokens(tokensOf(token.tokens));
+    if (token.type === "list") return token.items.flatMap((item) => headingTokens(tokensOf(item.tokens)));
+    return [];
+  });
+}
+
+/** One page's heading slugs, deduplicated so two headings that slug alike stay separately linkable. */
+function pageSlugs(tokens: readonly MarkedToken[]): ReadonlyMap<MarkedToken, string> {
+  const unique = slugger();
+  return new Map(headingTokens(tokens).map((token) => [token, unique(headingSlug(token))]));
+}
+
 function compileDocs(watch: (file: string) => void) {
   const readRepo = (rel: string): string => {
     const abs = path.join(REPOSITORY, rel);
@@ -291,6 +307,7 @@ function compileDocs(watch: (file: string) => void) {
     readonly slug: string;
     readonly path: string;
     readonly tokens: readonly MarkedToken[];
+    readonly slugs: ReadonlyMap<MarkedToken, string>;
   }
 
   const drafts: Draft[] = DOC_SOURCES.flatMap((source) => {
@@ -302,7 +319,7 @@ function compileDocs(watch: (file: string) => void) {
     return sections.map((tokens, index) => {
       const first = tokens[0];
       const slug = index > 0 && first?.type === "heading" ? headingSlug(first) : "";
-      return { source, slug, path: slug ? `${source.base}/${slug}` : source.base, tokens };
+      return { source, slug, path: slug ? `${source.base}/${slug}` : source.base, tokens, slugs: pageSlugs(tokens) };
     });
   });
 
@@ -310,9 +327,8 @@ function compileDocs(watch: (file: string) => void) {
   for (const draft of drafts) {
     if (draft.source.omit.includes(draft.slug)) continue;
     if (!draft.slug) anchors.set(draft.source.file, draft.path);
-    for (const token of draft.tokens) {
-      if (token.type !== "heading") continue;
-      const slug = headingSlug(token);
+    for (const token of headingTokens(draft.tokens)) {
+      const slug = draft.slugs.get(token) ?? headingSlug(token);
       const key = `${draft.source.file}#${slug}`;
       if (!anchors.has(key)) anchors.set(key, slug === draft.slug ? draft.path : `${draft.path}#${slug}`);
     }
@@ -341,7 +357,7 @@ function compileDocs(watch: (file: string) => void) {
   });
 
   const pages: DocPage[] = kept.map((draft) => {
-    const all = toBlocks(draft.tokens, resolverFor(draft.source.file));
+    const all = toBlocks(draft.tokens, resolverFor(draft.source.file), draft.slugs);
     const titleAt = all.findIndex((block) => block.kind === "heading" && block.depth <= PAGE_DEPTH);
     const heading = all[titleAt];
     const title: readonly Inline[] = heading?.kind === "heading" ? heading.children : [{ kind: "text", text: draft.source.intro }];

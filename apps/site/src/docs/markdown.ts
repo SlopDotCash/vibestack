@@ -20,6 +20,17 @@ export function slugOf(text: string): string {
     .replace(/\s/g, "-");
 }
 
+/** A slugger for one page: the first heading keeps its slug, later headings that slug alike get `-1`, `-2`, ... as on GitHub. */
+export function slugger(): (base: string) => string {
+  const used = new Set<string>();
+  return (base) => {
+    let slug = base;
+    for (let n = 1; used.has(slug); n++) slug = `${base}-${n}`;
+    used.add(slug);
+    return slug;
+  };
+}
+
 export function plainText(inlines: readonly Inline[]): string {
   return inlines
     .map((inline) => {
