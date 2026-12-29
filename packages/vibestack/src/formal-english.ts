@@ -84,7 +84,7 @@ export const errorAt = (span: FormalSpan, message: string): never => {
 };
 const valueType = (d: Domain): string => d.kind === "enum" ? d.name : d.kind === "int" ? "int/" + d.unit : "bool";
 export const safe = (s: string) => /^(0|-?[1-9]\d*)$/.test(s) && Number.isSafeInteger(Number(s));
-export const reserved = new Set("old new result by true false if then else and or is not at most least greater less than plus minus when all keep emit nothing def val pure type action module int bool str input output".split(" "));
+export const reserved = new Set("old new result by true false if then else and or is not at most least greater less than plus minus when all keep emit nothing def val pure type action module int bool str input output const var temporal nondet assume run instance override import export".split(" "));
 export const operators: Record<Operator, [number, string]> = {
   "is at most": [2, "<="], "is at least": [2, ">="], "is greater than": [2, ">"], "is less than": [2, "<"],
   "is not": [2, "!="], is: [2, "=="], and: [1, "and"], or: [1, "or"], plus: [3, "+"], minus: [3, "-"],
