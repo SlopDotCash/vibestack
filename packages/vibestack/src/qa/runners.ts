@@ -99,13 +99,15 @@ export function detectMissingPrebuildRemediation(messages: readonly string[]): s
 }
 
 const MAX_VITEST_OUTPUT_CHARS = 64 * 1024;
+/** Forge's report is its stdout JSON, so it is kept whole up to a bound a large suite's report fits in; the other runners read report files and only show a tail. */
+const MAX_FOUNDRY_OUTPUT_CHARS = 64 * 1024 * 1024;
 export const DEFAULT_QA_TIMEOUT_MS = 300_000;
 
-function qaSpawnLimits(): { readonly timeoutMs: number; readonly maxOutputChars: number } {
+function qaSpawnLimits(maxOutputChars = MAX_VITEST_OUTPUT_CHARS): { readonly timeoutMs: number; readonly maxOutputChars: number } {
   const configuredTimeout = Number(process.env.VIBESTACK_QA_TIMEOUT_MS);
   const timeoutMs = Number.isInteger(configuredTimeout) && configuredTimeout > 0 && configuredTimeout <= 2_147_483_647
     ? configuredTimeout : DEFAULT_QA_TIMEOUT_MS;
-  return { timeoutMs, maxOutputChars: MAX_VITEST_OUTPUT_CHARS };
+  return { timeoutMs, maxOutputChars };
 }
 
 interface SpawnResult {
@@ -867,7 +869,7 @@ export const foundryRunner: QaRunner = {
 
     const started = performance.now();
     const fileResults = new Map<string, QaFileOutcome>();
-    const limits = qaSpawnLimits();
+    const limits = qaSpawnLimits(MAX_FOUNDRY_OUTPUT_CHARS);
     const acc: SpawnAccumulator = { overallExit: 0, anyTimedOut: false, stdout: [], stderr: [] };
 
     const wholeFiles: { relFile: string; localRel: string }[] = [];
