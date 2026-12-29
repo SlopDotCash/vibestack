@@ -139,8 +139,8 @@ function commandInspector(
     };
     const shell = (source: string, script: string, base = initial): void => {
       let args: string[] = [];
-      for (const [token] of script.matchAll(/#[^\n]*|[;&|\n]|(?:[^\s;&|"'\\]|\\.|"(?:\\.|[^"\\])*"|'[^']*')+/g)) {
-        if (/^[;&|\n]/.test(token)) {
+      for (const [token] of script.matchAll(/#[^\n]*|\$\(|[;&|(){}\n`]|(?:[^\s;&|(){}"'`\\]|\\.|\$\{[^}]*\}|"(?:\\.|[^"\\])*"|'[^']*')+/g)) {
+        if (/^(?:\$\(|[;&|(){}\n`])/.test(token)) {
           inspectCommand(source, args, base);
           args = [];
         } else if (!token.startsWith("#")) args.push(token.replace(/^(['"])(.*)\1$/, "$2"));
