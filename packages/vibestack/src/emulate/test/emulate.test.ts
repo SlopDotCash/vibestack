@@ -399,6 +399,13 @@ describe("emulate/server", () => {
     expect(p3.items).toEqual(["e"]);
     expect(p3.hasMore).toBe(false);
     expect(p3.nextCursor).toBe("");
+    for (const limit of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const page = paginateSlice(["a", "b", "c", "d", "e"], undefined, limit);
+      expect(page.items).toEqual(["a", "b", "c", "d", "e"]);
+      expect(page.hasMore).toBe(false);
+      expect(page.nextCursor).toBe("");
+    }
+    expect(paginateSlice(["a", "b", "c"], undefined, 2.9).items).toEqual(["a", "b"]);
 
     // RequestLog ring buffer cap & FaultArmory unit test
     const log = new RequestLog(2);
