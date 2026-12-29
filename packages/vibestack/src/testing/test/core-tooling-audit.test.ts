@@ -251,6 +251,10 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
       "packages/[a-z]*",
       "!packages/ignored",
     ]);
+    expect(parsePnpmWorkspacePackages("packages:\n- 'apps/*'\n- 'libs/*'\ncatalog:\n  react: 19\n")).toEqual([
+      "apps/*",
+      "libs/*",
+    ]);
     expect(workspaceGlobs(root).include).toEqual(["packages/[a-z]*"]);
     expect(workspaceMemberDirs(root)).toEqual(["packages/alpha"]);
   });
