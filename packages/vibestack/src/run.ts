@@ -1200,13 +1200,22 @@ export function parseCommandString(command: string): ParsedCommand | undefined {
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i]!;
     if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < command.length) {
+      // In double quotes a backslash escapes only the characters a shell
+      // lets it escape; before anything else it is kept, so "a\nb" and a
+      // quoted Windows path survive as written.
+      if (ch === "\\" && quote === '"' && i + 1 < command.length && '"\\$`'.includes(command[i + 1]!)) {
         current += command[++i];
       } else if (ch === quote) {
         quote = null;
       } else {
         current += ch;
       }
+    } else if (ch === "\\" && i + 1 < command.length && /[\s'"\\]/.test(command[i + 1]!)) {
+      // An escaped space or quote stays inside the token instead of
+      // splitting it; a backslash before anything else (a Windows path)
+      // is left for the ordinary branch below.
+      current += command[++i];
+      inToken = true;
     } else if (ch === "'" || ch === '"') {
       if (!sawEq) quotedBeforeEq = true;
       quote = ch;
@@ -1225,6 +1234,7 @@ export function parseCommandString(command: string): ParsedCommand | undefined {
       inToken = true;
     }
   }
+  if (quote) return undefined;
   if (inToken) tokens.push({ value: current, quotedBeforeEq });
   if (tokens.length === 0) return undefined;
 
