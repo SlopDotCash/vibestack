@@ -487,6 +487,20 @@ export async function runPackageCommand(argv: readonly string[], cwd = process.c
     return 2;
   }
 
+  if ((owner || target) && planPackage(targetRoot, { owner, target }).length === 0) {
+    const all = planPackage(targetRoot);
+    const owners = [...new Set(all.map((step) => step.owner))].sort();
+    const targets = [...new Set(all.map((step) => step.target))].sort();
+    const msg = owner && !owners.includes(owner)
+      ? `package: unknown --owner ${owner} (owners: ${owners.join(", ") || "none"})`
+      : target && !targets.includes(target)
+        ? `package: unknown --target ${target} (targets: ${targets.join(", ") || "none"})`
+        : `package: no packaging steps for --owner ${owner} --target ${target}`;
+    if (json) console.log(JSON.stringify({ ok: false, root: targetRoot, dryRun, steps: [], error: msg }, null, 2));
+    else console.error(msg);
+    return 2;
+  }
+
   const report = await runPackage(targetRoot, { owner, target, dryRun });
   if (json) {
     console.log(JSON.stringify(report, null, 2));
