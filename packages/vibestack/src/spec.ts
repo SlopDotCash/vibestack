@@ -60,8 +60,10 @@ interface ParsedDeviceArgs {
 }
 
 function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
-  const help = argv.includes("-h") || argv.includes("--help");
-  const json = argv.includes("--json");
+  const separator = argv.indexOf("--");
+  const options = separator >= 0 ? argv.slice(0, separator) : argv;
+  const help = options.includes("-h") || options.includes("--help");
+  const json = options.includes("--json");
   let allowExposure = false;
   let mode: "capacitor" | undefined;
   let platform: "ios" | "android" | undefined;
@@ -82,9 +84,16 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
 
   const valueFlags = new Set(["--target", "--simulator", "--port", "--host", "--url", "--app"]);
 
+  let positionalOnly = false;
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
-    if (raw === "--" || raw === "--json") continue;
+    if (raw === "--" && !positionalOnly) { positionalOnly = true; continue; }
+    if (positionalOnly) {
+      if (appDir !== undefined) return fail(`unexpected argument: ${raw}`);
+      appDir = raw;
+      continue;
+    }
+    if (raw === "--json") continue;
     if (raw === "--allow-exposure") { allowExposure = true; continue; }
     if (raw === "--capacitor") { mode = "capacitor"; continue; }
     if (/^--(?:tauri|uniffi|scheme|bundle-id|activity|crate-dir|library)(?:=|$)/.test(raw)) {
