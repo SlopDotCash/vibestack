@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { composeProject } from "../src/compose.ts";
+import { applyProjectCustomizations, composeProject, discoverWorkspacePackageDirs } from "../src/compose.ts";
 import { parseArgs, releaseTarball, TARGETS_DIR_ENV } from "../src/plan.ts";
 
 const execAsync = promisify(execFile);
@@ -431,4 +431,27 @@ describe.concurrent("open-set directory targets and target version locking", () 
     for (const name of ["ts-web", "ts-api", "evm", "specs-only"]) expect(errOut).toContain(name);
     expect(fs.readdirSync(work)).toEqual([]);
   }));
+});
+
+describe("workspace package discovery", () => {
+  test("honours a negated workspace pattern instead of rewriting the excluded package", () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-neg-")));
+    try {
+      for (const name of ["keep", "skip"]) {
+        fs.mkdirSync(path.join(root, "packages", name), { recursive: true });
+        fs.writeFileSync(path.join(root, "packages", name, "package.json"),
+          JSON.stringify({ name, devDependencies: { vibestack: "0.0.1" } }));
+      }
+      fs.writeFileSync(path.join(root, "pnpm-workspace.yaml"),
+        "packages:\n  - packages/*\n  - '!packages/skip'\n");
+      expect(discoverWorkspacePackageDirs(root)).toEqual(["packages/keep"]);
+      applyProjectCustomizations(root, "proj", "9.9.9", undefined);
+      expect(JSON.parse(fs.readFileSync(path.join(root, "packages/skip/package.json"), "utf8"))
+        .devDependencies.vibestack).toBe("0.0.1");
+      expect(JSON.parse(fs.readFileSync(path.join(root, "packages/keep/package.json"), "utf8"))
+        .devDependencies.vibestack).toBe("9.9.9");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
