@@ -65,10 +65,13 @@ export function toSolidityCamel(name: string): string {
   return solIdent(head + tail);
 }
 
+/** Sized elementary type names (uint256, bytes32, fixed128x18, …): type names, never usable identifiers. */
+const ELEMENTARY_TYPE = /^(?:u?int(?:8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)|bytes(?:[1-9]|[12]\d|3[0-2])|u?fixed(?:8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)x(?:\d|[1-7]\d|80))$/;
+
 function solIdent(name: string): string {
   const clean = name.replace(/[^A-Za-z0-9_]/g, "_");
   const prefixed = /^[0-9]/.test(clean) ? `_${clean}` : clean || "_item";
-  return SOLIDITY_KEYWORDS.has(prefixed) ? `${prefixed}_` : prefixed;
+  return SOLIDITY_KEYWORDS.has(prefixed) || ELEMENTARY_TYPE.test(prefixed) ? `${prefixed}_` : prefixed;
 }
 
 function aliasBaseName(ir: ModuleIR, t: Json): string | undefined {
