@@ -196,6 +196,9 @@ function prepareExternalKitDirectory(
     if (!srcStat.isFile()) {
       throw new Error(`External kit source must be a regular file: ${cleanFrom}`);
     }
+    if (staged.has(cleanTo)) {
+      throw new Error(`External kit manifest writes ${JSON.stringify(cleanTo)} more than once.`);
+    }
     staged.set(cleanTo, fs.readFileSync(srcAbs));
   }
 
@@ -208,6 +211,9 @@ function prepareExternalKitDirectory(
         throw new Error(`External kit inlineFiles["${to}"] must be a string.`);
       }
       const cleanTo = assertCleanRelativePath(to, "destination");
+      if (staged.has(cleanTo)) {
+        throw new Error(`External kit manifest writes ${JSON.stringify(cleanTo)} more than once.`);
+      }
       const rendered = content.replaceAll("{{projectName}}", projectName);
       staged.set(cleanTo, Buffer.from(rendered, "utf8"));
     }
