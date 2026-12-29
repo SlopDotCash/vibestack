@@ -228,6 +228,26 @@ it("links a component to its spec model and renders it from the generated initia
 it("leaves a story to the hand-written file that has one of its name", () => {
   expect(stories("Chip")).toEqual(["prop kit-chip--on", "example kit-chip--default", "example kit-chip--custom"]);
   expect(read("kit-chip.stories.tsx")).not.toContain("export const Default");
+
+  // However the hand-written file exports its story: under another name in an export list, or destructured
+  // (nested and in an array pattern too). A type-only export is no story, and a default-exported function
+  // named Default is the meta, not a story of that name, so the generated Default stands.
+  const forms = join(root, "manual-forms");
+  const componentFile = (name: string) => `export function ${name}() { return <b/> }\n`;
+  writeFiles(forms, {
+    "package.json": '{"name":"@fixture/kit"}',
+    "tsconfig.json": readFileSync(join(root, "tsconfig.json"), "utf8"),
+    "src/Aliased.tsx": componentFile("Aliased"),
+    "src/Aliased.stories.tsx": 'const D = { args: {} };\ntype T = { args: object };\nexport default { title: "Kit/Aliased" };\nexport { D as Default };\nexport type { T as Custom };\nexport { type T as Extra };\n',
+    "src/Destructured.tsx": componentFile("Destructured"),
+    "src/Destructured.stories.tsx": 'const all = { Default: { args: {} }, nested: { Custom: { args: {} } }, list: [{ args: {} }] };\nexport default { title: "Kit/Destructured" };\nexport const { Default, nested: { Custom }, list: [Extra] } = all;\n',
+    "src/Defaulted.tsx": componentFile("Defaulted"),
+    "src/Defaulted.stories.tsx": 'export default function Default() { return { title: "Kit/Defaulted" } }\n',
+  });
+  const found = generator({ root: forms })();
+  expect(stories("Aliased", found)).toEqual(["example kit-aliased--default"]);
+  expect(stories("Destructured", found)).toEqual(["example kit-destructured--default", "example kit-destructured--custom", "example kit-destructured--extra"]);
+  expect(stories("Defaulted", found)).toEqual(["default kit-defaulted--default"]);
 });
 
 it("writes the catalog Studio reads, and tests that run every generated and manual story in a simulated DOM and in a browser", () => {
