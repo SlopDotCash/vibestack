@@ -362,6 +362,12 @@ describe('polyglot Studio deviceView (spec/index.md, "Story: Preview the app")',
     });
     expect(candidatePortsFor(viteDir)).toEqual([5173, 5174, 5175, 5176, 5177, 5178, 5179, 5180]);
 
+    const scriptPortDir = makeTempDir("studio-ports-script-");
+    writeFiles(scriptPortDir, {
+      "package.json": JSON.stringify({ name: "web", scripts: { dev: "vite --port 4000" } }),
+    });
+    expect(candidatePortsFor(scriptPortDir)).toEqual([4000]);
+
     const configuredDir = makeTempDir("studio-ports-cfg-");
     writeFiles(configuredDir, {
       "Package.swift": "// swift-tools-version: 6.0\n",
