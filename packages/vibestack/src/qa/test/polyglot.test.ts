@@ -179,6 +179,32 @@ describe("qa/runners parsers and selection", () => {
     expect(vault!.messages[0]).toContain("balance=0");
   });
 
+  it("keeps every assertion from a forge JSON report larger than the vitest output cap", async () => {
+    const root = makeProject({
+      "foundry.toml": "[profile.default]\n",
+      "test/Vault.t.sol": "contract VaultTest { function testDeposit() public {} }\n",
+      "bin/forge": "#!/bin/sh\ncat \"$FORGE_JSON\"\n",
+    });
+    const results: Record<string, { status: string; duration: number }> = {};
+    for (let i = 0; i < 2000; i++) results[`testCase${i}()`] = { status: "Success", duration: 1 };
+    const report = path.join(root, "forge.json");
+    fs.writeFileSync(report, JSON.stringify({ "test/Vault.t.sol:VaultTest": { duration: 1, test_results: results } }));
+    expect(fs.statSync(report).size).toBeGreaterThan(64 * 1024);
+    fs.chmodSync(path.join(root, "bin/forge"), 0o755);
+    vi.stubEnv("PATH", `${path.join(root, "bin")}${path.delimiter}${process.env.PATH ?? ""}`);
+    vi.stubEnv("FORGE_JSON", report);
+    try {
+      const outcome = await foundryRunner.runBatch({
+        root, ownerDir: root, ownerRelPrefix: "", testFiles: ["test/Vault.t.sol"],
+        storiesByFile: new Map(), specDir: "spec",
+      });
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.fileResults.get("test/Vault.t.sol")?.assertions).toHaveLength(2000);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("recognizes missing generated modules and binds a citation after a brace inside a string", () => {
     expect(detectMissingPrebuildRemediation(["Cannot find module '../gen/demo.ts'"])).toContain("vibestack gen");
     expect(detectMissingPrebuildRemediation(["Cannot find module '../src/demo.ts'"])).toBeUndefined();
