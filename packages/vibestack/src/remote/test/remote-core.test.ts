@@ -172,6 +172,8 @@ describe("safePath", () => {
   it("never lets a sync write outside the worktree or into a .git directory", () => {
     expect([".gitignore", "a/.github/x.yml", "gen/out.ts"].every(safePath)).toBe(true);
     expect(["../x", "/etc/passwd", ".git/hooks/pre-commit", "sub/.git/config", "a//b"].some(safePath)).toBe(false);
+    // Backslash is a separator on Windows, where a synced delta is also applied.
+    expect(["..\\x", "a\\..\\..\\x", ".git\\hooks\\pre-commit", "sub\\.git\\config", "C:\\x", "C:x", "\\\\server\\share"].some(safePath)).toBe(false);
   });
 });
 
