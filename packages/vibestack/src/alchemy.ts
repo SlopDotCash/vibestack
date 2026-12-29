@@ -758,6 +758,19 @@ async function runWithConcurrency<T>(items: readonly T[], limit: number, work: (
 }
 
 function buildR2BucketClient(transport: R2Transport): R2BucketClient {
+  const deleteOne = async (key: string, ifVersion?: string): Promise<void> => {
+    const headers = ifVersion ? { "if-match": ifVersion } : undefined;
+    const response = await transport.sendObject({ method: "DELETE", key, headers });
+    if (response.status === 404 || (ifVersion && (response.status === 412 || response.status === 409))) {
+      await cancelBody(response);
+      return;
+    }
+    if (!response.ok) {
+      await cancelBody(response);
+      throw new R2RequestError(`${transport.label} delete "${key}" failed (HTTP ${String(response.status)})`, response.status);
+    }
+    await cancelBody(response);
+  };
   return {
     async listKeys(prefix) {
       return (await transport.list(prefix)).keys;
@@ -797,19 +810,7 @@ function buildR2BucketClient(transport: R2Transport): R2BucketClient {
       await cancelBody(response);
       return response.headers.get("etag") ?? sha256Hex(body);
     },
-    async delete(key, ifVersion) {
-      const headers = ifVersion ? { "if-match": ifVersion } : undefined;
-      const response = await transport.sendObject({ method: "DELETE", key, headers });
-      if (response.status === 404 || (ifVersion && (response.status === 412 || response.status === 409))) {
-        await cancelBody(response);
-        return;
-      }
-      if (!response.ok) {
-        await cancelBody(response);
-        throw new R2RequestError(`${transport.label} delete "${key}" failed (HTTP ${String(response.status)})`, response.status);
-      }
-      await cancelBody(response);
-    },
+    delete: deleteOne,
     async deleteMany(keys) {
       if (!keys.length) return;
       if (transport.deleteBatch) {
@@ -817,17 +818,17 @@ function buildR2BucketClient(transport: R2Transport): R2BucketClient {
         for (let i = 0; i < keys.length; i += 1000) chunks.push(keys.slice(i, i + 1000));
         const firstHandled = await transport.deleteBatch(chunks[0]!);
         if (!firstHandled) {
-          await runWithConcurrency(keys, 10, (key) => this.delete(key));
+          await runWithConcurrency(keys, 10, (key) => deleteOne(key));
           return;
         }
         if (chunks.length > 1) {
           await runWithConcurrency(chunks.slice(1), 4, async (chunk) => {
             const handled = await transport.deleteBatch!(chunk);
-            if (!handled) await runWithConcurrency(chunk, 10, (key) => this.delete(key));
+            if (!handled) await runWithConcurrency(chunk, 10, (key) => deleteOne(key));
           });
         }
       } else {
-        await runWithConcurrency(keys, 10, (key) => this.delete(key));
+        await runWithConcurrency(keys, 10, (key) => deleteOne(key));
       }
     },
   };
