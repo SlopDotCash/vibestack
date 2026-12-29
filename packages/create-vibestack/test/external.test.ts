@@ -116,4 +116,23 @@ describe("external.ts security guardrails", () => {
     expect(fs.readFileSync(path.join(targetDir, "README.md"), "utf8")).toBe("# cool-app\n");
     expect(fs.readFileSync(path.join(targetDir, "spec/index.md"), "utf8")).toBe("# Demo Spec\n");
   }));
+
+  test.skipIf(process.platform === "win32")("keeps the executable bit of a kit file", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    fs.mkdirSync(path.join(kitDir, "files"), { recursive: true });
+    fs.writeFileSync(path.join(kitDir, "files", "setup.sh"), "#!/bin/sh\necho setup\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(kitDir, "files", "notes.txt"), "notes\n", { mode: 0o644 });
+    fs.writeFileSync(
+      path.join(kitDir, "vibestack-target.json"),
+      JSON.stringify({
+        name: "@vibestack/demo-kit",
+        files: { "scripts/setup.sh": "files/setup.sh", "notes.txt": "files/notes.txt" },
+      }),
+    );
+
+    applyExternalKitDirectory(kitDir, targetDir, "@vibestack/demo-kit", "demo");
+
+    expect(fs.statSync(path.join(targetDir, "scripts", "setup.sh")).mode & 0o111).not.toBe(0);
+    expect(fs.statSync(path.join(targetDir, "notes.txt")).mode & 0o111).toBe(0);
+  }));
 });
