@@ -18,7 +18,7 @@ import { loadConfig, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMember
 import { shelled } from "../../conform.ts";
 import { canonical } from "../../conformance.ts";
 import { appDirAt, APP_DIR_PATH } from "../../device.ts";
-import { installDafnyArchive } from "../../doctor.ts";
+import { installDafnyArchive, stackProblems } from "../../doctor.ts";
 import { machineRules, vibestackConfig, withWorkspaceBarrels } from "../../eslint.ts";
 import { explored, isFreshDist } from "../../explore.ts";
 import { prove } from "../../machine.ts";
@@ -257,6 +257,15 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
 });
 
 describe("config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes", () => {
+  it("reads an unquoted catalog range with spaces in pnpm-workspace.yaml", () => {
+    const root = makeTempDir("vibestack-doctor-");
+    writeTree(root, {
+      "package.json": JSON.stringify({ name: "doctor-test", dependencies: { tailwindcss: "catalog:" } }),
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\ncatalog:\n  tailwindcss: >=3 <4\n",
+    });
+    expect(stackProblems(root)).toEqual(["package.json depends on tailwindcss >=3 <4: the stack uses version 4"]);
+  });
+
   it("rejects dot paths in vibestack.json config", () => {
     const root = makeTempDir("vibestack-cfg-");
     writeTree(root, { "vibestack.json": JSON.stringify({ cacheDir: "." }) });
