@@ -62,7 +62,13 @@ export function isAuthoringRepoPin(spec: string): boolean {
 }
 
 function formatYamlScalar(value: string): string {
-  if (/[:\s#"'{}[\],&*?|>!%@`]/.test(value)) {
+  const typed = value === ""
+    || /^(?:true|false|null|~|yes|no|on|off)$/i.test(value)
+    || /^[+-]?(?:\d[\d_]*)?(?:\.\d*)?(?:[eE][+-]?\d+)?$/.test(value)
+    || /^[+-]?\.(?:inf|nan)$/i.test(value)
+    || /^0x[0-9a-fA-F_]+$/.test(value)
+    || /^\d{4}-\d{2}-\d{2}(?:[Tt ]|$)/.test(value);
+  if (typed || /[:\s#"'{}[\],&*?|>!%@`]/.test(value)) {
     return JSON.stringify(value);
   }
   return value;
