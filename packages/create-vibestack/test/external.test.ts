@@ -117,3 +117,16 @@ describe("external.ts security guardrails", () => {
     expect(fs.readFileSync(path.join(targetDir, "spec/index.md"), "utf8")).toBe("# Demo Spec\n");
   }));
 });
+
+describe("external kit manifest shape", () => {
+  test("refuses a files field that is neither a mapping nor a list", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    for (const files of ["oops", 42, true, null]) {
+      fs.writeFileSync(path.join(kitDir, "vibestack-target.json"),
+        JSON.stringify({ name: "bad-files", files }));
+      expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+        .toThrow("files");
+    }
+    expect(fs.readdirSync(targetDir)).toEqual([]);
+  }));
+});
