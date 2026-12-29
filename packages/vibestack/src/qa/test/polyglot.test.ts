@@ -689,3 +689,12 @@ describe("qa/runners live execution and injection safety", () => {
     expect(selected?.get(stories[0]!.id)).toEqual(["testIncrement"]);
   });
 });
+
+describe("parseFoundryTestJson noise", () => {
+  it("keeps the forge report when JSON log lines precede it or text follows it", () => {
+    const report = JSON.stringify({ "test/Foo.t.sol:FooTest": { test_results: { "testA()": { status: "Success" } } } });
+    expect([...parseFoundryTestJson(report).keys()]).toEqual(["test/Foo.t.sol"]);
+    expect([...parseFoundryTestJson('{"level":"warn","msg":"slow {rpc}"}\n' + report).keys()]).toEqual(["test/Foo.t.sol"]);
+    expect([...parseFoundryTestJson(report + "\nDone.").keys()]).toEqual(["test/Foo.t.sol"]);
+  });
+});
