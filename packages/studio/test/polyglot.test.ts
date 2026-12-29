@@ -8,6 +8,7 @@ import { CheckScope } from "../src/page/CheckScope.tsx";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
 import { Simulator, locateGenModule } from "../src/graph.ts";
+import { outlineOf, textOf } from "../src/markdown.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
@@ -454,5 +455,9 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+  it("ends tidied spec text with exactly one newline", () => {
+    expect(textOf(outlineOf("spec/a.md", "## Story: A\n\n> As a user."), true)).toBe("## Story: A\n\n> As a user.\n");
+    expect(textOf(outlineOf("spec/a.md", "## Story: A\n\n> As a user.\n\n\n"), true)).toBe("## Story: A\n\n> As a user.\n");
   });
 });
