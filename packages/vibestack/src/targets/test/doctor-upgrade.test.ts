@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkLint, checkPolyglotToolchainExtras, checkSkillLinks, checkTargetToolchains, doctor, projectNeedsChromium } from "../../doctor.ts";
+import { checkLint, checkPolyglotToolchainExtras, checkSkillLinks, checkTargetToolchains, doctor, projectNeedsChromium, stackProblems } from "../../doctor.ts";
 import { parseAppDirResponse, planWebDevice, renderTerminalQr, runWebDevice } from "../../device-web.ts";
 import { planPackage, runPackage } from "../../package.ts";
 import { parseInitArgs } from "../../pipeline.ts";
@@ -303,6 +303,27 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     expect(report.checks.at(-1)).toMatchObject({ name: "configuration", status: "fail" });
     expect(report.next).toContain("vibestack doctor");
     expect(report.next).not.toContain("pnpm");
+  });
+
+  it("reports stack problems instead of crashing on a malformed package.json", () => {
+    const root = makeTempDir("vs-doctor-malformed-manifest-");
+    // Non-string ranges/scripts and array-shaped dependency blocks are
+    // exactly what a hand-edited broken manifest looks like; the doctor
+    // must not die on them, and real problems beside them still count.
+    writeJson(path.join(root, "package.json"), {
+      dependencies: { tailwindcss: 3, jest: "^29.0.0" },
+      devDependencies: ["mocha"],
+      peerDependencies: { alchemy: null },
+      scripts: { build: 42, deploy: "wrangler deploy" },
+      pnpm: { overrides: { tailwindcss: { nested: true } } },
+      resolutions: "nope",
+    });
+    expect(stackProblems(root)).toEqual(expect.arrayContaining([
+      expect.stringContaining("depends on jest"),
+      expect.stringContaining("script deploy deploys without Alchemy"),
+    ]));
+    writeJson(path.join(root, "package.json"), null);
+    expect(stackProblems(root)).toEqual([]);
   });
 
   it("omits Chromium, pnpm, stack, and unconfigured optional tools from doctor() on standalone Foundry projects", async () => {
