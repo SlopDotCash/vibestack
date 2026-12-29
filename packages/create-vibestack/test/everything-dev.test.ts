@@ -214,6 +214,26 @@ describe("a failed scaffold writes nothing", () => {
     }));
   }
 
+  test.skipIf(process.platform === "win32")("a shell containing a symlink is refused before the overlay can write through it", () => withProject(async (cwd) => {
+    const outside = path.join(cwd, "outside-contract.ts");
+    fs.writeFileSync(outside, shellFile("api/src/contract.ts"));
+    const linkedFile: BosInitRunner = (args, stage) => recordedShell()(args, stage).then(() => {
+      const shell = path.join(stage, args[args.indexOf("--directory") + 1] ?? "shell");
+      fs.rmSync(path.join(shell, "api/src/contract.ts"));
+      fs.symlinkSync(outside, path.join(shell, "api/src/contract.ts"));
+    });
+    await expect(composeProject(plan(cwd), packageRoot, "0.0.0", { bosInit: linkedFile })).rejects.toThrow(/symlink.*api\/src\/contract\.ts/);
+    expect(fs.readFileSync(outside, "utf8")).toBe(shellFile("api/src/contract.ts"));
+    expect(fs.readdirSync(path.join(cwd, "my-counter"))).toEqual([]);
+
+    const linkedDir: BosInitRunner = (args, stage) => recordedShell()(args, stage).then(() => {
+      const shell = path.join(stage, args[args.indexOf("--directory") + 1] ?? "shell");
+      fs.symlinkSync(cwd, path.join(shell, "linked"), "dir");
+    });
+    await expect(composeProject(plan(cwd), packageRoot, "0.0.0", { bosInit: linkedDir })).rejects.toThrow(/symlink.*linked/);
+    expect(fs.readdirSync(path.join(cwd, "my-counter"))).toEqual([]);
+  }));
+
   test("a shell of another 2.0.0-rc release is scaffolded, with a warning", () => withProject(async (cwd) => {
     const warnings: string[] = [];
     const write = process.stderr.write.bind(process.stderr);
