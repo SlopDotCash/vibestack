@@ -390,12 +390,16 @@ export function planWebDevice(opts: WebDeviceOptions): WebDevicePlan {
 
   let parsedUrlPort: number | undefined;
   if (opts.serverUrl) {
+    let u: URL;
     try {
-      const u = new URL(opts.serverUrl);
-      parsedUrlPort = u.port ? Number(u.port) : (u.protocol === "https:" ? 443 : 80);
+      u = new URL(opts.serverUrl);
     } catch {
       throw new NativeDeviceError("INVALID_OPTION", `Invalid --url value: "${opts.serverUrl}".`);
     }
+    if (u.protocol !== "http:" && u.protocol !== "https:") {
+      throw new NativeDeviceError("INVALID_OPTION", `--url must use http or https, got "${opts.serverUrl}".`);
+    }
+    parsedUrlPort = u.port ? Number(u.port) : (u.protocol === "https:" ? 443 : 80);
   }
 
   const ips = opts.lanIps ?? lanAddresses();
