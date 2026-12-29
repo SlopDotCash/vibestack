@@ -227,7 +227,7 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
       }
       quint = true;
     } else if (kind === "story") {
-      story = { title: text.slice(3).trim(), line: i + 1, prose: "" };
+      story = { title: text.trimStart().slice(3).trim(), line: i + 1, prose: "" };
       // The ledger records a story under its title, so a second one would share its entry.
       const twin = storyByTitle.get(story.title);
       if (twin) throw new Error(`${file}:${i + 1}: duplicate story "${story.title}" (also at line ${twin.line}); give each ## heading its own title`);
@@ -235,7 +235,7 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
       stories.push(story);
       rule = undefined;
     } else if (kind === "rule") {
-      rule = { key: `${story?.title ?? ""} / ${text.slice(4).trim()}`, story: story?.title ?? "", line: i + 1, prose: "", code: "", defs: [], locals: [] };
+      rule = { key: `${story?.title ?? ""} / ${text.trimStart().slice(4).trim()}`, story: story?.title ?? "", line: i + 1, prose: "", code: "", defs: [], locals: [] };
       if (ruleKeys.has(rule.key)) throw new Error(`${file}:${i + 1}: duplicate rule "${rule.key}"`);
       ruleKeys.add(rule.key);
       rules.push(rule);
