@@ -78,7 +78,7 @@ const option = (args: string[], name: string) => {
   const index = args.indexOf(name);
   if (index < 0) return undefined;
   const [, value] = args.splice(index, 2);
-  if (value === undefined) throw new Error(`${name} needs a value`);
+  if (value === undefined || value === "" || value.startsWith("--")) throw new Error(`${name} needs a value`);
   return value;
 };
 
@@ -304,8 +304,14 @@ async function add(args: string[]): Promise<number> {
   if (kind === "boat") {
     const { boatPlan } = await import("./boat.ts");
     const maxType = option(args, "--max-type") as BoatType | undefined;
-    const idle = option(args, "--idle-minutes");
+    const idleArg = option(args, "--idle-minutes");
     const name = option(args, "--name") ?? "boat";
+    if (args.length) throw new Error("usage: vibestack-remote add boat [--max-type T] [--idle-minutes N] [--name N]");
+    if (maxType && !BOAT_TYPES.some((t) => t.type === maxType)) throw new Error("--max-type is small, default, large or xlarge");
+    const idle = idleArg === undefined ? undefined : Number(idleArg);
+    if (idle !== undefined && (!/^\d+(?:\.\d+)?$/.test(idleArg!) || !Number.isFinite(idle) || idle <= 0)) {
+      throw new Error("--idle-minutes must be a positive number of minutes");
+    }
     if (spawnSync("boat", ["--version"], { stdio: "ignore" }).status !== 0) {
       console.log("installing the boat CLI from https://boat.dev/install");
       // The installer ends with an interactive onboarding step that fails without a terminal; the CLI is what matters.
@@ -316,7 +322,6 @@ async function add(args: string[]): Promise<number> {
       console.log("logging in to boat.dev in your browser");
       if (await run("boat", ["login"]) !== 0) return 1;
     }
-    if (maxType && !BOAT_TYPES.some((t) => t.type === maxType)) throw new Error("--max-type is small, default, large or xlarge");
     const plan = await boatPlan();
     const chosen = BOAT_TYPES.find((t) => t.type === maxType) ?? largestBoat(plan.available);
     await withLocalLock("machine-config", () => {
@@ -326,7 +331,7 @@ async function add(args: string[]): Promise<number> {
         kind: "boat",
         ...(previous?.kind === "boat" ? previous : {}),
         ...(chosen ? { maxType: chosen.type } : {}),
-        ...(idle ? { idleMinutes: Number(idle) } : {}),
+        ...(idle !== undefined ? { idleMinutes: idle } : {}),
       };
       machine.defaultProvider ||= name;
       saveMachine(machine);
@@ -338,20 +343,25 @@ async function add(args: string[]): Promise<number> {
   if (kind === "ssh") {
     const { sshRun } = await import("./ssh.ts");
     const host = args.shift();
-    if (!host) throw new Error("usage: vibestack-remote add ssh <host> [--name N] [--user U] [--port P] [--identity FILE] [--provider NAME]");
+    if (!host || host.startsWith("-")) throw new Error("usage: vibestack-remote add ssh <host> [--name N] [--user U] [--port P] [--identity FILE] [--provider NAME]");
     const providerName = option(args, "--provider") ?? "pool";
     const name = option(args, "--name") ?? host.replace(/[^A-Za-z0-9._-]/g, "-");
-    const user = option(args, "--user"), port = option(args, "--port"), identityFile = option(args, "--identity");
+    const user = option(args, "--user"), portArg = option(args, "--port"), identityFile = option(args, "--identity");
+    if (args.length) throw new Error("usage: vibestack-remote add ssh <host> [--name N] [--user U] [--port P] [--identity FILE] [--provider NAME]");
+    const port = portArg === undefined ? undefined : Number(portArg);
+    if (port !== undefined && (!/^\d+$/.test(portArg!) || port < 1 || port > 65535)) {
+      throw new Error("--port must be a port number between 1 and 65535");
+    }
     await withLocalLock("machine-config", () => {
       const machine = loadMachine();
       const existing = machine.providers[providerName];
       const boxes = existing?.kind === "ssh" ? existing.boxes.filter((box) => box.name !== name) : [];
-      boxes.push({ name, host, ...(user ? { user } : {}), ...(port ? { port: Number(port) } : {}), ...(identityFile ? { identityFile: path.resolve(identityFile) } : {}) });
+      boxes.push({ name, host, ...(user ? { user } : {}), ...(port !== undefined ? { port } : {}), ...(identityFile ? { identityFile: path.resolve(identityFile) } : {}) });
       machine.providers[providerName] = { kind: "ssh", boxes };
       machine.defaultProvider ||= providerName;
       saveMachine(machine);
     });
-    const probe = await sshRun({ host, port: port ? Number(port) : null, user: user ?? null, identityFile: identityFile ? path.resolve(identityFile) : null, hostKeyAlias: null, knownHostsFile: null }, "uname -m && nproc && awk '/MemTotal/ {print int($2/1048576)\" GB\"}' /proc/meminfo", { timeoutMs: 30_000 });
+    const probe = await sshRun({ host, port: port ?? null, user: user ?? null, identityFile: identityFile ? path.resolve(identityFile) : null, hostKeyAlias: null, knownHostsFile: null }, "uname -m && nproc && awk '/MemTotal/ {print int($2/1048576)\" GB\"}' /proc/meminfo", { timeoutMs: 30_000 });
     console.log(probe.code === 0 ? `box ${name}: ${probe.stdout.toString().trim().split("\n").join(", ")}` : `box ${name} added, but ssh failed: ${probe.stderr.trim()}`);
     return 0;
   }
