@@ -422,6 +422,13 @@ describe("alchemy.ts hardening and shared Worker helpers", () => {
     );
     expect(receipt.probes[0]?.ok).toBe(true);
 
+    const headerCheck = [{ path: "/health", expectedHeaders: { "x-version": /^v\d+$/g } }];
+    const headerFetch = () => Promise.resolve(new Response("ok", { status: 200, headers: { "x-version": "v2" } }));
+    const first = await verifyDeploymentEndpoints("https://preview.example.com", headerCheck, { maxAttempts: 1, fetch: headerFetch });
+    const second = await verifyDeploymentEndpoints("https://preview.example.com", headerCheck, { maxAttempts: 1, fetch: headerFetch });
+    expect(first.probes[0]?.ok).toBe(true);
+    expect(second.probes[0]?.ok).toBe(true);
+
     const seenUrls: string[] = [];
     const client = createR2BucketClient({
       kind: "s3",
