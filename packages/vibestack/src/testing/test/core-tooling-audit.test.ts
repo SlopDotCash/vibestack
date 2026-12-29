@@ -629,3 +629,15 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
     expect(isFreshDist(root)).toBe(false);
   });
 });
+
+describe("redact.ts semicolon-separated params", () => {
+  it("redacts and detects secret params separated by semicolons", () => {
+    const secret = "sekret" + "value47";
+    const url = `https://api.test/v1?a=1;token=${secret}`;
+    expect(redactUrl(url)).not.toContain(secret);
+    expect(findSecrets({ url }).length).toBeGreaterThanOrEqual(1);
+    expect(redactUrl(`https://api.test/v1#a=1;access_token=${secret}`)).not.toContain(secret);
+    expect(redactStringSecrets(`GET /v1?a=1;token=${secret} HTTP/1.1`)).not.toContain(secret);
+    expect(findSecrets({ url: redactUrl(url) })).toEqual([]);
+  });
+});
