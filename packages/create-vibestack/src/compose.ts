@@ -213,8 +213,28 @@ export async function copyDirectory(
   destDir: string,
   options: { readonly skipLockfile: boolean },
 ): Promise<void> {
+  const root = fs.realpathSync(srcDir);
   const files: { readonly srcPath: string; readonly destPath: string }[] = [];
-  const collect = (fromDir: string, toDir: string): void => {
+  const byDest = new Map<string, number>();
+  const dirs: string[] = [destDir];
+  const addFile = (srcPath: string, destPath: string): void => {
+    const existing = byDest.get(destPath);
+    if (existing === undefined) {
+      byDest.set(destPath, files.length);
+      files.push({ srcPath, destPath });
+      return;
+    }
+    // `_gitignore` is the shipped spelling of `.gitignore`; a real one beside it wins, in either order,
+    // rather than the two racing to write the same destination.
+    const kept = files[existing];
+    if (kept && path.basename(kept.srcPath) === "_gitignore" && path.basename(srcPath) === ".gitignore") {
+      files[existing] = { srcPath, destPath };
+      return;
+    }
+    if (kept && path.basename(kept.srcPath) === ".gitignore" && path.basename(srcPath) === "_gitignore") return;
+    throw new Error(`Copying ${srcDir} would write ${destPath} twice, from ${kept?.srcPath} and ${srcPath}; rename one of them.`);
+  };
+  const collect = (fromDir: string, toDir: string, ancestors: ReadonlySet<string>): void => {
     for (const entry of fs.readdirSync(fromDir, { withFileTypes: true })) {
       if (excludedEntry(entry.name)) continue;
       if (options.skipLockfile && entry.name === "pnpm-lock.yaml") continue;
@@ -222,16 +242,44 @@ export async function copyDirectory(
       const destName = entry.name === "_gitignore" ? ".gitignore" : entry.name;
       const destPath = path.join(toDir, destName);
       if (entry.isDirectory()) {
-        collect(srcPath, destPath);
+        dirs.push(destPath);
+        collect(srcPath, destPath, new Set([...ancestors, fs.realpathSync(srcPath)]));
       } else if (entry.isFile()) {
-        files.push({ srcPath, destPath });
+        addFile(srcPath, destPath);
+      } else if (entry.isSymbolicLink()) {
+        let target: string;
+        try {
+          target = fs.realpathSync(srcPath);
+        } catch {
+          throw new Error(`Cannot copy ${srcPath}: it is a dangling symlink to ${fs.readlinkSync(srcPath)}.`);
+        }
+        const rel = path.relative(root, target);
+        if (rel.startsWith("..") || path.isAbsolute(rel)) {
+          throw new Error(`Cannot copy ${srcPath}: it is a symlink out of ${srcDir}, to ${target}.`);
+        }
+        if (rel.split(path.sep).some((segment) => excludedEntry(segment) || (options.skipLockfile && segment === "pnpm-lock.yaml"))) {
+          throw new Error(`Cannot copy ${srcPath}: it is a symlink to ${rel}, which copying ${srcDir} excludes.`);
+        }
+        if (fs.statSync(target).isDirectory()) {
+          if (ancestors.has(target)) {
+            throw new Error(`Cannot copy ${srcPath}: it is a symlink to an ancestor directory, ${target}.`);
+          }
+          dirs.push(destPath);
+          collect(target, destPath, new Set([...ancestors, target]));
+        } else if (fs.statSync(target).isFile()) {
+          addFile(target, destPath);
+        } else {
+          throw new Error(`Cannot copy ${srcPath}: it is a symlink to ${target}, which is neither a file nor a directory.`);
+        }
+      } else {
+        throw new Error(`Cannot copy ${srcPath}: it is neither a file, a directory, nor a symlink.`);
       }
     }
   };
-  collect(srcDir, destDir);
+  collect(srcDir, destDir, new Set([root]));
 
-  fs.mkdirSync(destDir, { recursive: true });
-  const createdDirs = new Set<string>([destDir]);
+  for (const dir of dirs) fs.mkdirSync(dir, { recursive: true });
+  const createdDirs = new Set<string>(dirs);
   for (const item of files) {
     const dir = path.dirname(item.destPath);
     if (!createdDirs.has(dir)) {
