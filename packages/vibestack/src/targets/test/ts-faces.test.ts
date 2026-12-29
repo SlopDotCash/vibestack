@@ -1,3 +1,5 @@
+import { admission } from "../../gen/admits.ts";
+import { classify } from "../../gen/classify.ts";
 import { declarations, signature, value, type ValueType } from "../../gen/declarations.ts";
 import { describe, expect, it } from "vitest";
 import type * as EffectNS from "effect/Effect";
@@ -255,6 +257,47 @@ async function emitAndTypecheckGen(dir: string, files: Record<string, string>): 
   const tsc = await execAsync(TSC_BIN, ["--noEmit", "-p", path.join(dir, "tsconfig.json")]);
   expect(tsc.status, `${tsc.stdout}\n${tsc.stderr}`).toBe(0);
 }
+
+describe("exact integer evaluation", () => {
+  it("keeps Quint integers above 2^53 distinct in admission and action mapping", () => {
+    const int = (value: bigint) => ({ kind: "int", value });
+    const name = (name: string) => ({ kind: "name", name });
+    const app = (opcode: string, ...args: unknown[]) => ({ kind: "app", opcode, args });
+    const funs = [
+      { name: "level", expr: { kind: "lambda", params: [{ name: "who" }],
+        expr: app("ite", app("eq", name("who"), name("Admin")), int(9007199254740993n), int(9007199254740992n)) } },
+      { name: "canEnter", expr: { kind: "lambda", params: [{ name: "state" }, { name: "by" }],
+        expr: app("eq", app("level", name("by")), int(9007199254740993n)) } },
+    ];
+    const types = { resolve: () => ({ kind: "sum" }), tagged: () => false,
+      fields: () => [{ fieldName: "Admin" }, { fieldName: "Guest" }] };
+    expect(admission(
+      [{ name: "enter", params: [], guard: "canEnter", guardParams: ["by"], emits: false }],
+      { kind: "const", name: "Role" }, funs, [], new Set(["Admin", "Guest"]), types as never,
+    )?.steps).toEqual([{ name: "enter", admitted: ["Admin"], exact: true }]);
+
+    const state = { kind: "const", name: "State" };
+    const abstract = { kind: "const", name: "AbstractState" };
+    const str = { kind: "str" };
+    const defs = [
+      { name: "go", expr: { kind: "lambda", params: [{ name: "state" }], expr: name("state") } },
+      { name: "refinesAbstract", expr: { kind: "lambda", params: [{ name: "state" }], expr: name("state") } },
+      { name: "refinesActionAbstract", expr: { kind: "lambda", params: [{ name: "via" }],
+        expr: app("ite", app("and", app("eq", name("via"), { kind: "str", value: "go" }),
+          app("eq", int(9007199254740993n), int(9007199254740992n))), { kind: "str", value: "go" }, { kind: "str", value: "" }) } },
+    ];
+    const sigs: Record<string, { params: { name: string; type: unknown }[]; result: unknown }> = {
+      go: { params: [{ name: "state", type: state }], result: state },
+      refinesAbstract: { params: [{ name: "state", type: state }], result: abstract },
+      refinesActionAbstract: { params: [{ name: "via", type: str }], result: str },
+    };
+    const roles = classify(defs, state, (d) => sigs[d.name] as never,
+      { shape: (t: unknown) => JSON.stringify(t), resolve: (t: unknown) => t, fields: () => [], holdsSet: () => false } as never,
+      [{ alias: "Abstract", module: "abstract", stateType: abstract,
+        transitions: [{ name: "go", params: [], guard: undefined, guardParams: [], emits: false }] }]);
+    expect(roles.refines?.actionMap?.get("go")).toBe("");
+  });
+});
 
 describe("Wave 1C TypeScript & VibeLang faces", () => {
   it("seals each secret alias once and keeps wide fields sealed across module boundaries", async () => {
