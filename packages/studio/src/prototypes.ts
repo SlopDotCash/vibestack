@@ -532,15 +532,16 @@ function readNotesStrict(realRoot: string): PrototypeNote[] {
 
 function nextNoteId(notes: readonly PrototypeNote[]): string {
   const used = new Set(notes.map((n) => n.id));
-  let max = 0;
+  // BigInt: a stored id past float precision (n100000000000000000000) would make max + 1 === max and loop forever.
+  let max = 0n;
   for (const n of notes) {
     const match = /^n(\d+)$/.exec(n.id);
     if (match) {
-      const value = Number.parseInt(match[1], 10);
+      const value = BigInt(match[1]);
       if (value > max) max = value;
     }
   }
-  let candidate = max + 1;
+  let candidate = max + 1n;
   while (used.has(`n${candidate}`)) candidate++;
   return `n${candidate}`;
 }
