@@ -510,8 +510,22 @@ function extractScopedStates(expr: string, statusField: string, variants: string
   const impliesAt = expr.indexOf("implies");
   if (impliesAt < 0) return [];
   const lhs = expr.slice(0, impliesAt);
+  // A state named under an odd number of `not(…)` is the one the antecedent excludes, not one it scopes to.
+  const negated = (at: number) => {
+    let negations = 0;
+    for (const m of lhs.matchAll(/\bnot\s*\(/g)) {
+      const open = m.index + m[0].length - 1;
+      if (open >= at) continue;
+      let depth = 0;
+      for (let i = open; i < lhs.length; i++) {
+        if (lhs[i] === "(") depth++;
+        else if (lhs[i] === ")" && --depth === 0) { if (at < i) negations++; break; }
+      }
+    }
+    return negations % 2 === 1;
+  };
   const found = [...lhs.matchAll(new RegExp(`\\.${escapeRegex(statusField)}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g"))]
-    .map((m) => m[1]).filter((v) => variants.includes(v));
+    .filter((m) => !negated(m.index)).map((m) => m[1]).filter((v) => variants.includes(v));
   return [...new Set(found)];
 }
 
