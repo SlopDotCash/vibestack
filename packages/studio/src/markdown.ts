@@ -132,3 +132,12 @@ export const bodyOf = (items: Item[]) => items.filter((i) => i.text.trim()).map(
 }).join("") + "\n";
 /** A story's text, or a spec's introduction, from what was typed. */
 export const textBody = (text: string) => (text.trim() ? `\n${text.trim()}\n\n` : "\n");
+
+/**
+ * The inline Markdown tokens of `s` — code, links, strong, emphasis — as the page renders them. A link destination
+ * may contain balanced parentheses, as in a Wikipedia URL: `[Foo](https://en.wikipedia.org/wiki/Foo_(bar))`.
+ * Groups: 1 code, 2 link label, 3 link destination, 4 strong, 5 emphasis.
+ */
+export function inlineMarkdownMatches(s: string): RegExpExecArray[] {
+  return [...s.matchAll(/`([^`]+)`|\[([^\]]+)\]\(([^()]+(?:\([^()]*\)[^()]*)*)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g)] as RegExpExecArray[];
+}
