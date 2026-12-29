@@ -225,6 +225,13 @@ describe("plan.ts flag resolution", () => {
       expect(select(value)).toMatchObject({ kind: "create", explicitVibestackVersion: value, vibestackVersion: value });
     }
     expect(select("latest")).toMatchObject({ vibestackVersion: "https://github.com/SlopDotCash/vibestack/releases/latest/download/vibestack.tgz" });
+    for (const protocol of ["file", "link", "portal"]) {
+      expect(select(`${protocol}:../vibestack`)).toMatchObject({
+        kind: "create",
+        explicitVibestackVersion: `${protocol}:${path.resolve(cwd, "../vibestack")}`,
+        vibestackVersion: `${protocol}:${path.resolve(cwd, "../vibestack")}`,
+      });
+    }
     fs.mkdirSync(path.join(cwd, "v0.4.4"));
     expect(select("v0.4.4")).toMatchObject({ vibestackVersion: `file:${path.join(cwd, "v0.4.4")}` });
   }));
