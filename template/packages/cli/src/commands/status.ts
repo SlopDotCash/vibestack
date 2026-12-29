@@ -32,15 +32,33 @@ function listSpecs(rootDir: string): readonly string[] {
     .sort();
 }
 
+function flowPatterns(flow: string): readonly string[] {
+  return [...flow.slice(0, flow.indexOf("]")).matchAll(/'([^']*)'|"([^"]*)"|([^,\s]+)/g)]
+    .map((token) => token[1] ?? token[2] ?? token[3])
+    .filter((value) => value.length > 0);
+}
+
 function readWorkspacePatterns(rootDir: string): readonly string[] {
   const workspaceFile = path.join(rootDir, "pnpm-workspace.yaml");
   if (!fs.existsSync(workspaceFile)) return ["apps/*", "packages/*"];
   const content = fs.readFileSync(workspaceFile, "utf8");
   const patterns: string[] = [];
   let inPackages = false;
+  let flow: string | undefined;
   for (const rawLine of content.split(/\r?\n/)) {
     const stripped = rawLine.replace(/#.*$/, "");
+    if (flow !== undefined) {
+      flow += ` ${stripped.trim()}`;
+      if (!stripped.includes("]")) continue;
+      return flowPatterns(flow);
+    }
     if (!inPackages) {
+      const inline = /^packages\s*:\s*\[(.*)$/.exec(stripped);
+      if (inline) {
+        flow = inline[1];
+        if (!flow.includes("]")) continue;
+        return flowPatterns(flow);
+      }
       if (/^packages\s*:\s*$/.test(stripped)) inPackages = true;
       continue;
     }
