@@ -419,10 +419,27 @@ function parseSpecMarkdown(file: string, text: string, spec: ReviewSpec | undefi
   return { outline, parsed };
 }
 
+/** Whether the match at `at` sits inside an odd number of `not(…)` in `expr`, so it says the opposite of what it names. */
+function negatedMatchAt(expr: string, at: number): boolean {
+  let negations = 0;
+  for (const m of expr.matchAll(/\bnot\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    if (open >= at) continue;
+    let depth = 0;
+    for (let i = open; i < expr.length; i++) {
+      if (expr[i] === "(") depth++;
+      else if (expr[i] === ")" && --depth === 0) { if (at < i) negations++; break; }
+    }
+  }
+  return negations % 2 === 1;
+}
+
 function extractSender(guardBody: string | undefined, roles: string[]): string | undefined {
   if (!guardBody) return undefined;
-  const eq = guardBody.match(/\bby\s*==\s*([A-Z][A-Za-z0-9_]*)\b/);
-  if (eq && (!roles.length || roles.includes(eq[1]))) return eq[1];
+  for (const eq of guardBody.matchAll(/\bby\s*==\s*([A-Z][A-Za-z0-9_]*)\b/g)) {
+    if (negatedMatchAt(guardBody, eq.index)) continue;
+    if (!roles.length || roles.includes(eq[1])) return eq[1];
+  }
   return undefined;
 }
 
