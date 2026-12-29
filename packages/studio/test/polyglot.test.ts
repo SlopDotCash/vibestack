@@ -10,6 +10,7 @@ import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/devic
 import { Simulator, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
+import { mutateProtoNotes } from "../src/prototypes.ts";
 import {
   appScript,
   buildCommand,
@@ -454,5 +455,18 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+
+describe("prototype note ids", () => {
+  it("adds a note after one with a huge numeric id instead of looping", () => {
+    const root = makeTempDir("studio-proto-notes-");
+    writeFiles(root, {
+      "prototype/index.html": "<html><body>x</body></html>",
+      "prototype/.notes.json": JSON.stringify({ v: 1, notes: [{ id: "n100000000000000000000", file: "index.html", xy: [1, 2], note: "hi" }] }),
+    });
+    const result = mutateProtoNotes(root, { op: "add", file: "index.html", xy: [3, 4], note: "second" }, 0);
+    expect(result.id).toBe("n100000000000000000001");
   });
 });
