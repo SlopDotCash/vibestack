@@ -403,6 +403,13 @@ it("rewrites only what a change touches, and removes what a deleted component le
     "Meter: `snapshot` is no field of ComponentMeta (vibestack/stories/meta.ts) and is not read; remove it from Meter.meta.ts",
     "Tag: @model spec/views.md has no state to show: views.ts exports no `initial`; name the spec whose model holds what it shows",
   ]);
+  // A bound past the finite numbers, or a pair written greatest first, is no `[least, greatest]` either: the first
+  // would reach the catalog as `null`, the second would label the greatest value the minimum story.
+  for (const bounds of ["[0, 1e999]", "[full, 0]"]) {
+    edit("src/Meter.meta.ts", (text) => text.replace(/bounds: \{ value: [^}]+ \}/, `bounds: { value: ${bounds} }`));
+    expect(run().diagnostics, bounds).toContain(
+      'Meter: `bounds` of "value" must be written out as two numbers, `[least, greatest]`, in Meter.meta.ts');
+  }
 
   rmSync(join(root, "src/Chip.tsx"));
   const gone = run();

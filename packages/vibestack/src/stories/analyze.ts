@@ -288,7 +288,8 @@ function literal(ts: typeof TS, given: TS.Expression | undefined, seen = new Set
   const node = bare(ts, given);
   if (seen.has(node)) return dynamic;
   if (ts.isStringLiteralLike(node)) return node.text;
-  if (ts.isNumericLiteral(node)) return Number(node.text);
+  // A literal past the finite numbers (`1e999`) is not a value the catalog can hold: it would be written as `null`.
+  if (ts.isNumericLiteral(node)) return Number.isFinite(Number(node.text)) ? Number(node.text) : dynamic;
   if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) return node.kind === ts.SyntaxKind.TrueKeyword;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
   if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
