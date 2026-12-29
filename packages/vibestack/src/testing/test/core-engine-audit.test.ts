@@ -32,7 +32,7 @@ import {
 } from "../../memory.ts";
 import { codeOf, defines, expandListHelpers } from "../../parse.ts";
 import { isolatedCopies, readVerdict } from "../../prove.ts";
-import { quoteCmdArg, spawnable } from "../../run.ts";
+import { quoteCmdArg, relativeTo, spawnable } from "../../run.ts";
 import { parseStamps } from "../../toolchain.ts";
 import { checkVerifiedSource } from "../../units.ts";
 
@@ -565,5 +565,19 @@ describe("parse, prove, review, and units fixes", () => {
     expect(() => checkVerifiedSource("src/bad2.ts", [
       'export function load() { return require("fs"); }',
     ].join("\n"))).toThrow(/import\(\) or require\(\)/);
+  });
+});
+
+
+describe("relativeTo checkout paths", () => {
+  it("does not relativize a sibling directory whose name continues with ~ or #", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vibe-proj-"));
+    try {
+      expect(relativeTo(root, `${root}/file.ts`)).toBe("file.ts");
+      expect(relativeTo(root, `${root}~old/file.ts`)).toBe(`${root}~old/file.ts`);
+      expect(relativeTo(root, `${root}#2/file.ts`)).toBe(`${root}#2/file.ts`);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
