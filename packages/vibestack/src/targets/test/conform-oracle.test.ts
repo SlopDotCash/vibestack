@@ -532,6 +532,22 @@ for await (const line of rl) {
       for (const file of excluded) expect(stamps.has(file), file).toBe(false);
     }
 
+    // A symlinked source is stamped like a real one: adding the link and
+    // editing its target both move the stamps, an unrelated link does not.
+    const linkDir = makeTempDir("vibestack-stamps-link-");
+    const outside = makeTempDir("vibestack-stamps-outside-");
+    writeTree(linkDir, { "Package.swift": "", "Sources/App.swift": "let x = 1\n" });
+    writeTree(outside, { "Linked.swift": "let y = 1\n", "Notes.txt": "hi\n" });
+    const beforeLink = collectTargetFastStamps("swift", linkDir, linkDir);
+    fs.symlinkSync(path.join(outside, "Linked.swift"), path.join(linkDir, "Sources/Linked.swift"));
+    fs.symlinkSync(path.join(outside, "Notes.txt"), path.join(linkDir, "Notes.txt"));
+    const withLink = collectTargetFastStamps("swift", linkDir, linkDir);
+    expect(withLink).not.toEqual(beforeLink);
+    expect(withLink.some(([key]) => key.includes("Sources/Linked.swift"))).toBe(true);
+    expect(withLink.some(([key]) => key.includes("Notes.txt"))).toBe(false);
+    fs.appendFileSync(path.join(outside, "Linked.swift"), "let z = 2\n");
+    expect(collectTargetFastStamps("swift", linkDir, linkDir)).not.toEqual(withLink);
+
     const solDir = makeTempDir("vibestack-stamps-sol-");
     writeTree(solDir, {
       "foundry.toml": '[profile.default]\n',

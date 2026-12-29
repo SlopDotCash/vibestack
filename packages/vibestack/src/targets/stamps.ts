@@ -82,7 +82,7 @@ function walkMatchingFiles(
         visit(path.join(dir, item.name));
       } else if (item.isFile() && matchFile(item.name)) {
         collected.push(path.join(dir, item.name));
-      } else if (item.isSymbolicLink() && links && !skipDirs.has(item.name) && !(skipHiddenDirs && item.name.startsWith(".") && !matchFile(item.name))) {
+      } else if (item.isSymbolicLink() && links && matchFile(item.name) && !skipDirs.has(item.name)) {
         links.push(path.join(dir, item.name));
       }
     }
@@ -101,8 +101,23 @@ function stampPaths(
 ): [string, string][] {
   const out: [string, string][] = [];
   for (const file of links ?? []) {
+    const rel = path.relative(root, file).replaceAll(path.sep, "/");
     const stat = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
-    if (stat) out.push([`link:${path.relative(root, file).replaceAll(path.sep, "/")}`, formatStamp(stat)]);
+    if (stat) out.push([`link:${rel}`, formatStamp(stat)]);
+    // The target's stamp too: editing what a linked source points at must
+    // move the stamps even though the link itself is untouched. A broken
+    // link is still recorded by its lstat above.
+    try {
+      const target = fs.statSync(file, { bigint: true });
+      if (clock) {
+        const resolved = genPrefixes?.length ? path.resolve(file) : undefined;
+        if (!genPrefixes?.length || !genPrefixes.some((prefix) => resolved!.startsWith(prefix))) {
+          const ctimeMs = Number(target.ctimeNs / 1_000_000n);
+          if (ctimeMs > clock.maxCtimeMs) clock.maxCtimeMs = ctimeMs;
+        }
+      }
+      out.push([`link-target:${rel}`, formatStamp(target)]);
+    } catch { /* broken link */ }
   }
   for (const file of files) {
     try {
@@ -152,16 +167,19 @@ export function collectTargetFastStamps(
         `${path.resolve(ownerDir, "src", "gen")}${path.sep}`,
         `${path.resolve(ownerDir, "test", "gen")}${path.sep}`,
       ];
-      const files = walkMatchingFiles(ownerDir, SOLIDITY_SKIP, (n) => n.endsWith(".sol") || n === "foundry.toml" || n === "remappings.txt" || n === ".gitmodules");
-      return stampPaths(root, files, clock, solGenPrefixes, SOLIDITY_BINS.map((name) => ({ name, path: locateExecutable(name, extraDirs) })));
+      const links: string[] = [];
+      const files = walkMatchingFiles(ownerDir, SOLIDITY_SKIP, (n) => n.endsWith(".sol") || n === "foundry.toml" || n === "remappings.txt" || n === ".gitmodules", false, links);
+      return stampPaths(root, files, clock, solGenPrefixes, SOLIDITY_BINS.map((name) => ({ name, path: locateExecutable(name, extraDirs) })), links);
     }
     case "swift": {
-      const files = walkMatchingFiles(ownerDir, SWIFT_SKIP, (n) => n.endsWith(".swift") || n === "Package.swift" || n === "Package.resolved" || n === ".swiftlint.yml");
-      return stampPaths(root, files, clock, [genPrefix], SWIFT_BINS.map((name) => ({ name, path: locateExecutable(name) })));
+      const links: string[] = [];
+      const files = walkMatchingFiles(ownerDir, SWIFT_SKIP, (n) => n.endsWith(".swift") || n === "Package.swift" || n === "Package.resolved" || n === ".swiftlint.yml", false, links);
+      return stampPaths(root, files, clock, [genPrefix], SWIFT_BINS.map((name) => ({ name, path: locateExecutable(name) })), links);
     }
     case "kotlin": {
-      const files = walkMatchingFiles(ownerDir, KOTLIN_SKIP, (n) => n.endsWith(".kt") || n.endsWith(".kts") || n === "build.gradle" || n === "settings.gradle" || n === "gradle.lockfile" || n === "detekt.yml");
-      return stampPaths(root, files, clock, [genPrefix], KOTLIN_BINS.map((name) => ({ name, path: locateExecutable(name) })));
+      const links: string[] = [];
+      const files = walkMatchingFiles(ownerDir, KOTLIN_SKIP, (n) => n.endsWith(".kt") || n.endsWith(".kts") || n === "build.gradle" || n === "settings.gradle" || n === "gradle.lockfile" || n === "detekt.yml", false, links);
+      return stampPaths(root, files, clock, [genPrefix], KOTLIN_BINS.map((name) => ({ name, path: locateExecutable(name) })), links);
     }
     case "vibelang":
     case "ts":
