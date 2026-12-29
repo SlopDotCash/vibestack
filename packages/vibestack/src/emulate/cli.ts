@@ -141,7 +141,11 @@ function parseFlags(args: readonly string[]): ParsedFlags {
         pushValue(key, val);
       } else if (VALUE_FLAGS.has(stripped)) {
         const next = args[i + 1];
-        if (next === undefined) throw new CliUsageError(`--${stripped} requires a value`);
+        const nextFlag = next?.startsWith("--") ? next.slice(2).split("=", 1)[0] : undefined;
+        if (next === undefined || next === "--" || next === "-h"
+          || (nextFlag !== undefined && (VALUE_FLAGS.has(nextFlag) || BOOLEAN_FLAGS.has(nextFlag)))) {
+          throw new CliUsageError(`--${stripped} requires a value`);
+        }
         pushValue(stripped, next);
         i += 1;
       } else if (BOOLEAN_FLAGS.has(stripped)) {
