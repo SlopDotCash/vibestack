@@ -159,10 +159,18 @@ const SHELL_BLOCK_END = "# <<< vibestack remote <<<";
  */
 /** `text` with `block`, which starts with `start` and ends with `end`, in place of the one it holds, or after it. */
 function withBlock(text: string, start: string, end: string, block: string): string {
-  const at = text.indexOf(start);
-  const until = text.indexOf(end, at);
+  const line = (marker: string, from = 0) => {
+    const at = text.indexOf(marker, from);
+    if (at < 0) return -1;
+    const before = at === 0 || text[at - 1] === "\n";
+    const after = at + marker.length === text.length || text[at + marker.length] === "\n";
+    return before && after ? at : line(marker, at + 1);
+  };
+  const at = line(start);
+  const until = at >= 0 ? line(end, at + start.length) : -1;
   if (at >= 0 && until > at) return text.slice(0, at) + block + text.slice(until + end.length);
-  return `${text}${text && !text.endsWith("\n") ? "\n" : ""}${block}\n`;
+  const kept = at >= 0 ? text.slice(0, at) + text.slice(at + start.length + (text[at + start.length] === "\n" ? 1 : 0)) : text;
+  return `${kept}${kept && !kept.endsWith("\n") ? "\n" : ""}${block}\n`;
 }
 
 export function withShellBlock(text: string, bin: string): string {
