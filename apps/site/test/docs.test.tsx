@@ -10,6 +10,7 @@ import { DOC_PAGES } from "../src/docs/pages.ts";
 import { home, type ReferenceDoc } from "../src/docs/reference-shared.ts";
 import { prerenderDocs, prerenderHome, prerenderNotFound, prerenderReference, renderReference } from "../src/docs/prerender.tsx";
 import { repositoryFileUrl } from "../src/links.ts";
+import { slugOf, slugger } from "../src/docs/markdown.ts";
 import { ORDER_SPEC } from "../src/studioData.ts";
 
 const template = readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
@@ -33,6 +34,16 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
       const compiled = ORDER_QUINT_RULES[transition.ruleId];
       expect(compiled.story).toBe(ORDER_SPEC.stories[transition.storyId].title);
       expect(compiled.definitions).toContain(transition.id);
+    }
+  });
+
+  it("gives headings that slug alike distinct anchors, as GitHub does", () => {
+    const unique = slugger();
+    expect(["Setup", "Setup", "setup", "Setup 1", "Setup"].map((heading) => unique(slugOf(heading))))
+      .toEqual(["setup", "setup-1", "setup-2", "setup-1-1", "setup-3"]);
+    for (const page of DOC_PAGES) {
+      const slugs = page.sections.map((section) => section.slug);
+      expect(new Set(slugs).size).toBe(slugs.length);
     }
   });
 
