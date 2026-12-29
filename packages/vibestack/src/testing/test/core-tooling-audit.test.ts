@@ -10,6 +10,7 @@ import {
   boundedJsonBody,
   constantTimeTokenEqual,
   createR2BucketClient,
+  hashAssetDirectory,
   securityHeaders,
   verifyDeploymentEndpoints,
 } from "../../alchemy.ts";
@@ -369,6 +370,24 @@ describe("config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes"
 });
 
 describe("alchemy.ts hardening and shared Worker helpers", () => {
+  it("hashes symlinked asset files and directories, and refuses broken or cyclic links", () => {
+    const root = makeTempDir("vs-alchemy-assets-");
+    const outside = makeTempDir("vs-alchemy-outside-");
+    writeTree(root, { "real.txt": "hi" });
+    writeTree(outside, { "linked.txt": "v1", "nested/deep.txt": "deep" });
+    fs.symlinkSync(path.join(outside, "linked.txt"), path.join(root, "link.txt"));
+    fs.symlinkSync(outside, path.join(root, "linked-dir"));
+    const before = hashAssetDirectory(root);
+    expect(before.fileCount).toBe(4);
+    fs.writeFileSync(path.join(outside, "linked.txt"), "v2", "utf8");
+    expect(hashAssetDirectory(root).hash).not.toBe(before.hash);
+    fs.symlinkSync(path.join(outside, "missing.txt"), path.join(root, "broken.txt"));
+    expect(() => hashAssetDirectory(root)).toThrow(/broken\.txt/);
+    fs.rmSync(path.join(root, "broken.txt"));
+    fs.symlinkSync(root, path.join(root, "loop"));
+    expect(() => hashAssetDirectory(root)).toThrow(/loop/);
+  });
+
   it("normalizes trailing dots and ports, supports wildcard domains, and enforces requireProductionOptIn", () => {
     const preview = { kind: "preview", stage: "pr-42", pr: 42 } as const;
     expect(() =>
