@@ -62,6 +62,9 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   expect(() => parseTokens({ ...tokens, text: { body: "20" } })).toThrow("text.body: expected a length in rem or px")
   expect(() => parseTokens({ ...tokens, keyframes: { blink: "opacity:0" } })).toThrow("keyframes.blink: expected keyframe stops")
   expect(() => parseTokens({ ...tokens, text: { ...tokens.text, primary: "1rem" } })).toThrow("text.primary: also a color")
+  // A dotted key is not nesting: it would be accepted, then silently never reach the CSS.
+  expect(() => parseTokens({ ...tokens, "color.light.brand": "oklch(0.5 0.1 200)" })).toThrow("color.light.brand: a token key may not contain a dot")
+  expect(() => parseTokens({ "color.light.background": tokens.color.light.background, "font.sans": tokens.font.sans })).toThrow("a token key may not contain a dot")
 })
 
 test("a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one", () => {
