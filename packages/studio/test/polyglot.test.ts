@@ -19,6 +19,7 @@ import {
   componentsOf,
   devCommand,
   hasReactOwner,
+  pageInputs,
   parseCommandString,
   planPublish,
   projectName,
@@ -61,6 +62,14 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe("studio page freshness", () => {
+  it("watches the formal-rules modules the page bundles", () => {
+    const inputs = pageInputs(STUDIO_ROOT).map((f) => f.replaceAll("\\", "/"));
+    expect(inputs.some((f) => f.endsWith("vibestack/src/formal-rules.ts"))).toBe(true);
+    expect(inputs.some((f) => f.endsWith("vibestack/src/formal-english.ts"))).toBe(true);
+  });
 });
 
 describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the app")', () => {
