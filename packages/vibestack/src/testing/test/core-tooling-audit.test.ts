@@ -117,6 +117,24 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(cleanedAws).not.toContain("stoken99");
     expect(cleanedAws).not.toContain("oauthcode123");
   });
+
+  it("redacts and flags headers given as name/value pairs", () => {
+    const payload = {
+      headers: [
+        ["authorization", "rawtoken123"],
+        ["x-api-key", "rawkey123"],
+        ["content-type", "application/json"],
+        ["location", "https://x.test/cb?access_token=rawtoken456"],
+      ],
+    };
+    const scrubbed = redactPayload(payload);
+    expect(scrubbed.headers[0]).toEqual(["authorization", "[REDACTED]"]);
+    expect(scrubbed.headers[1]).toEqual(["x-api-key", "[REDACTED]"]);
+    expect(scrubbed.headers[2]).toEqual(["content-type", "application/json"]);
+    expect(scrubbed.headers[3]![1]).not.toContain("rawtoken456");
+    expect(findSecrets(payload).length).toBeGreaterThanOrEqual(2);
+    expect(findSecrets(scrubbed)).toEqual([]);
+  });
 });
 
 describe("eslint.ts security, bypass, and false-positive fixes", () => {
