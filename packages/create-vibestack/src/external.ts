@@ -213,6 +213,18 @@ function prepareExternalKitDirectory(
     }
   }
 
+  for (const cleanTo of staged.keys()) {
+    const segments = cleanTo.split("/");
+    for (let i = 1; i < segments.length; i += 1) {
+      const ancestor = segments.slice(0, i).join("/");
+      if (staged.has(ancestor)) {
+        throw new Error(
+          `External kit manifest destination "${ancestor}" is also a directory for "${cleanTo}".`,
+        );
+      }
+    }
+  }
+
   const hash = createHash("sha256");
   const sortedFiles = [...staged.keys()].sort();
   for (const rel of sortedFiles) {
@@ -237,6 +249,29 @@ function prepareExternalKitDirectory(
 function commitStagedExternalKit(staged: ReadonlyMap<string, Buffer>, targetDir: string): void {
   fs.mkdirSync(targetDir, { recursive: true });
   const targetReal = fs.realpathSync(targetDir);
+  for (const cleanTo of staged.keys()) {
+    const segments = cleanTo.split("/");
+    for (let i = 1; i <= segments.length; i += 1) {
+      const rel = segments.slice(0, i).join("/");
+      const abs = path.join(targetReal, rel);
+      let stat: fs.Stats;
+      try {
+        stat = fs.lstatSync(abs);
+      } catch {
+        break;
+      }
+      if (i < segments.length && !stat.isDirectory()) {
+        throw new Error(
+          `External kit destination "${cleanTo}" needs "${rel}" to be a directory, but it already exists in the target and is not a directory.`,
+        );
+      }
+      if (i === segments.length && stat.isDirectory()) {
+        throw new Error(
+          `External kit destination "${cleanTo}" already exists as a directory in the target.`,
+        );
+      }
+    }
+  }
   for (const [cleanTo, bytes] of staged) {
     writeValidatedTargetFile(targetReal, cleanTo, bytes);
   }
