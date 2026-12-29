@@ -119,7 +119,7 @@ export function ruleItems(body: string) {
     const base = `${item.language ?? (item.quint ? "q" : "p")}:${item.text}`;
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
-    return { ...item, key: count === 0 ? base : `${base}#${count}` };
+    return { ...item, key: `${base}#${count}` };
   });
 }
 
