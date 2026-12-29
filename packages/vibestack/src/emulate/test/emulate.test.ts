@@ -30,6 +30,7 @@ import {
   extractWavTranscriptTag,
   FaultArmory,
   formatCannedSseStream,
+  formatSseFrame,
   loadManifest,
   matchesPathGlob,
   paginateSlice,
@@ -433,6 +434,13 @@ describe("emulate/server", () => {
     armory.arm({ path: "/api/*", status: 500, remaining: 1 });
     expect(armory.consume("GET", "/api/x")?.status).toBe(500);
     expect(armory.consume("GET", "/api/x")).toBeUndefined();
+  });
+
+  it("frames SSE data split on CR, LF and CRLF, and strips CR/LF/NUL from id and event", () => {
+    expect(formatSseFrame({ data: "a\rb\r\nc\nd" })).toBe("data: a\ndata: b\ndata: c\ndata: d\n\n");
+    expect(formatSseFrame({ data: "x\ry: injected" })).toBe("data: x\ndata: y: injected\n\n");
+    expect(formatSseFrame({ id: "1\r\ndata: evil", event: "tick\n\0data: evil", data: "ok" }))
+      .toBe("id: 1data: evil\nevent: tickdata: evil\ndata: ok\n\n");
   });
 });
 
