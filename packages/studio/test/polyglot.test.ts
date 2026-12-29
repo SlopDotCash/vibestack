@@ -10,6 +10,7 @@ import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/devic
 import { Simulator, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
+import { resolvePrototypeAsset } from "../src/prototypes.ts";
 import {
   appScript,
   buildCommand,
@@ -454,5 +455,25 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+describe('polyglot Studio prototype bridge (spec/index.md, "Story: Preview the app")', () => {
+  it("does not inject the bridge inside raw-text elements", () => {
+    const root = makeTempDir("studio-proto-bridge-");
+    const serve = (html: string): string => {
+      writeFiles(root, { "prototype/index.html": html });
+      return resolvePrototypeAsset(root, "index.html", "http://studio.test").body.toString("utf8");
+    };
+
+    const textarea = serve("<html><body><textarea></body></textarea>");
+    expect(textarea.indexOf("data-vs-proto-bridge")).toBeGreaterThan(textarea.indexOf("</textarea>"));
+
+    const title = serve("<html><head><title></body></title></head><body><p>hi</p>");
+    expect(title.indexOf("data-vs-proto-bridge")).toBeGreaterThan(title.indexOf("<p>hi</p>"));
+
+    const normal = serve("<html><body><textarea></body></textarea><p>hi</p></body></html>");
+    expect(normal.indexOf("data-vs-proto-bridge")).toBeGreaterThan(normal.indexOf("<p>hi</p>"));
+    expect(normal.indexOf("data-vs-proto-bridge")).toBeLessThan(normal.lastIndexOf("</body>"));
   });
 });
