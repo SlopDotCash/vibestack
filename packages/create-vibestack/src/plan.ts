@@ -66,6 +66,7 @@ export interface ScaffoldPlan {
   readonly modules: readonly ScaffoldModule[];
   readonly withoutModules: readonly ScaffoldModule[];
   readonly allowExternal: boolean;
+  readonly openSource: boolean;
   readonly install: boolean;
   readonly dev: DevStart;
   readonly explicitVibestackVersion: string | undefined;
@@ -156,6 +157,7 @@ export function formatUsage(discovered: ReadonlyMap<string, string> = new Map())
     `  --example <${EXAMPLES.join("|")}>`,
     "                                                   Scaffold an official example",
     `  --mode <${MODES.join("|")}>          Set project mode (legacy alias for --lang)`,
+    "  --open-source                                    Add an MIT license, contribution guide, security policy and README help link",
     "  --no-install                                     Skip pnpm install, init, and doctor --install",
     "  --dev                                            Run pnpm dev after setup (fails if the project has no dev script)",
     "  --no-dev                                         Do not offer to start pnpm dev",
@@ -300,6 +302,7 @@ interface RawFlags {
   withModules: ScaffoldModule[];
   withoutModules: ScaffoldModule[];
   allowExternal: boolean;
+  openSource: boolean;
   install: boolean;
   dev: DevStart;
   explicitVibestackVersion: string | undefined;
@@ -436,6 +439,7 @@ function resolvePlan(raw: RawFlags, cwd: string): CliCommand {
     modules: resolvedModules.modules,
     withoutModules: resolvedModules.without,
     allowExternal: raw.allowExternal,
+    openSource: raw.openSource,
     install: raw.install,
     dev: raw.dev,
     explicitVibestackVersion: raw.explicitVibestackVersion,
@@ -462,6 +466,7 @@ export function parseArgs(
     withModules: [],
     withoutModules: [],
     allowExternal: false,
+    openSource: false,
     install: true,
     dev: "ask",
     explicitVibestackVersion: undefined,
@@ -473,6 +478,10 @@ export function parseArgs(
     if (arg === undefined) continue;
     if (arg === "-h" || arg === "--help") return { kind: "help" };
     if (arg === "-v" || arg === "--version") return { kind: "version" };
+    if (arg === "--open-source") {
+      raw.openSource = true;
+      continue;
+    }
     if (arg === "--no-install") {
       raw.install = false;
       continue;

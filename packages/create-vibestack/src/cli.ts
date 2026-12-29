@@ -52,6 +52,58 @@ function refuseOlderNode(version: string): void {
   throw new Error(`Vibestack needs Node ${MIN_NODE} or later, and this is Node ${version}; nothing was written. Install Node ${MIN_NODE} (for example \`nvm install ${MIN_NODE}\`) and run create-vibestack again.`);
 }
 
+function copyrightHolder(): string {
+  const result = spawnSync("git", ["config", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const name = result.stdout?.trim();
+  if (result.status !== 0 || !name) {
+    throw new Error('Set a name for the MIT license with git config --global user.name "Your name" and retry --open-source.');
+  }
+  return name;
+}
+
+function contributionGuide(dir: string): string {
+  const manifest = path.join(dir, "package.json");
+  const pkg: unknown = fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, "utf8")) : undefined;
+  const scripts = isRecord(pkg) && isRecord(pkg.scripts) ? pkg.scripts : {};
+  const run = ["dev", "start", "demo", "dev:cf", "studio", "test"].find(key => typeof scripts[key] === "string");
+  const start = run ? `pnpm ${run}` : "vibestack studio --open";
+  const check = typeof scripts.check === "string" ? "pnpm check" : "vibestack check";
+  const setup = pkg ? "Install dependencies with `pnpm install`." : "Install the Vibestack CLI.";
+  return `# Contributing
+
+${setup} Run \`${start}\` from the project root.
+
+Before opening a pull request, run \`${check}\` and describe how you tested the change.
+`;
+}
+
+function addOpenSourceFiles(dir: string, holder: string): void {
+  const add = (name: string, contents: () => string) => {
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, contents(), { flag: "wx" });
+  };
+  add("LICENSE", () => fs.readFileSync(path.join(PACKAGE_ROOT, "LICENSE"), "utf8")
+    .replace(/^Copyright \(c\) .+$/m, () => `Copyright (c) ${new Date().getFullYear()} ${holder}`));
+  add("CONTRIBUTING.md", () => contributionGuide(dir));
+  add("SECURITY.md", () => `# Reporting a vulnerability
+
+On GitHub, open **Security → Advisories → Report a vulnerability** to send a private report.
+Keep details out of public issues. If the button is missing, ask a maintainer to enable it.
+
+On a public repository, an administrator can open **Settings → Advanced Security**
+and select **Enable** next to **Private vulnerability reporting**.
+`);
+
+  const readme = path.join(dir, "README.md");
+  const original = fs.existsSync(readme) ? fs.readFileSync(readme, "utf8") : "";
+  if (/^## Get help with this project\s*$/im.test(original)) return;
+  const gap = !original || original.endsWith("\n\n") ? "" : original.endsWith("\n") ? "\n" : "\n\n";
+  fs.appendFileSync(readme, `${gap}## Get help with this project
+
+[Listing this project on Slop Cash](https://slop.cash/go/vibestack/projects/new) is free and optional.
+`);
+}
+
 function validateTargetDir(targetDir: string): boolean {
   if (!fs.existsSync(targetDir)) {
     fs.mkdirSync(path.dirname(targetDir), { recursive: true });
@@ -417,11 +469,13 @@ async function main(): Promise<void> {
       return;
     case "create": {
       refuseOlderNode(process.versions.node);
+      const holder = command.openSource ? copyrightHolder() : undefined;
       const createdTarget = validateTargetDir(command.targetDir);
       const composed = await composeProject(command, PACKAGE_ROOT, PACKAGE_VERSION).catch((error: unknown) => {
         if (createdTarget) fs.rmSync(command.targetDir, { recursive: true, force: true });
         throw error;
       });
+      if (holder) addOpenSourceFiles(command.targetDir, holder);
       if (composed.externalKit) {
         process.stdout.write(
           `Verified external kit ${composed.externalKit.specifier} (${composed.externalKit.files.length} files, sha256:${composed.externalKit.sha256})\n`,

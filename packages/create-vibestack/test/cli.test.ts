@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { copyDirectory } from "../src/compose.ts";
-import { EXAMPLES } from "../src/plan.ts";
+import { BUILTIN_TARGETS, EXAMPLES, TARGETS_DIR_ENV } from "../src/plan.ts";
 
 const execFileAsync = promisify(execFile);
 const pkgDir = path.resolve(import.meta.dirname, "..");
@@ -401,6 +401,65 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(cwd, "kit-project", "packages", "design-system", "package.json"))).toMatchObject({ name: "@kit/tokens" });
     const out = await runNode([cliPath, "manual-kit", "--target", "named-kit", "--no-install"], cwd, { CREATE_VIBESTACK_TARGETS_DIR: targets });
     expect(out).not.toContain("pnpm --filter");
+  }));
+
+  const configuredName = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "Example $& Team" };
+  const listing = "https://slop.cash/go/vibestack/projects/new";
+  const files = ["LICENSE", "CONTRIBUTING.md", "SECURITY.md"];
+  test.each([
+    ...BUILTIN_TARGETS.map(name => ["--target", name]),
+    ...EXAMPLES.map(name => ["--example", name]),
+  ])("--open-source is opt-in for %s %s", (flag, name) => withTempDir(async (cwd) => {
+    const plain = path.join(cwd, "plain");
+    const shared = path.join(cwd, "shared");
+    const args = [flag, name, "--no-install"];
+    await runNode([cliPath, plain, ...args], cwd);
+    await runNode([cliPath, shared, ...args, "--open-source"], cwd, configuredName);
+    for (const file of files) expect(fs.existsSync(path.join(plain, file))).toBe(false);
+    const read = (file: string) => fs.readFileSync(path.join(shared, file), "utf8");
+    const license = read("LICENSE");
+    expect(license).toContain("MIT License");
+    expect(license).toContain(`Copyright (c) ${new Date().getFullYear()} Example $& Team`);
+    expect(license).toContain("Permission is hereby granted");
+    const guide = read("CONTRIBUTING.md");
+    const { scripts } = readJson(path.join(shared, "package.json")) as { scripts: Record<string, string> };
+    const run = /Run `pnpm ([^`]+)`/.exec(guide)?.[1];
+    expect(run).toBeDefined();
+    expect(scripts[run ?? ""]).toBeTruthy();
+    expect(guide).toContain("`pnpm check`");
+    expect(scripts.check).toBeTruthy();
+    expect(read("SECURITY.md")).toContain("Report a vulnerability");
+    expect(read("SECURITY.md")).toContain("Private vulnerability reporting");
+    const readme = read("README.md");
+    expect(readme).toContain("## Get help with this project");
+    expect(readme).toContain(listing);
+    expect(readme).toContain("free and optional");
+    const original = path.join(plain, "README.md");
+    if (fs.existsSync(original)) expect(fs.readFileSync(original, "utf8")).not.toContain(listing);
+    expect(await commitsIn(shared)).toHaveLength(1);
+    expect((await execFileAsync("git", ["status", "--porcelain"], { cwd: shared })).stdout).toBe("");
+    expect((await execFileAsync("git", ["remote"], { cwd: shared })).stdout).toBe("");
+  }));
+
+  test("--open-source requires a Git name before creating the project", () => withTempDir(async (cwd) => {
+    expect(await runNode([cliPath, "--help"], cwd)).toContain("--open-source");
+    await expect(runNode([cliPath, "no-name", "--open-source", "--no-install"], cwd, { GIT_CONFIG_COUNT: "0" }))
+      .rejects.toThrow("git config");
+    expect(fs.readdirSync(cwd)).toEqual([]);
+  }));
+
+  test("--open-source preserves existing target policies and README content", () => withTempDir(async (cwd) => {
+    const kit = path.join(cwd, "kits", "custom");
+    fs.mkdirSync(kit, { recursive: true });
+    fs.writeFileSync(path.join(kit, "vibestack.json"), "{}");
+    for (const file of files) fs.writeFileSync(path.join(kit, file), "Already supplied");
+    fs.writeFileSync(path.join(kit, "README.md"), "# Custom");
+    await runNode([cliPath, "copy", "--target", "custom", "--open-source", "--no-install"], cwd,
+      { ...configuredName, [TARGETS_DIR_ENV]: path.dirname(kit) });
+    const read = (file: string) => fs.readFileSync(path.join(cwd, "copy", file), "utf8");
+    for (const file of files) expect(read(file)).toBe("Already supplied");
+    expect(read("README.md")).toMatch(/^# Custom\n\n## Get help with this project/);
+    expect(read("README.md")).toContain(listing);
   }));
 
   test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {

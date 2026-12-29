@@ -30,6 +30,7 @@ workflows only at a repository's root, and the next steps say that repository's 
 | `--no-install` | Skip `pnpm install`, `vibestack init`, and `vibestack doctor --install` (which sets up Dafny 4.11, Z3 and Chromium where needed). The next steps it prints list them, with a second `pnpm install` for what `vibestack init` adds to `package.json`, and, where it made the repository, a `git add --all && git commit` of the lockfile and agent files they write, which the project's `.github/workflows/check.yml` installs from |
 | `--dev` / `--no-dev` | Start the project's `dev` script if present or skip it. The default in a terminal is to ask. In the standard scaffold it starts Studio and the app |
 | `--vibestack-version <ver\|path>` | Override a target's pin with a GitHub release, `latest`, a URL, a registry range, a local directory or a tarball |
+| `--open-source` | Add a current-year MIT license using `git config user.name` (required), `CONTRIBUTING.md`, and `SECURITY.md`. Targets and examples keep their existing files. The README links to a [free, optional Slop Cash listing](https://slop.cash/go/vibestack/projects/new). No GitHub repository is created and nothing is published. |
 
 ### Open-set targets and version locking
 
