@@ -892,6 +892,37 @@ describe("project CLI", () => {
     }
   });
 
+  test.concurrent("deploy does not report an uppercase dashboard URL as the deployed app", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-url-"));
+    try {
+      fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "scratch", private: true }));
+      fs.writeFileSync(path.join(root, "alchemy.run.ts"), "export default {};\n");
+      const binDir = path.join(root, "node_modules/.bin");
+      fs.mkdirSync(binDir, { recursive: true });
+      fs.writeFileSync(path.join(binDir, "alchemy"), [
+        "#!/bin/sh",
+        "echo 'deployed https://my-app.example.workers.dev'",
+        "echo 'dashboard https://DASH.CLOUDFLARE.COM/account/workers'",
+        "",
+      ].join("\n"), { mode: 0o755 });
+      const rec = createRecorder();
+      expect(await runCli({
+        argv: ["deploy", "--json"],
+        commands,
+        rootDir: root,
+        cwd: root,
+        io: rec.io,
+      })).toBe(0);
+      expect(parseJson(rec.out())).toMatchObject({
+        ok: true,
+        command: "deploy",
+        data: { url: "https://my-app.example.workers.dev" },
+      });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test.concurrent("emulate and qa delegate to vibestack/emulate and vibestack/qa", async () => {
     const emulateRes = createRecorder();
     expect(await runCli({
