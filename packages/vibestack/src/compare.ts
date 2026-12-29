@@ -466,7 +466,7 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
     }
 
     const unsupported = (why: string): CompareResult => ({ ...base, ok: false, equivalent: false, verdict: "unsupported", summary: `unsupported · ${why}` });
-    if ([customEquiv, customDafnyEquiv].some((predicate) => predicate !== undefined && (!predicate || /[;{}\r\n]|\/\*|\/\//.test(predicate))))
+    if ([customEquiv, customDafnyEquiv].some((predicate) => predicate !== undefined && (!predicate || /[;{}\r\n]|\/\*|\/\//.test(predicate.replace(/"[^"\r\n]*"/g, '""')))))
       return unsupported("a custom relation must be a single expression");
     if ([...models.values()].some((m) => m.opaques.length)) return unsupported("opaque definitions need an independently checked interpretation");
     if (Boolean(modelA.sender) !== Boolean(modelB.sender) || modelA.sender && modelB.sender && modelA.ir.types.shape(modelA.sender) !== modelB.ir.types.shape(modelB.sender))
