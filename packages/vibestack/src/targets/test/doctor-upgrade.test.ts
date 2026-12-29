@@ -986,6 +986,12 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     const help = await runSpecCli(["--help"], root);
     expect(help.code).toBe(0);
     for (const token of ["compare", "mutate", "device", "package", "--only", "--lang"]) expect(help.stdout).toContain(token);
+    expect((await runSpecCli(["package", "--help"], root)).code).toBe(0);
+    for (const literal of ["--help", "--json"]) {
+      const afterDashDash = await runSpecCli(["package", "--", literal], root);
+      expect(afterDashDash.code).toBe(2);
+      expect(afterDashDash.stderr).toContain(`not an existing directory: ${path.join(root, literal)}`);
+    }
   });
 
   it("plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles", async () => {

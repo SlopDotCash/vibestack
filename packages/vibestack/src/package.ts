@@ -437,7 +437,9 @@ export async function runPackage(root: string, opts: RunPackageOptions = {}): Pr
 }
 
 export async function runPackageCommand(argv: readonly string[], cwd = process.cwd()): Promise<number> {
-  if (argv.includes("-h") || argv.includes("--help")) {
+  const separator = argv.indexOf("--");
+  const options = separator >= 0 ? argv.slice(0, separator) : argv;
+  if (options.includes("-h") || options.includes("--help")) {
     console.log(PACKAGE_USAGE);
     return 0;
   }
@@ -446,10 +448,19 @@ export async function runPackageCommand(argv: readonly string[], cwd = process.c
   let owner: string | undefined;
   let target: string | undefined;
   let dir: string | undefined;
+  let positionalOnly = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--") continue;
+    if (arg === "--" && !positionalOnly) { positionalOnly = true; continue; }
+    if (positionalOnly) {
+      if (dir !== undefined) {
+        console.error(`package: unexpected argument ${arg}`);
+        return 2;
+      }
+      dir = arg;
+      continue;
+    }
     if (arg === "--json") { json = true; continue; }
     if (arg === "--dry-run") { dryRun = true; continue; }
     if (arg === "--owner" || arg.startsWith("--owner=")) {
