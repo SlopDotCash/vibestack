@@ -30,7 +30,7 @@ import {
   withoutPreload,
   writeWhole,
 } from "../../memory.ts";
-import { codeOf, defines, expandListHelpers } from "../../parse.ts";
+import { codeOf, defines, expandBuiltins, expandListHelpers } from "../../parse.ts";
 import { isolatedCopies, readVerdict } from "../../prove.ts";
 import { quoteCmdArg, spawnable } from "../../run.ts";
 import { parseStamps } from "../../toolchain.ts";
@@ -505,6 +505,15 @@ describe("parse, prove, review, and units fixes", () => {
     expect(expandListHelpers("xs.every((x) => x > 0)")).toContain("foldl(true, (std_every_0, x) => std_every_0 and ( x > 0))");
     expect(expandListHelpers("xs.every(x => x > 0)")).toContain("foldl(true, (std_every_0, x) => std_every_0 and ( x > 0))");
     expect(expandListHelpers("xs.every(isOk)")).toContain("isOk(std_x_0)");
+  });
+
+  it("expands list helpers and builtins written with spaces around the dot", () => {
+    for (const text of ["xs. every(x => x > 0)", "xs . every (x => x > 0)", "xs.every (x => x > 0)"])
+      expect(expandListHelpers(text)).toContain("foldl(true, (std_every_0, x) => std_every_0 and ( x > 0))");
+    expect(expandListHelpers("xs. includes(1)")).toContain("foldl");
+    expect(expandBuiltins("xs. getOr(1)", "m").text).toContain("xs.std_getOr_m(1)");
+    expect(expandBuiltins("xs . getOr (1)", "m").names).toEqual(["std_getOr_m"]);
+    expect(expandListHelpers("\"xs. every(x => x > 0)\"")).toBe("\"xs. every(x => x > 0)\"");
   });
 
   it("parses Windows CRLF Dafny verdicts and isolates prime/question-mark identifiers", () => {
