@@ -435,6 +435,7 @@ function validateProbeResponse(
   for (const [name, expected] of Object.entries(check.expectedHeaders ?? {})) {
     const actual = headers.get(name);
     if (actual === null) return `missing expected header "${name}"`;
+    if (typeof expected !== "string") expected.lastIndex = 0;
     if (typeof expected === "string" ? !actual.includes(expected) : !expected.test(actual)) {
       return `header "${name}" value "${actual}" did not match ${String(expected)}`;
     }
