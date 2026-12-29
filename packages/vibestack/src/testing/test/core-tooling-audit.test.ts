@@ -486,6 +486,22 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
     expect(plugin.name).toBe("vibestack:vibelang-hmr-guard");
   });
 
+  it("follows a mixed default and named import in the HMR guard dependency scan", () => {
+    const dir = makeTempDir("vibestack-vite-mixed-");
+    const app = path.join(dir, "app.vibe");
+    const leaf = path.join(dir, "leaf.ts");
+    fs.writeFileSync(app, 'import { y } from "./helper";\n');
+    fs.writeFileSync(path.join(dir, "helper.ts"), 'import def, { x } from "./leaf";\nexport const y = def + x;\n');
+    fs.writeFileSync(leaf, "export default 1; export const x = 2;\n");
+    let watchCalls = 0;
+    const fake: any = { name: "vibelang", watchChange: () => { watchCalls++; } };
+    const guard: any = vibelangHmrGuard();
+    guard.configResolved({ plugins: [fake] });
+    guard.configureServer({ moduleGraph: { idToModuleMap: new Map([[app, { file: app, importers: new Set() }]]) } });
+    fake.watchChange(leaf, { event: "change" });
+    expect(watchCalls).toBe(1);
+  });
+
   it("canonicalizes Map/Set injectively, rejects cycles, detects .effect.ts in shelled, and clones Map/Set/Date in prove", () => {
     const mapStr = canonical(new Map([["a", 1]]), "scalar");
     const setStr = canonical(new Set(["a"]), "scalar");
