@@ -502,6 +502,21 @@ function resolveNativeType(
   return { kind: "string" };
 }
 
+function refuseVariantNameCollisions(enumName: string, variants: readonly string[]): void {
+  const seen = new Map<string, string>();
+  for (const variant of variants) {
+    for (const native of [toNativeCamel(variant), toNativePascal(variant)]) {
+      const earlier = seen.get(native);
+      if (earlier !== undefined && earlier !== variant) {
+        throw new Error(
+          `${enumName} variants ${earlier} and ${variant} both become the native name ${toNativeCamel(variant)}/${toNativePascal(variant)} in Swift and Kotlin; rename one`,
+        );
+      }
+      seen.set(native, variant);
+    }
+  }
+}
+
 export function extractNativeModuleSpec(ir: ModuleIR): NativeModuleSpec {
   const pascalName = toNativePascal(ir.name);
   const targetKinds = new Map<string, "enum" | "tagged" | "record">();
@@ -567,6 +582,7 @@ export function extractNativeModuleSpec(ir: ModuleIR): NativeModuleSpec {
     if (resolved.kind === "sum" && !ir.types.tagged(resolved)) {
       emittedNames.add(name);
       const variants = ir.types.fields(resolved).map((f) => f.fieldName);
+      refuseVariantNameCollisions(name, variants);
       enums.push({ name, variants });
       for (const v of variants) variantToEnum.set(v, { enumName: name, variant: v, tagged: false });
     } else if (ir.types.tagged(resolved)) {
@@ -579,6 +595,7 @@ export function extractNativeModuleSpec(ir: ModuleIR): NativeModuleSpec {
         variantToEnum.set(v.fieldName, { enumName: name, variant: v.fieldName, tagged: true });
         return { name: v.fieldName, fields };
       });
+      refuseVariantNameCollisions(name, variants.map((v) => v.name));
       taggedUnions.push({ name, variants });
     } else if (resolved.kind === "rec") {
       registerRecord(name, resolved);
