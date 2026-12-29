@@ -552,19 +552,27 @@ export function comparisonVerdict({ simulation, proof, assumptions }: Pick<Compa
 }
 
 export async function runCompareCommand(args: string[], cwd = process.cwd()): Promise<number> {
-  const json = args.includes("--json");
-  const noProve = args.includes("--no-prove");
-  const noSim = args.includes("--no-sim");
+  let json = false;
+  let noProve = false;
+  let noSim = false;
   let equiv: string | undefined;
   let dafnyEquiv: string | undefined;
   const limits: { samples?: number; steps?: number } = {};
   const positional: string[] = [];
+  const valueAfter = (flag: string, i: number): string => {
+    const next = args[i + 1];
+    if (next === undefined || next.startsWith("--")) throw new Error(`${flag} requires a value`);
+    return next;
+  };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === "--json" || arg === "--no-prove" || arg === "--no-sim") continue;
-    if (arg === "--equiv" && i + 1 < args.length) { equiv = args[++i]; continue; }
+    if (arg === "--") { positional.push(...args.slice(i + 1)); break; }
+    if (arg === "--json") { json = true; continue; }
+    if (arg === "--no-prove") { noProve = true; continue; }
+    if (arg === "--no-sim") { noSim = true; continue; }
+    if (arg === "--equiv") { equiv = valueAfter(arg, i); i++; continue; }
     if (arg.startsWith("--equiv=")) { equiv = arg.slice("--equiv=".length); continue; }
-    if (arg === "--dafny-equiv" && i + 1 < args.length) { dafnyEquiv = args[++i]; continue; }
+    if (arg === "--dafny-equiv") { dafnyEquiv = valueAfter(arg, i); i++; continue; }
     if (arg.startsWith("--dafny-equiv=")) { dafnyEquiv = arg.slice("--dafny-equiv=".length); continue; }
     const limit = simulationLimit(args, i);
     if (limit) { limits[limit.name] = limit.value; i = limit.last; continue; }
