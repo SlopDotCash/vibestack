@@ -1254,6 +1254,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
       "outside.html": "<!doctype html><html><body>outside</body></html>\n",
       "prototype/index.html": '<!doctype html><html><head><title>Home</title></head><body><button data-proto-id="cta">Go</button></body></html>\n',
       "prototype/style.css": "body { margin: 0; }\n",
+      "prototype/evil.svg": '<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/prototypes")</script></svg>\n',
     })
     try fs.symlink(`${root}/outside.html`, `${root}/prototype/escape.html`)
     try fs.symlink(`${root}/spec`, `${root}/prototype/linked`)
@@ -1271,6 +1272,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     ]
     const served = try get(`/prototypes/${token}/0/index.html`)
     const csp = served.headers["content-security-policy"] ?? ""
+    const svgCsp = (try get(`/prototypes/${token}/0/evil.svg`)).headers["content-security-policy"] ?? ""
     const nullOriginProto = (try get(`/prototypes/${token}/0/index.html`, { origin: "null" })).status
     const foreignRefererProto = (try get(`/prototypes/${token}/0/index.html`, { referer: "https://evil.example/attack" })).status
     const nullOriginApi = [
@@ -1300,7 +1302,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
 
     try check(() => assert.deepStrictEqual({
       tokenChecks,
-      served: [served.status, csp.includes("sandbox allow-scripts allow-forms"), csp.includes("frame-ancestors 'self'"), served.headers["x-content-type-options"]],
+      served: [served.status, csp.includes("sandbox allow-scripts allow-forms"), csp.includes("frame-ancestors 'self'"), served.headers["x-content-type-options"], svgCsp.includes("sandbox")],
       originChecks: [nullOriginProto, foreignRefererProto],
       nullOriginApi,
       blockedPaths,
@@ -1309,7 +1311,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
       malformed: [malformedGet.status, Boolean(malformedGet.body.notesError), malformedGet.body.notes, malformedPost, malformedPreserved],
     }, {
       tokenChecks: [true, 403, 403, 403],
-      served: [200, true, true, "nosniff"],
+      served: [200, true, true, "nosniff", true],
       originChecks: [200, 403],
       nullOriginApi: [403, 403, 403],
       blockedPaths: [404, 404, 400, 400, 403, 403],
