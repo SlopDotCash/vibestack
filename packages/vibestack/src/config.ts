@@ -1041,7 +1041,7 @@ export function parsePnpmWorkspacePackages(yamlText: string): string[] | undefin
     }
 
     if (!line.trim()) continue;
-    if (/^\S/.test(line)) break;
+    if (/^\S/.test(line) && !/^-\s/.test(line) && line !== "-") break;
     const trimmed = line.trim();
     if (trimmed.startsWith("[")) {
       inFlow = true;
