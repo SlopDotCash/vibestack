@@ -473,6 +473,24 @@ describe("alchemy.ts hardening and shared Worker helpers", () => {
     expect(await constantTimeTokenEqual("secret-token", "secret-tokeN")).toBe(false);
     expect(await constantTimeTokenEqual("", "")).toBe(false);
   });
+
+  it("deleteMany works when destructured off the R2 client", async () => {
+    const deleted: string[] = [];
+    const client = createR2BucketClient({
+      kind: "api",
+      accountId: "acct",
+      bucket: "demo",
+      apiToken: "token",
+      fetch: (input: string | URL | Request, init?: RequestInit) => {
+        deleted.push(`${init?.method ?? "GET"} ${String(input)}`);
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
+    });
+    const { deleteMany } = client;
+    await deleteMany(["a.txt", "b.txt"]);
+    expect(deleted).toHaveLength(2);
+    expect(deleted.every((entry) => entry.startsWith("DELETE "))).toBe(true);
+  });
 });
 
 describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes", () => {
