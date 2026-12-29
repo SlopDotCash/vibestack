@@ -531,18 +531,19 @@ interface ProjectionOutput {
   projectionLabel: string;
 }
 
-/** Whether the match at `at` sits inside a `not(…)` in `expr`, so it says the opposite of what it names. */
+/** Whether the match at `at` sits inside an odd number of `not(…)` in `expr`, so it says the opposite of what it names. */
 function negatedAt(expr: string, at: number): boolean {
+  let negations = 0;
   for (const m of expr.matchAll(/\bnot\s*\(/g)) {
     const open = m.index + m[0].length - 1;
     if (open >= at) continue;
     let depth = 0;
     for (let i = open; i < expr.length; i++) {
       if (expr[i] === "(") depth++;
-      else if (expr[i] === ")" && --depth === 0) { if (at < i) return true; break; }
+      else if (expr[i] === ")" && --depth === 0) { if (at < i) negations++; break; }
     }
   }
-  return false;
+  return negations % 2 === 1;
 }
 
 function collectGoals(

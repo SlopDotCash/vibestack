@@ -81,6 +81,22 @@ describe("state graph goals", () => {
     expect(graph.nodes.find((n) => n.id === "Queued")?.goal).toBeUndefined();
     expect(graph.goals.map((g) => g.name)).toEqual(["sometimesNotDone"]);
   });
+
+  it("pins a doubly negated sometimes goal on the state it names", () => {
+    const text = [
+      "# Job", "", "## Domain", "", "### A job", "", "```rules",
+      "Choice Status is one of Queued or Done.",
+      "Kind Job means { status of Status }.",
+      "Value initial of Job equals { status set to Queued }.",
+      "Compute finish(s of Job) returning Job using { copy of s, status set to Done }.",
+      "```", "", "### A job can be done", "", "```rules",
+      "Check sometimesDone(s of Job) when not(not(s.status is Done)).",
+      "```", "",
+    ].join("\n");
+    const graph = graphOfSpec("job.md", "spec", text);
+    expect(graph.nodes.find((n) => n.id === "Done")?.goal).toBe("A job can be done");
+    expect(graph.nodes.find((n) => n.id === "Queued")?.goal).toBeUndefined();
+  });
 });
 
 describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the app")', () => {
