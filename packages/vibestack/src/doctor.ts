@@ -274,6 +274,10 @@ type Manifest = Partial<Record<"dependencies" | "devDependencies" | "optionalDep
   pnpm?: { overrides?: Record<string, string> };
 };
 
+/** The string-valued entries of a manifest block; a malformed block (array, string, non-string values) contributes none. */
+const stringEntries = (block: unknown): [string, string][] =>
+  isRecord(block) ? Object.entries(block).filter((entry): entry is [string, string] => typeof entry[1] === "string") : [];
+
 /**
  * What in the project's package.json files replaces a part of the stack, or depends on an older major version of one:
  * a dependency, an optional one or one under an `npm:` alias; a peer, which the project must bring at that version; and
@@ -302,10 +306,14 @@ export function stackProblems(root: string): string[] {
   const manifests = ["package.json", ...workspaceMemberDirs(root).map((dir) => path.join(dir, "package.json"))];
   return [...new Set(manifests.filter((file) => fs.existsSync(path.join(root, file))).flatMap((file) => {
     let manifest: Manifest;
-    try { manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as Manifest; } catch { return []; }
-    const dependencies = [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {}), ...Object.entries(manifest.optionalDependencies ?? {})]
+    try {
+      const parsed: unknown = JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+      if (!isRecord(parsed)) return [];
+      manifest = parsed as Manifest;
+    } catch { return []; }
+    const dependencies = [...stringEntries(manifest.dependencies), ...stringEntries(manifest.devDependencies), ...stringEntries(manifest.optionalDependencies)]
       .map(([name, range]) => { const version = versionOf(name, range); return [name, realName(name, version ?? range), version] as const; });
-    const peers = Object.entries(manifest.peerDependencies ?? {}).filter(([name]) => !manifest.peerDependenciesMeta?.[name]?.optional);
+    const peers = stringEntries(manifest.peerDependencies).filter(([name]) => !(isRecord(manifest.peerDependenciesMeta) && isRecord(manifest.peerDependenciesMeta[name]) && manifest.peerDependenciesMeta[name].optional));
     return [
       ...[...new Map(dependencies.map(([name, real]) => [name, real])).entries()].flatMap(([name, real]) => REPLACED.filter((part) => part.name.test(real)).map(({ by }) => `${file} depends on ${shown(name, real)}: ${by}`)),
       ...dependencies.flatMap(([name, real, version]) => tooOld(real, version) ? [`${file} depends on ${shown(name, real)} ${version}: the stack uses version ${MAJORS[real]}`] : []),
@@ -314,8 +322,8 @@ export function stackProblems(root: string): string[] {
         const real = version === undefined ? name : realName(name, version);
         return tooOld(real, version) ? [`${file} asks for ${shown(name, real)} ${version} as a peer: the stack uses version ${MAJORS[real]}`] : [];
       }),
-      ...(file === "package.json" ? [...forced("package.json pnpm.overrides", Object.entries(manifest.pnpm?.overrides ?? {})), ...forced("package.json resolutions", Object.entries(manifest.resolutions ?? {}))] : []),
-      ...Object.entries(manifest.scripts ?? {}).filter(([, script]) => OTHER_DEPLOY.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
+      ...(file === "package.json" ? [...forced("package.json pnpm.overrides", stringEntries(isRecord(manifest.pnpm) ? manifest.pnpm.overrides : undefined)), ...forced("package.json resolutions", stringEntries(manifest.resolutions))] : []),
+      ...stringEntries(manifest.scripts).filter(([, script]) => OTHER_DEPLOY.test(script)).map(([name]) => `${file} script ${name} deploys without Alchemy`),
     ];
   }).concat(forced("pnpm-workspace.yaml overrides", workspaceOverrides(workspace))))];
 }
