@@ -160,7 +160,7 @@ export function gradleTarget(root: string, file: string) {
     if (settings || (!module && (dir === root || has(dir, "gradlew") || has(dir, "gradlew.bat")))) {
       if (module && !parseGradleModules(dir).includes(module)) return;
       const script = fs.readFileSync(path.join(moduleDir, build), "utf8");
-      const { code } = jvmSource(script);
+      const { code } = jvmSource(script, build.endsWith(".kts"));
       const applied = (index: number) => code[index] !== " " && !/^[^\n;}]*\bapply\b\s*\(?\s*false\b/.test(code.slice(index));
       let android = [...script.matchAll(/\b(?:id\s*\(?|apply\s*\(?\s*plugin\s*[:=])\s*["']com\.android\.(?:application|library)["']/g)]
         .some(({ index }) => applied(index));

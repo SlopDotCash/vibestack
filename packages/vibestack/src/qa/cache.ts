@@ -1571,7 +1571,7 @@ function collectStoryConfigAndLock(
     const configFiles = [...configSet].sort();
     for (const file of configFiles) {
       if (gradleProjects.size && /(?:^|\/)build\.gradle(?:\.kts)?$/.test(file) && gradleProjects.has(path.dirname(path.join(root, file)))) {
-        const { code } = jvmSource(fs.readFileSync(path.join(root, file), "utf8"));
+        const { code } = jvmSource(fs.readFileSync(path.join(root, file), "utf8"), file.endsWith(".kts"));
         if (/\b(?:sourceSets|srcDirs?|setSrcDirs)\b/.test(code)) configIssue ??= "cannot safely track custom source sets in " + file;
       }
       parts.push(`\0CONFIG\0${file}\0${fileDigestMemo(root, path.join(root, file), memo)}`);
