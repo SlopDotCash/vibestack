@@ -287,6 +287,13 @@ describe("project", () => {
     expect(route("pnpm", ["exec", "vibestack", "worktrees", "add", "fix", "--purpose", "x"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["exec", "vibestack", "clean", "--apply"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["exec", "vibestack", "check"], needs)).toMatchObject({ where: "remote" });
+    // Only vibestack/spec in program position manages this machine: the same
+    // words as another program's arguments are that program's business.
+    expect(route("vsr", ["echo", "vibestack", "remote"], needs)).toMatchObject({ where: "remote", script: "echo" });
+    expect(route("pnpm", ["exec", "grep", "spec", "clean"], needs)).toMatchObject({ where: "remote", script: "grep" });
+    expect(route("pnpm", ["run", "vibestack", "remote"], needs)).toMatchObject({ where: "remote", script: "vibestack" });
+    expect(route("vsr", ["env", "FOO=1", "vibestack", "remote", "status"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["dlx", "vibestack@latest", "remote", "status"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["cli", "device", "--port", "5174"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["--filter", "cli", "run", "cli", "device"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["cli", "status"], needs)).toEqual({ where: "remote", argv: ["pnpm", "cli", "status"], script: "cli" });
