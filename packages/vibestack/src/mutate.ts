@@ -95,12 +95,16 @@ function flatAnd(e: Json): Json[] {
   return cur ? [cur] : [];
 }
 
-/** Skip strings and line comments while tracking bracket depth to split top-level expressions in `.qnt`. */
+/** Skip strings and comments while tracking bracket depth to split top-level expressions in `.qnt`. */
 function scanNext(src: string, i: number): number {
   const ch = src[i];
   if (ch === "/" && src[i + 1] === "/") {
     const nl = src.indexOf("\n", i + 2);
     return nl < 0 ? src.length : nl;
+  }
+  if (ch === "/" && src[i + 1] === "*") {
+    const close = src.indexOf("*/", i + 2);
+    return close < 0 ? src.length : close + 2;
   }
   if (ch === '"') {
     for (let j = i + 1; j < src.length; j++) {
@@ -224,18 +228,23 @@ function extractConjunctSpans(qnt: string, span: { start: number; end: number })
 
   // Form 1: `and { c0, c1, ... }`
   const andBlock = /^and\s*\{/.exec(qnt.slice(start, end));
-  if (andBlock && qnt[end - 1] === "}") {
-    return splitTopLevelSpans(qnt, start + andBlock[0].length, end - 1, (i) => (qnt[i] === "," ? 1 : 0));
-  }
-
-  // Form 2: `c0 and c1 and ...`
-  return splitTopLevelSpans(qnt, start, end, (i) => (
-    qnt.startsWith("and", i)
-    && (i === start || !/\w/.test(qnt[i - 1]))
-    && (i + 3 >= end || !/\w/.test(qnt[i + 3]))
-      ? 3
-      : 0
-  ));
+  const pieces = andBlock && qnt[end - 1] === "}"
+    ? splitTopLevelSpans(qnt, start + andBlock[0].length, end - 1, (i) => (qnt[i] === "," ? 1 : 0))
+    // Form 2: `c0 and c1 and ...`
+    : splitTopLevelSpans(qnt, start, end, (i) => (
+      qnt.startsWith("and", i)
+      && (i === start || !/\w/.test(qnt[i - 1]))
+      && (i + 3 >= end || !/\w/.test(qnt[i + 3]))
+        ? 3
+        : 0
+    ));
+  // A grouped conjunct, `(c0 and c1)` or a nested `and { ... }`, is its conjuncts, as the IR counts them;
+  // a group holding one conjunct, `(a or b)`, stays whole.
+  return pieces.flatMap((piece) => {
+    if (!piece.text.startsWith("(") && !/^and\s*\{/.test(piece.text)) return [piece];
+    const inner = extractConjunctSpans(qnt, piece);
+    return inner.length > 1 ? inner : [piece];
+  });
 }
 
 async function runWithConcurrency<T, R>(items: readonly T[], limit: number, worker: (item: T) => Promise<R>): Promise<R[]> {
@@ -370,7 +379,9 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
       const bodySpan = findDefBodySpan(spec.qnt, defName);
       if (!bodySpan) return;
       const spans = extractConjunctSpans(spec.qnt, bodySpan);
-      if (spans.length < 2) return;
+      // The text must split into the conjuncts the IR has; anything else would drop several at once,
+      // or part of one, and the verdict could not be read per conjunct.
+      if (spans.length !== irConjuncts.length) return;
       targets.push({ def: defName, kind, spans });
     };
 
