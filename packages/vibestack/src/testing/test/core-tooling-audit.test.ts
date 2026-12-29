@@ -22,7 +22,7 @@ import { installDafnyArchive } from "../../doctor.ts";
 import { machineRules, vibestackConfig, withWorkspaceBarrels } from "../../eslint.ts";
 import { explored, isFreshDist } from "../../explore.ts";
 import { prove } from "../../machine.ts";
-import { findSecrets, redactPayload, redactStringSecrets, redactUrl } from "../../redact.ts";
+import { findSecrets, redactHeaders, redactPayload, redactStringSecrets, redactUrl } from "../../redact.ts";
 import remoteCache, { resolvePrefix } from "../../remote-cache.ts";
 import { treeSnapshot } from "../../targets/test/_helpers.ts";
 import { upgradeProject, MANIFEST_PATH } from "../../upgrade.ts";
@@ -71,6 +71,22 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(scrubbed.callback_url).not.toContain("tok_secret_12345");
     expect(scrubbed.note).not.toContain("sk_live_9876543210");
     expect(findSecrets(payload).length).toBeGreaterThanOrEqual(2);
+    expect(findSecrets(scrubbed)).toEqual([]);
+  });
+
+  it("redacts session identifiers and one-time codes by name", () => {
+    const payload = { sessionId: "sess-secret-1", session_id: "sess-secret-2", otp: "123456", totp: "999888", sessionCount: 3 };
+    const scrubbed = redactPayload(payload);
+    expect(scrubbed.sessionId).toBe("[REDACTED]");
+    expect(scrubbed.session_id).toBe("[REDACTED]");
+    expect(scrubbed.otp).toBe("[REDACTED]");
+    expect(scrubbed.totp).toBe("[REDACTED]");
+    expect(scrubbed.sessionCount).toBe(3);
+    expect(redactUrl("https://x.test/cb?session_id=sess-secret-3&otp=123456&ok=1")).not.toContain("sess-secret-3");
+    expect(redactUrl("https://x.test/cb?session_id=sess-secret-3&otp=123456&ok=1")).not.toContain("123456");
+    expect(redactHeaders({ "x-session-id": "sess-secret-4" })["x-session-id"]).toBe("[REDACTED]");
+    expect(redactStringSecrets("GET /cb?sessionId=sess-secret-5&otp=123456 HTTP/1.1")).not.toContain("sess-secret-5");
+    expect(findSecrets(payload).length).toBeGreaterThanOrEqual(4);
     expect(findSecrets(scrubbed)).toEqual([]);
   });
 
