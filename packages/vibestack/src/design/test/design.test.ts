@@ -62,6 +62,18 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   expect(() => parseTokens({ ...tokens, text: { body: "20" } })).toThrow("text.body: expected a length in rem or px")
   expect(() => parseTokens({ ...tokens, keyframes: { blink: "opacity:0" } })).toThrow("keyframes.blink: expected keyframe stops")
   expect(() => parseTokens({ ...tokens, text: { ...tokens.text, primary: "1rem" } })).toThrow("text.primary: also a color")
+  // A free-text token is one declaration's value: it may not end that declaration and write rules of its own,
+  // nor open a comment that swallows the rest of the generated CSS. A quoted ; or { is part of the value.
+  for (const [group, name, value] of [
+    ["shadow", "pop", "none; } body { display: none } /*"],
+    ["font", "display", "x; } body { display: none } /*"],
+    ["gradient", "sky", "red; } body { display: none } /*"],
+    ["animate", "blink", "blink 1s; } body { display: none } /*"],
+    ["shadow", "pop", "0 1px 2px rgb(0 0 0 / 0.2) /*"],
+  ] as const) {
+    expect(() => parseTokens({ ...tokens, [group]: { ...tokens[group], [name]: value } }), `${group}.${name}`).toThrow(`${group}.${name}: expected a CSS value`)
+  }
+  expect(parseTokens({ ...tokens, gradient: { sky: 'url("data:image/svg+xml;utf8,<svg>{}</svg>")' } }).gradient.sky).toContain("data:image")
 })
 
 test("a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one", () => {
@@ -93,7 +105,7 @@ test("a font size may carry its line height and letter spacing; weights, line he
     ["focus.width", {}, "focus.width: expected a length in rem or px, got {}"],
     ["focus.offset", {}, "focus.offset: expected a length in rem or px, got {}"],
     ["weight.a", {}, "weight.a: expected a font weight from 1 to 1000, got {}"],
-    ["shadow.a", {}, "shadow.a: expected a value, got {}"],
+    ["shadow.a", {}, "shadow.a: expected a CSS value with no ;, {, } or /* outside quotes, got {}"],
     ["rounded.a", {}, "rounded.a: expected a length in rem or px, got {}"],
     // So is one nested where no group is, whose leaves are only empty objects.
     ["shadow.a", { b: {} }, "unknown token path: shadow.a.b"],
