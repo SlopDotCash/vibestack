@@ -4,7 +4,9 @@
 import { useRef, useSyncExternalStore } from "react";
 import { enabled as allowed, type Event as SessionEvent, type Session } from "../../gen/index.ts";
 import { enabled, step, type Event as Edit, type Outline, type Rule, type Story } from "../../gen/outline.ts";
-import { bodyOf, itemsOf, nodeId, nodesOfOutline, specOrder, textBody, textOf, type Item } from "../markdown.ts";
+import { bodyOf, itemsOf, nodeId, nodesOfOutline, quoteBody, specOrder, stripQuote, textBody, textOf, type Item } from "../markdown.ts";
+
+export { quoteBody, stripQuote };
 import type { Result } from "../../../vibestack/src/pipeline.ts";
 import type { Decision, Reading, Submission } from "../proposal.ts";
 import type { DeviceView } from "../device.ts";
@@ -578,24 +580,6 @@ export function toggleTheme() {
   redraw();
 }
 
-/** Strip leading Markdown blockquote `> ` markers from a story narrative for clean inline editing. */
-export function stripQuote(body: string): string {
-  const trimmed = body.trim();
-  if (!trimmed) return "";
-  const lines = trimmed.split("\n");
-  if (lines.every((l) => !l.trim() || /^\s*>/.test(l))) {
-    return lines.map((l) => l.replace(/^\s*>\s?/, "")).join("\n").trim();
-  }
-  return trimmed;
-}
-
-/** Format a story narrative as a Markdown blockquote; empty text becomes a blank line. */
-export function quoteBody(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return "\n";
-  const quoted = trimmed.split("\n").map((l) => (l.trim() ? (l.trimStart().startsWith(">") ? l.trimStart() : `> ${l}`) : ">")).join("\n");
-  return `\n${quoted}\n\n`;
-}
 
 // --- the working copy ------------------------------------------------------------------------------------------
 

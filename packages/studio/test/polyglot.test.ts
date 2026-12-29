@@ -10,6 +10,7 @@ import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/devic
 import { Simulator, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
+import { quoteBody, stripQuote } from "../src/markdown.ts";
 import {
   appScript,
   buildCommand,
@@ -61,6 +62,13 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe("story narrative quoting", () => {
+  it("round-trips a narrative line that itself starts with a blockquote marker", () => {
+    const text = "She said:\n> keep this quoted\n>> and this nested";
+    expect(stripQuote(quoteBody(text))).toBe(text);
+  });
 });
 
 describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the app")', () => {
