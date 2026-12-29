@@ -186,8 +186,12 @@ export async function harvest(paths: DepotPaths, worktree: string, store: Depot[
       const mine = statOf(from);
       const held = mine && have.has(name) ? statOf(path.join(to, name)) : null;
       if (!mine || (held ? Math.floor(mine.mtimeMs) <= Math.floor(held.mtimeMs) || (mine.dev === held.dev && mine.ino === held.ino) : now - mine.mtimeMs > SPEC_KEEP_MS)) continue;
-      if (held && store === "copied" && mine.size === held.size) giveTimes(path.join(to, name), mine);
-      else if (place(from, path.join(to, name), { store, replace: held !== null }) && mine.size !== held?.size) made.push(name);
+      // A copied entry remade at the same size is the pool's own only when the bytes agree; otherwise the
+      // pool would keep the old bytes and, its times refreshed, never take the new ones.
+      const sameBytes = held !== null && store === "copied" && mine.size === held.size
+        && fs.readFileSync(from).equals(fs.readFileSync(path.join(to, name)));
+      if (sameBytes) giveTimes(path.join(to, name), mine);
+      else if (place(from, path.join(to, name), { store, replace: held !== null }) && (mine.size !== held?.size || store === "copied")) made.push(name);
     }
     fresh.push(...made.map((name) => `${slug}/${name}`));
     const format = sharing && made.length > 0 ? writtenFormat(to, made) : null;
