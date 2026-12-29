@@ -505,7 +505,7 @@ function readNotesStrict(realRoot: string): PrototypeNote[] {
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(realNotes, "utf8"));
+    parsed = JSON.parse(fs.readFileSync(realNotes, "utf8").replace(/^\uFEFF/, ""));
   } catch {
     throw new PrototypeError(409, "prototype/.notes.json is not valid JSON");
   }

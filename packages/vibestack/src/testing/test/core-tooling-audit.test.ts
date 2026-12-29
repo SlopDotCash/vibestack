@@ -22,6 +22,7 @@ import { installDafnyArchive } from "../../doctor.ts";
 import { machineRules, vibestackConfig, withWorkspaceBarrels } from "../../eslint.ts";
 import { explored, isFreshDist } from "../../explore.ts";
 import { prove } from "../../machine.ts";
+import { pendingNotes } from "../../prototype-notes.ts";
 import { findSecrets, redactPayload, redactStringSecrets, redactUrl } from "../../redact.ts";
 import remoteCache, { resolvePrefix } from "../../remote-cache.ts";
 import { treeSnapshot } from "../../targets/test/_helpers.ts";
@@ -627,5 +628,13 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
       "dist/index.html": "<html></html>\n",
     });
     expect(isFreshDist(root)).toBe(false);
+  });
+
+  it("reads prototype notes past a UTF-8 BOM", () => {
+    const root = makeTempDir("vibestack-notes-");
+    writeTree(root, {
+      "prototype/.notes.json": "\ufeff" + JSON.stringify({ v: 1, notes: [{ file: "index.html", note: "make it blue" }] }),
+    });
+    expect(pendingNotes(root)).toEqual({ notes: ["index.html: make it blue"] });
   });
 });
