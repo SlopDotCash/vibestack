@@ -1530,6 +1530,9 @@ describe("emulate/twins", () => {
     expect(() => parseWebsiteTwinCatalog({ version: 2, sites: [inbox] })).toThrow("version 1");
     expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [] })).toThrow("non-empty");
     expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [inbox, inbox] })).toThrow("unique site");
+    expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [inbox, { ...archive, path: inbox.path }] })).toThrow("unique route");
+    expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [inbox, { ...archive, apiPath: inbox.apiPath }] })).toThrow("unique route");
+    expect(() => parseWebsiteTwinCatalog({ version: 1, sites: [inbox, { ...archive, path: `${inbox.apiPath}/state` }] })).toThrow("unique route");
     for (const override of [
       { readOnly: "false" }, { readOnly: null }, { readOnly: 1 },
       { search: null }, { search: "q" }, { search: {} }, { search: { field: "q" } },
