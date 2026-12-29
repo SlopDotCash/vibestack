@@ -804,14 +804,11 @@ function resolveWorkspaceInput(specifier: string): string | undefined {
   }
 }
 
-function pageIsFresh(studio: string): boolean {
-  const built = fs.statSync(path.join(PUBLIC, "index.html"), { throwIfNoEntry: false })?.mtimeMs ?? 0;
-  if (built <= 0) return false;
-  const newest = (dir: string): number => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) => e.name === "node_modules" ? n
-    : Math.max(n, e.isDirectory() ? newest(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).mtimeMs), 0);
+/** Everything the built page is bundled from, so a change to any of it rebuilds the page. */
+export function pageInputs(studio: string): string[] {
   const uiEntry = resolveWorkspaceInput("@repo/ui");
   const tokensEntry = resolveWorkspaceInput("@repo/design-system/tokens.json");
-  const inputs = [
+  return [
     path.join(studio, "src", "page"),
     path.join(studio, "src", "markdown.ts"),
     path.join(studio, "src", "doc.ts"),
@@ -826,11 +823,21 @@ function pageIsFresh(studio: string): boolean {
     path.join(studio, "vite.config.ts"),
     path.join(studio, "pack-page.ts"),
     path.join(TOOLS, "scan.ts"),
+    // The page bundles formal-rules (page/text.tsx), which in turn reads formal-english.
+    path.join(TOOLS, "formal-rules.ts"),
+    path.join(TOOLS, "formal-english.ts"),
     path.join(TOOLS, "design"),
     ...(uiEntry ? [path.dirname(uiEntry), path.resolve(path.dirname(uiEntry), "..", "styles.css")] : []),
     ...(tokensEntry ? [tokensEntry] : []),
   ].filter((f) => fs.existsSync(f));
-  return inputs.every((f) => (fs.statSync(f).isDirectory() ? newest(f) : fs.statSync(f).mtimeMs) <= built);
+}
+
+function pageIsFresh(studio: string): boolean {
+  const built = fs.statSync(path.join(PUBLIC, "index.html"), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  if (built <= 0) return false;
+  const newest = (dir: string): number => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) => e.name === "node_modules" ? n
+    : Math.max(n, e.isDirectory() ? newest(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).mtimeMs), 0);
+  return pageInputs(studio).every((f) => (fs.statSync(f).isDirectory() ? newest(f) : fs.statSync(f).mtimeMs) <= built);
 }
 
 function pidAlive(pid: number): boolean {
