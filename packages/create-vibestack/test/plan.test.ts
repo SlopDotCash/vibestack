@@ -101,6 +101,7 @@ describe("plan.ts flag resolution", () => {
       [["app", "--target", "evm", "--lang", "ts"], "incompatible"],
       [["app", "--mode", "typescript", "--lang", "solidity"], "conflicts"],
       [["app", "--example", "order", "--target", "evm"], "--example cannot be combined"],
+      [["app", "--example", "order", "--mode", "specs-only"], "--example cannot be combined"],
       [["app", "--target", "ts-api", "--with", "capacitor"], "requires a web UI target"],
       [["app", "--target", "specs-only", "--with", "alchemy"], "incompatible with --target specs-only"],
       [["app", "--target", "everything-dev", "--runtime", "plain"], "--runtime plain"],
@@ -188,7 +189,7 @@ describe("plan.ts flag resolution", () => {
     const comboErr = parseArgs(["app", "--target", "my-custom", "--example", "order"], CWD, VERSION, { targetsRoot });
     expect(comboErr).toEqual({
       kind: "error",
-      message: "--example cannot be combined with --target, --lang, --runtime, --with, or --without.",
+      message: "--example cannot be combined with --target, --lang, --mode, --runtime, --with, or --without.",
     });
 
     const unknownErr = parseArgs(["app", "--target", "does-not-exist"], CWD, VERSION, { targetsRoot });
