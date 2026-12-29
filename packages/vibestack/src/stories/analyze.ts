@@ -360,7 +360,17 @@ function readMeta(ts: typeof TS, checker: TS.TypeChecker, file: TS.SourceFile): 
 function readManual(ts: typeof TS, built: TS.Program, file: string): Manual {
   const source = built.getSourceFile(file) ?? ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   const main = record(literal(ts, source.statements.find(ts.isExportAssignment)?.expression));
-  const names = source.statements.flatMap((s) => (!exported(ts, s) ? [] : ts.isVariableStatement(s) ? s.declarationList.declarations.map((d) => d.name.getText()) : ts.isFunctionDeclaration(s) && s.name ? [s.name.text] : []));
+  const bound = (name: TS.BindingName): string[] => ts.isIdentifier(name) ? [name.text] : name.elements.flatMap((el) => ts.isBindingElement(el) ? bound(el.name) : []);
+  const names = source.statements.flatMap((s) => {
+    // An export list names its stories by their exported name; a type-only export is no story.
+    if (ts.isExportDeclaration(s))
+      return s.isTypeOnly || !s.exportClause || !ts.isNamedExports(s.exportClause) ? [] : s.exportClause.elements.filter((el) => !el.isTypeOnly).map((el) => el.name.text);
+    if (!exported(ts, s)) return [];
+    if (ts.isVariableStatement(s)) return s.declarationList.declarations.flatMap((d) => bound(d.name));
+    // A default-exported function is the meta, however it is named, not a story of that name.
+    if (ts.isFunctionDeclaration(s) && s.name && !ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) return [s.name.text];
+    return [];
+  });
   return { file, id: typeof main.id === "string" ? main.id : undefined, title: typeof main.title === "string" ? main.title : undefined, exports: names };
 }
 
