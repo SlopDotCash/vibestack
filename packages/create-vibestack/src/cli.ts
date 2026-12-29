@@ -92,11 +92,21 @@ type Repository =
   | { readonly kind: "enclosing"; readonly root: string }
   | { readonly kind: "none" };
 
+/** The environment for git on the new project: a hook's or CI's GIT_* variables name the caller's repository, not this one. */
+function gitEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"]) {
+    delete env[name];
+  }
+  return env;
+}
+
 function initRepository(targetDir: string): Repository {
-  const enclosing = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const env = gitEnv();
+  const enclosing = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   if (enclosing.error) return { kind: "none" };
   if (enclosing.status === 0) return { kind: "enclosing", root: enclosing.stdout.trim() };
-  return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status === 0 ? { kind: "made" } : { kind: "none" };
+  return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, env, stdio: "ignore" }).status === 0 ? { kind: "made" } : { kind: "none" };
 }
 
 function enclosingRepositoryCi(targetDir: string, repository: Repository, hasNodeManifest: boolean, install: string | undefined): readonly string[] {
@@ -111,7 +121,8 @@ function enclosingRepositoryCi(targetDir: string, repository: Repository, hasNod
 }
 
 function commitProject(targetDir: string, projectName: string): void {
-  const git = (args: readonly string[]) => spawnSync("git", args, { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
+  const env = gitEnv();
+  const git = (args: readonly string[]) => spawnSync("git", args, { cwd: targetDir, env, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
   const failed = [["add", "--all"], ["commit", "--quiet", "--message", `Create ${projectName} with create-vibestack`]]
     .map((args) => git(args))
     .find((result) => result.status !== 0);

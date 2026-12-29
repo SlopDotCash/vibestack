@@ -414,6 +414,29 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(no.out + endOfInput.out).not.toContain("Running pnpm dev");
   });
 
+  test.skipIf(process.platform === "win32")("ignores inherited GIT_* repository variables when making the project's own repository and first commit", () => withTempDir(async (cwd) => {
+    const other = path.join(cwd, "other");
+    fs.mkdirSync(other);
+    await execFileAsync("git", ["init", "--quiet"], { cwd: other, env: { ...process.env, ...gitIdentity } });
+    const foreignIndex = path.join(cwd, "foreign-index");
+    const out = await runNode([cliPath, "hooked-app", "--target", "specs-only", "--no-install"], cwd, {
+      GIT_DIR: path.join(other, ".git"),
+      GIT_WORK_TREE: other,
+      GIT_INDEX_FILE: foreignIndex,
+      GIT_OBJECT_DIRECTORY: path.join(other, ".git", "objects"),
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: path.join(other, ".git", "objects"),
+      GIT_COMMON_DIR: path.join(other, ".git"),
+      GIT_NAMESPACE: "foreign",
+      GIT_PREFIX: "foreign/",
+    });
+    const target = path.join(cwd, "hooked-app");
+    expect(out).not.toContain("inside the git repository");
+    expect(fs.existsSync(path.join(target, ".git"))).toBe(true);
+    expect(await commitsIn(target)).toEqual(["Create hooked-app with create-vibestack"]);
+    expect(fs.existsSync(foreignIndex)).toBe(false);
+    await expect(execFileAsync("git", ["log", "--format=%s"], { cwd: other, encoding: "utf8", env: { ...process.env, ...gitIdentity } })).rejects.toThrow();
+  }));
+
   test("help documents that default scaffolding runs install, init, and doctor", async () => {
     const out = await runNode([cliPath, "--help"]);
     expect(out).toContain("Skip pnpm install, init, and doctor --install");
