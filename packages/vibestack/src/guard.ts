@@ -289,6 +289,36 @@ const takesValue = (option: string, { values, letters }: Wrapper) => {
   return first !== -1 && first === option.length - 2;
 };
 
+
+/** The words `env -S` splits its string into: whitespace separates, quotes group, a backslash escapes the next character (`\_` is a space). */
+function splitEnvString(text: string): string[] {
+  const words: string[] = [];
+  let word = "", started = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === "\\") { const next = text[++i]; if (next !== undefined) { word += next === "_" ? " " : next; started = true; } }
+    else if (c === "'" || c === '"') {
+      started = true;
+      for (i++; i < text.length && text[i] !== c; i++) { if (c === '"' && text[i] === "\\" && i + 1 < text.length) i++; word += text[i]; }
+    } else if (/\s/.test(c)) { if (started) { words.push(word); word = ""; started = false; } }
+    else { word += c; started = true; }
+  }
+  if (started) words.push(word);
+  return words;
+}
+
+/** The split string an `env` option word carries (`-S`, `-iS`, `-Scp x`, `--split-string=cp x`), and whether the next word is its value. */
+function envSplit(word: string): { attached?: string } | undefined {
+  if (word === "--split-string") return {};
+  if (word.startsWith("--split-string=")) return { attached: word.slice("--split-string=".length) };
+  if (!/^-[^-]/.test(word)) return undefined;
+  const letters = word.slice(1);
+  const at = [...letters].findIndex((letter) => "uCS".includes(letter));
+  if (at === -1 || letters[at] !== "S") return undefined;
+  const attached = letters.slice(at + 1);
+  return attached ? { attached } : {};
+}
+
 /** A word that names a shell function being defined (`f()`, `f(){`), and one that may follow `function`. */
 const FUNCTION_HEADER = /^[^\s=()$`'"]+\(\)\{?$/;
 const FUNCTION_NAME = /^[^\s=()$`'"]+$/;
@@ -313,7 +343,7 @@ function strip(words: string[]): { rest: string[]; header: boolean; braces: numb
     header = true;
     at = 2;
   }
-  for (;;) {
+  outer: for (;;) {
     if (/^[A-Za-z_]\w*=/.test(words[at] ?? "")) { at++; continue; }
     const run = unrun(words, at);
     if (run !== undefined) {
@@ -328,11 +358,21 @@ function strip(words: string[]): { rest: string[]; header: boolean; braces: numb
     last = name;
     if (name === "{") braces++;
     if (/^(?:if|while|until)$/.test(name)) opens++;
+    const wrapperAt = at;
     for (at++; at < words.length; at++) {
       const word = words[at]!;
       if (/^[A-Za-z_]\w*=/.test(word)) continue;
       if (!wrapper.options || !word.startsWith("-")) break;
       if (word === "--") { at++; break; }
+      // `env -S 'cp x gen/y'` runs the words it splits: put them where the option stood and read `env` again.
+      const split = name === "env" ? envSplit(word) : undefined;
+      if (split) {
+        const value = split.attached ?? words[at + 1] ?? "";
+        const consumed = split.attached === undefined ? 2 : 1;
+        words = [...words.slice(0, at), ...splitEnvString(value), ...words.slice(at + consumed)];
+        at = wrapperAt;
+        continue outer;
+      }
       if (takesValue(word, wrapper)) at++;
     }
     at += wrapper.positional ?? 0;

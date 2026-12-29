@@ -163,3 +163,12 @@ describe("guard.ts polyglot lint and stage config anti-weakening", () => {
     expect(edit("vibestack.json", '"dir": "."', '"dir": "contracts/core"')).toBe("allow");
   });
 });
+
+describe("guard.ts env split-string", () => {
+  it("reads the command inside env -S instead of discarding it", () => {
+    expect(simple(["env", "-S", "cp /tmp/a gen/x.ts"])).toEqual(["cp", "/tmp/a", "gen/x.ts"]);
+    expect(simple(["/usr/bin/env", "--split-string=rm gen/x.ts"])).toEqual(["rm", "gen/x.ts"]);
+    expect(simple(["sudo", "env", "-iS", "FOO=bar cp 'a b' gen/x.ts"])).toEqual(["cp", "a b", "gen/x.ts"]);
+    expect(simple(["env", "-S", "cp /tmp/a", "gen/x.ts"])).toEqual(["cp", "/tmp/a", "gen/x.ts"]);
+  });
+});
