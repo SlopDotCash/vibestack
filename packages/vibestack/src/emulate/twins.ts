@@ -172,6 +172,13 @@ export function parseWebsiteTwinCatalog(raw: unknown): WebsiteTwinCatalog {
       ...(search && { search }),
     };
   });
+  const routes = new Set<string>();
+  for (const site of sites) {
+    for (const route of [site.path, ...["/state", "/actions", "/reset"].map((suffix) => site.apiPath + suffix)]) {
+      if (routes.has(route)) throw new Error(`Twin catalog sites must have unique routes; ${route} is claimed twice`);
+      routes.add(route);
+    }
+  }
   return { version: 1, sites };
 }
 
