@@ -420,6 +420,17 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.readFileSync(path.join(target, "package.json"), "utf8")).not.toMatch(/slither|halmos|revm|aderyn|kontrol/);
   }));
 
+  test("an EVM project named for a generated Solidity identifier gets a contract name that compiles beside it", () => withTempDir(async (cwd) => {
+    await runCli(["i-vault", "--target", "evm", "--no-install"], cwd);
+    const vault = path.join(cwd, "i-vault");
+    expect(fs.readFileSync(path.join(vault, "contracts/src/IVaultApp.sol"), "utf8")).toContain("contract IVaultApp is IVault");
+    expect(fs.existsSync(path.join(vault, "contracts/src/IVault.sol"))).toBe(false);
+    await runCli(["deploy-script", "--target", "evm", "--no-install"], cwd);
+    const deploy = path.join(cwd, "deploy-script");
+    expect(fs.readFileSync(path.join(deploy, "contracts/src/DeployScriptApp.sol"), "utf8")).toContain("contract DeployScriptApp is IVault");
+    expect(fs.readFileSync(path.join(deploy, "contracts/script/Deploy.s.sol"), "utf8")).toContain("new DeployScriptApp(DEFAULT_OWNER)");
+  }));
+
   test("--with capacitor and --without alchemy,design-system compose cleanly on default omakase", () => withTempDir(async (cwd) => {
     await runCli(["cap-app", "--with", "capacitor", "--without", "alchemy,design-system", "--no-install"], cwd);
     const target = path.join(cwd, "cap-app");
