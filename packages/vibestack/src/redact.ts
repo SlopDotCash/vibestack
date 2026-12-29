@@ -456,6 +456,8 @@ function redactHeadersObject(
         out[rawKey] = entry.length === 0 ? "" : REDACTED;
       } else if (entry !== null && typeof entry === "object") {
         out[rawKey] = redactValueInner(entry, seen, rawKey, rawKey);
+      } else if (typeof entry === "number" || typeof entry === "bigint") {
+        out[rawKey] = REDACTED;
       } else {
         out[rawKey] = entry;
       }
@@ -478,6 +480,9 @@ function redactValueInner(
   inheritedSecretKey?: string,
   currentKey?: string,
 ): unknown {
+  if (inheritedSecretKey !== undefined && (typeof value === "number" || typeof value === "bigint")) {
+    return REDACTED;
+  }
   if (typeof value === "string") {
     if (inheritedSecretKey !== undefined) {
       return value.length === 0 ? "" : REDACTED;
@@ -515,6 +520,8 @@ function redactValueInner(
           out[key] = entry.length === 0 ? "" : REDACTED;
         } else if (entry !== null && typeof entry === "object") {
           out[key] = redactValueInner(entry, seen, secretKey, key);
+        } else if (typeof entry === "number" || typeof entry === "bigint") {
+          out[key] = REDACTED;
         } else {
           out[key] = entry;
         }
@@ -610,6 +617,10 @@ function scanHeaderValue(headerName: string, headerVal: unknown, childPath: stri
     }
     return;
   }
+  if ((typeof headerVal === "number" || typeof headerVal === "bigint") && isSecretHeaderName(headerName)) {
+    out.push({ path: childPath, reason: `unredacted-secret-header:${headerName}` });
+    return;
+  }
   if (typeof headerVal !== "string" || isRedactedToken(headerVal)) return;
   if (isSecretHeaderName(headerName)) {
     out.push({ path: childPath, reason: `unredacted-secret-header:${headerName}` });
@@ -636,6 +647,10 @@ function scanSecretsInner(
   inheritedSecretKey?: string,
   currentKey?: string,
 ): void {
+  if ((typeof value === "number" || typeof value === "bigint") && inheritedSecretKey !== undefined) {
+    out.push({ path: currentPath, reason: `unredacted-secret-field:${inheritedSecretKey}` });
+    return;
+  }
   if (typeof value === "string") {
     if (isRedactedToken(value)) return;
     const patterns = matchStringSecretPatterns(value);
