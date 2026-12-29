@@ -135,6 +135,9 @@ effect function handlePrototypeRequest(projects: readonly Project[], protoToken:
       }
     : {
         ...(origin === "null" || origin === `http://${host}` ? { "access-control-allow-origin": origin, vary: "Origin" } : {}),
+        // An SVG is active content: opened as a document its script would run on the Studio origin,
+        // so it gets the same opaque-origin sandbox as prototype HTML (as an <img> this is ignored).
+        ...(asset.contentType === "image/svg+xml" ? { "content-security-policy": "sandbox allow-scripts allow-forms" } : {}),
         "x-content-type-options": "nosniff",
         "cache-control": "no-store",
       }
