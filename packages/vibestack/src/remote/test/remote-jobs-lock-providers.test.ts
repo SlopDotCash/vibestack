@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { judge, keepOn, openJournal, PREPARE_MS, replaces, stallCpuMs, type JobClock, type Lifetime, type Replacing } from "../job.ts";
-import { withLock, withLockBy } from "../lock.ts";
+import { appendJsonlRotated, withLock, withLockBy } from "../lock.ts";
 import { findWorktree, normalizeOrigin, readState } from "../machine.ts";
 import { sandboxOf } from "../box.ts";
 import { providerFor } from "../provider.ts";
@@ -246,6 +246,24 @@ describe("lock", () => {
     });
     expect(fs.existsSync(lock)).toBe(true);
     expect(fs.readFileSync(path.join(lock, "owner"), "utf8")).toBe("other-holder");
+  });
+
+  it("appends a rotated jsonl entry under the rotation lock, so a rotation cannot drop it", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-jsonl-"));
+    dirs.push(dir);
+    const file = path.join(dir, "runs.jsonl");
+    const lock = path.join(dir, "runs-log.lock");
+    fs.writeFileSync(file, "{\"n\":0}\n");
+    let release!: () => void;
+    const held = withLock(lock, () => new Promise<void>((resolve) => { release = resolve; }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const appending = appendJsonlRotated(file, { n: 1 }, lock, 8, 10);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(fs.readFileSync(file, "utf8")).toBe("{\"n\":0}\n");
+    release();
+    await held;
+    await appending;
+    expect(fs.readFileSync(file, "utf8")).toContain("{\"n\":1}");
   });
 
   it("takes over a lock another boot of the machine left though a process has its holder's pid, gives a caller with a deadline its turn back when a live holder keeps the lock, and fails on a path that can never be a lock", async () => {
