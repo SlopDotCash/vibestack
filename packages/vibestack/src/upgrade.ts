@@ -831,7 +831,7 @@ function resolveLocalPackage(root: string, fromPath: string): { spec: string; di
 }
 
 function isCatalogAllowedVersion(spec: string): boolean {
-  return !/^(?:file:|link:|workspace:|https?:|git\+|git:|github:)/i.test(spec);
+  return !/^(?:file:|link:|portal:|workspace:|https?:|git\+|git:|github:)/i.test(spec);
 }
 
 function formatYamlScalar(value: string): string {
@@ -980,9 +980,9 @@ function memberDirectories(root: string): string[] {
   return workspaceMemberDirs(root);
 }
 
-/** `spec` as the package.json in `member` names it: a relative `file:` or `link:` path is read from the directory of the manifest that holds it. */
+/** `spec` as the package.json in `member` names it: a relative `file:`, `link:` or `portal:` path is read from the directory of the manifest that holds it. */
 function memberSpec(root: string, member: string, spec: string): string {
-  const local = /^(file|link):(.+)$/.exec(spec);
+  const local = /^(file|link|portal):(.+)$/.exec(spec);
   if (!local || path.isAbsolute(local[2]!)) return spec;
   const rel = path.relative(path.join(root, member), path.resolve(root, local[2]!)).split(path.sep).join("/");
   return `${local[1]}:${rel === "" ? "." : rel.startsWith(".") ? rel : `./${rel}`}`;

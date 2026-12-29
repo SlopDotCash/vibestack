@@ -205,7 +205,7 @@ export function detectProjectVibestack(root: string): ProjectVibestackInfo {
 
   const rootPkg = readJsonRecord(path.join(resolvedRoot, "package.json"));
   const specifier = readPackageVibestackSpecifier(resolvedRoot, rootPkg);
-  const isLocalLink = typeof specifier === "string" && /^(?:file:|link:|workspace:)/i.test(specifier);
+  const isLocalLink = typeof specifier === "string" && /^(?:file:|link:|portal:|workspace:)/i.test(specifier);
   const movingLatestUrl = isMovingLatestTarballUrl(specifier);
 
   const installedVersion = resolveInstalledVibestackVersion(resolvedRoot);
