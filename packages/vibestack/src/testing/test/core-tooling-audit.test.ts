@@ -26,7 +26,7 @@ import { findSecrets, redactPayload, redactStringSecrets, redactUrl } from "../.
 import remoteCache, { resolvePrefix } from "../../remote-cache.ts";
 import { treeSnapshot } from "../../targets/test/_helpers.ts";
 import { upgradeProject, MANIFEST_PATH } from "../../upgrade.ts";
-import { filesUnder, pruneSidecars, servedAt, tokenize } from "../../util.ts";
+import { filesUnder, manifest, pruneSidecars, servedAt, tokenize } from "../../util.ts";
 import { vibelangHmrGuard } from "../../vite.ts";
 import { worktreesCommand } from "../../worktrees.ts";
 
@@ -627,5 +627,14 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
       "dist/index.html": "<html></html>\n",
     });
     expect(isFreshDist(root)).toBe(false);
+  });
+});
+
+describe("util.ts manifest", () => {
+  it("reads a package.json that starts with a UTF-8 BOM", () => {
+    const root = makeTempDir("vibestack-manifest-bom-");
+    writeTree(root, { "package.json": "\uFEFF" + JSON.stringify({ name: "bom-app", scripts: { dev: "vite" } }) });
+    expect(manifest(root).name).toBe("bom-app");
+    expect(manifest(root).scripts).toEqual({ dev: "vite" });
   });
 });
