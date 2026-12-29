@@ -300,7 +300,10 @@ export type Route =
 const PNPM_LOCAL = new Set(["-v", "--version", "help", "-h", "--help", "config", "c", "get", "set", "store", "setup", "env",
   "self-update", "login", "logout", "adduser", "completion", "root", "bin", "server", "doctor"]);
 /** pnpm options that take a value, so the subcommand is found after them. */
-const PNPM_VALUE_FLAGS = new Set(["-C", "--dir", "--filter", "-F", "--workspace-dir", "--reporter", "--loglevel", "--filter-prod", "--test-pattern", "--changed-files-ignore-pattern"]);
+const PNPM_VALUE_FLAGS = new Set(["-C", "--dir", "--filter", "-F", "--workspace-dir", "--reporter", "--loglevel", "--filter-prod", "--test-pattern", "--changed-files-ignore-pattern",
+  "--store-dir", "--virtual-store-dir", "--modules-dir", "--registry", "--proxy", "--https-proxy", "--cafile", "--cert", "--key", "--use-node-version"]);
+/** Options of `pnpm exec`/`dlx`, `npx` and `pnpx` that take a value, so the program is found after them. */
+const RUNNER_VALUE_FLAGS = new Set([...PNPM_VALUE_FLAGS, "-p", "--package", "--prefix", "--workspace", "--cwd"]);
 
 /** vibestack commands about this machine: its remote runs, its worktrees, local devices and what fills its disk. */
 const LOCAL_COMMANDS = new Set(["remote", "worktrees", "clean", "device", "preflight"]);
@@ -351,14 +354,27 @@ function programScript(argv: readonly string[]): string | null {
   return SHIMMED.some((tool) => tool === name) ? scriptOf(name as Tool, argv.slice(1)) : name ?? null;
 }
 
+/** Where the program a runner runs starts in its arguments, past its options and their values. */
+function programIndex(args: readonly string[]): number {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (RUNNER_VALUE_FLAGS.has(arg)) i++;
+    else if (!arg.startsWith("-")) return i;
+  }
+  return -1;
+}
+
 /** The name `commands` overrides are looked up by. */
 export function scriptOf(tool: Tool, args: readonly string[]): string | null {
   if (tool === "vsr") return programScript(args);
-  if (tool !== "pnpm") return args.find((arg) => !arg.startsWith("-")) ?? null;
+  if (tool !== "pnpm") {
+    const program = programIndex(args);
+    return program < 0 ? null : programScript(args.slice(program));
+  }
   const { name, index } = pnpmSubcommand(args);
   if (name === "exec" || name === "dlx") {
     const rest = args.slice(index + 1);
-    const program = rest.findIndex((arg) => !arg.startsWith("-"));
+    const program = programIndex(rest);
     return program < 0 ? null : programScript(rest.slice(program));
   }
   return pnpmScript(args).name;
