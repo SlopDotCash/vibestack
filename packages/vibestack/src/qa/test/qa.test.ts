@@ -854,6 +854,8 @@ describe("qa CLI commands", () => {
       ["<!-- " + html + " -->", "add data-story"],
       ['<main style="display: none !important">' + html + "</main>", "add data-story"],
       ['<main style="display: none /* hidden */">' + html + "</main>", "add data-story"],
+      ['<main style="visibility: hidden">' + html + "</main>", "add data-story"],
+      ['<main style="visibility: hidden !important; visibility: visible">' + html + "</main>", "add data-story"],
       ["<main hidden>" + html + "</main>", "add data-story"],
       ["<script data-story='" + id + "'></script>", "add data-story"],
       ["<meta data-story='" + id + "'>", "add data-story"],
@@ -864,6 +866,8 @@ describe("qa CLI commands", () => {
       expect(broken.code).toBe(1);
       expect(JSON.parse(broken.stdout).problems.join(" ")).toContain(problem);
     }
+    writeFile(root, page, '<main style="visibility: hidden"><span style="visibility: visible">' + html + "</span></main>");
+    expect((await trace()).code).toBe(0);
     writeFile(root, page, html);
     for (const inert of [
       "<input type={'hidden'} data-story='" + id + "' data-quint='canCreate' />",
@@ -876,6 +880,8 @@ describe("qa CLI commands", () => {
       "<div {...{ hidden: true }}>" + html + "</div>",
       "true ? null : " + html,
       "<div style={{ display: 'none' }}>" + html + "</div>",
+      "<div style={{ visibility: 'hidden' }}>" + html + "</div>",
+      "<div style={{ visibility: 'HIDDEN' as const }}>" + html + "</div>",
     ]) {
       writeFile(root, "src/App.tsx", "export const App = () => " + inert + ";");
       expect(JSON.parse((await trace()).stdout).problems.join(" "), inert).toContain("rendered interface");
@@ -883,6 +889,8 @@ describe("qa CLI commands", () => {
     for (const visible of [
       "<div hidden {...{hidden:false}}>" + html + "</div>",
       "<div style={{display:'none', ...{display:'block'}}}>" + html + "</div>",
+      "<div style={{visibility:'hidden'}}><div style={{visibility:'visible'}}>" + html + "</div></div>",
+      "<div style={{visibility:'hidden', ...{visibility:'visible'}}}>" + html + "</div>",
     ]) {
       writeFile(root, "src/App.tsx", "export const App = () => " + visible + ";");
       expect((await trace()).code, visible).toBe(0);
