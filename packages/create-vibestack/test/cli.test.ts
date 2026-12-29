@@ -414,6 +414,26 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(no.out + endOfInput.out).not.toContain("Running pnpm dev");
   });
 
+  test("a failed scaffold into a pre-existing empty directory removes what it wrote, so the same directory can be retried", () => withTempDir(async (cwd) => {
+    const targets = path.join(cwd, "targets");
+    const kit = path.join(targets, "broken-kit");
+    fs.mkdirSync(path.join(kit, "README.md"), { recursive: true });
+    fs.writeFileSync(path.join(kit, "package.json"), JSON.stringify({ name: "broken-kit", private: true }));
+    fs.writeFileSync(path.join(kit, "README.md", "keep.txt"), "not a readme\n");
+    const target = path.join(cwd, "retry-app");
+    fs.mkdirSync(target);
+    const env = { CREATE_VIBESTACK_TARGETS_DIR: targets };
+
+    await expect(runNode([cliPath, "retry-app", "--target", "broken-kit", "--no-install"], cwd, env)).rejects.toThrow();
+    expect(fs.statSync(target).isDirectory()).toBe(true);
+    expect(fs.readdirSync(target)).toEqual([]);
+
+    fs.rmSync(path.join(kit, "README.md"), { recursive: true });
+    fs.writeFileSync(path.join(kit, "README.md"), "# broken-kit\n");
+    await runNode([cliPath, "retry-app", "--target", "broken-kit", "--no-install"], cwd, env);
+    expect(fs.existsSync(path.join(target, "package.json"))).toBe(true);
+  }));
+
   test("help documents that default scaffolding runs install, init, and doctor", async () => {
     const out = await runNode([cliPath, "--help"]);
     expect(out).toContain("Skip pnpm install, init, and doctor --install");
