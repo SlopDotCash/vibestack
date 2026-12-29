@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CheckScope } from "../src/page/CheckScope.tsx";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
-import { Simulator, locateGenModule } from "../src/graph.ts";
+import { Simulator, graphOfSpec, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
@@ -454,5 +454,23 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+
+describe("state graph invariant scope", () => {
+  it("does not pin an invariant on the state its antecedent excludes", () => {
+    const spec = [
+      "# Order", "", "## Story: Order", "", "### Domain", "", "```quint",
+      "type Status = Draft | Published | Closed",
+      "type State = { status: Status }",
+      "val initial: State = { status: Draft }",
+      "```", "", "### Guarded", "", "```quint",
+      "def alwaysNotDraft(s: State): bool = not(s.status == Draft) implies s.status == Published or s.status == Closed",
+      "```", "",
+    ].join("\n");
+    const graph = graphOfSpec("spec/order.md", "spec", spec);
+    expect(graph.nodes.find((n) => n.id === "Draft")?.invariants).toEqual([]);
+    expect(graph.globalInvariants.map((i) => i.name)).toEqual(["alwaysNotDraft"]);
   });
 });
