@@ -11,7 +11,7 @@ import { isFreshDist, pageInputs, resolveViteServeCommand } from "../../explore.
 import { executableDigest, hashFileBytes, lasting, stampsMatchRestored } from "../../installed.ts";
 import type { Spec } from "../../parse.ts";
 import { resolvePrefix } from "../../remote-cache.ts";
-import { parseStamps, runtimeToolchainFrom, sameParsed } from "../../toolchain.ts";
+import { parseStamps, runtimeToolchainFrom, sameParsed, solverCandidates } from "../../toolchain.ts";
 import {
   hasCompleteTestReceipt,
   packageRunsFormalTools,
@@ -504,6 +504,18 @@ describe("U6: runtime toolchain split and narrowed formal tool detection", () =>
   it("strips formal tools from runtime toolchain fingerprint", () => {
     const full = { platform: "linux", dafny: { version: "4.11" }, z3: { version: "4.12" }, node: { version: "26.13.0" } };
     expect(runtimeToolchainFrom(full)).toEqual({ platform: "linux", dafny: null, z3: null, node: { version: "26.13.0" } });
+  });
+
+  it("skips a bundled solver that is not an executable file", () => {
+    const dir = makeTempDir();
+    const bin = path.join(dir, "bin");
+    fs.mkdirSync(path.join(dir, "libexec", "z3", "bin", "z3-4.12.1"), { recursive: true });
+    fs.mkdirSync(bin, { recursive: true });
+    const dafny = path.join(bin, "dafny");
+    const beside = path.join(bin, process.platform === "win32" ? "z3.exe" : "z3");
+    fs.writeFileSync(dafny, "#!/bin/sh\n", { mode: 0o755 });
+    fs.writeFileSync(beside, "#!/bin/sh\n", { mode: 0o755 });
+    expect(solverCandidates(dafny)[0]).toBe(beside);
   });
 
   it("does not treat ordinary child_process usage as formal tools and skips evaluator lookup", () => {
