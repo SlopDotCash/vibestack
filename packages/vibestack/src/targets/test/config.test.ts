@@ -41,6 +41,15 @@ function makeProject(files: Record<string, string>): string {
 afterEach(() => temps.cleanup());
 
 describe("vibestack.json v1 backward compatibility", () => {
+  it("refuses an explore url that is not a parseable http or https URL", () => {
+    for (const url of ["http://[::1", "https://:5173", "http://localhost:99999"]) {
+      const root = makeProject({ "vibestack.json": JSON.stringify({ explore: { url } }) });
+      expect(() => loadConfig(root), url).toThrow(/explore\.url must be an http:\/\/ or https:\/\/ URL/);
+    }
+    const root = makeProject({ "vibestack.json": JSON.stringify({ explore: { url: "http://127.0.0.1:5173/app" } }) });
+    expect(loadConfig(root).explore?.url).toBe("http://127.0.0.1:5173/app");
+  });
+
   it("isolates native, contract and web owners including manifests nested beside generated code", () => {
     const studio = { dev: "pnpm dev", build: "pnpm build" };
     const dir = makeProject({
