@@ -931,6 +931,9 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
 
     const emptyDir = makeTempDir("vs-web-empty-");
     expect(() => planWebDevice({ appDir: emptyDir })).toThrow(/No native app configuration or web server command/);
+    for (const serverUrl of ["ftp://example.com:2121/app", "file:///etc/passwd", "ws://example.com/socket"]) {
+      expect(() => planWebDevice({ appDir: emptyDir, serverUrl, lanIps: [] })).toThrow(/must use http or https/);
+    }
 
     const webDir = makeTempDir("vs-web-ts-");
     writeJson(path.join(webDir, "vibestack.json"), {
