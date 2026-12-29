@@ -28,9 +28,10 @@ interface DeploySummary {
 const MAX_SUMMARY_OUTPUT = 8192;
 
 function isAppUrl(candidate: string): boolean {
-  return !candidate.includes("alchemy.run")
-    && !candidate.includes("cloudflare.com/client/v4")
-    && !candidate.includes("dash.cloudflare.com");
+  const lower = candidate.toLowerCase();
+  return !lower.includes("alchemy.run")
+    && !lower.includes("cloudflare.com/client/v4")
+    && !lower.includes("dash.cloudflare.com");
 }
 
 function extractDeployedUrl(output: string): string | undefined {
