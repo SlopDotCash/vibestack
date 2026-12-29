@@ -1,3 +1,4 @@
+import { declined } from "../../action.ts";
 import { declarations } from "../../gen/declarations.ts";
 import fs from "node:fs";
 import os from "node:os";
@@ -565,5 +566,15 @@ describe("parse, prove, review, and units fixes", () => {
     expect(() => checkVerifiedSource("src/bad2.ts", [
       'export function load() { return require("fs"); }',
     ].join("\n"))).toThrow(/import\(\) or require\(\)/);
+  });
+});
+
+
+describe("declined LemmaScript refusals", () => {
+  it("remembers an ERROR: refusal but not a system errno", () => {
+    const ran = (stderr: string) => ({ ok: false, status: 1, out: "", stderr, files: {} });
+    expect(declined(ran("ERROR: x.dfy: proof string-semantics differs"))).toBe(true);
+    expect(declined(ran("WARNING: x.dfy has modifications"))).toBe(true);
+    expect(declined(ran("ERROR: ENOENT: no such file"))).toBe(false);
   });
 });
