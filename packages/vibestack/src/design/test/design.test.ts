@@ -71,6 +71,10 @@ test("a palette color, radius, size, blur, drop shadow and gradient each become 
   expect(css.match(/--brand: [^;]+;/g)).toEqual(["--brand: oklch(0.5 0.1 200);", "--brand: oklch(0.5 0.1 200);"])
   for (const line of ["--color-brand: var(--brand);", "--radius-pill: 999px;", "--text-hero: 3rem;", "--blur-frost: 20px;", "--drop-shadow-lift: 0 8px 18px rgb(0 0 0 / 0.14);", "--animate-blink: blink 1s step-end infinite;", "@keyframes blink { 50%{opacity:0} }", "@utility bg-gradient-sky {"]) expect(theme).toContain(line)
   expect(css).toContain("--gradient-sky: linear-gradient(var(--brand), var(--primary));")
+  // A light-only color named for an Object.prototype member keeps its light value in dark, not the inherited member.
+  const inherited = parseTokens({ ...tokens, color: { light: { ...tokens.color.light, constructor: "oklch(0.5 0.1 200)" }, dark: tokens.color.dark } })
+  expect(tokensCss(inherited).match(/--constructor: [^;]+;/g)).toEqual(["--constructor: oklch(0.5 0.1 200);", "--constructor: oklch(0.5 0.1 200);"])
+  expect(syncDoc(readFileSync(join(dir, "design.md"), "utf8"), inherited)).toContain("| `constructor` | oklch(0.5 0.1 200) | — |")
   expect(contrast("oklch(1 0 0)", "oklch(0 0 0)")).toBeCloseTo(21, 5)
   expect(contrast(tokens.color.light.primary, tokens.color.light["primary-foreground"])).toBeGreaterThanOrEqual(4.5)
 })
