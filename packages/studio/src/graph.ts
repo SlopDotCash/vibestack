@@ -531,6 +531,21 @@ interface ProjectionOutput {
   projectionLabel: string;
 }
 
+/** Whether the match at `at` sits inside an odd number of `not(…)` in `expr`, so it says the opposite of what it names. */
+function negatedAt(expr: string, at: number): boolean {
+  let negations = 0;
+  for (const m of expr.matchAll(/\bnot\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    if (open >= at) continue;
+    let depth = 0;
+    for (let i = open; i < expr.length; i++) {
+      if (expr[i] === "(") depth++;
+      else if (expr[i] === ")" && --depth === 0) { if (at < i) negations++; break; }
+    }
+  }
+  return negations % 2 === 1;
+}
+
 function collectGoals(
   defs: ParsedDef[],
   nodeMap?: Map<string, GraphNode>,
@@ -605,8 +620,10 @@ function buildEnumProjection(
   const goals = collectGoals(parsed.defs, nodeMap, (expr) => {
     const pureMatch = expr.match(new RegExp(`^\\w+\\.${escapedStatus}\\s*==\\s*([A-Z][A-Za-z0-9_]*)$`));
     if (pureMatch) return { id: pureMatch[1], exact: true };
-    const anyMatch = expr.match(new RegExp(`\\b\\w+\\.${escapedStatus}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b`));
-    return anyMatch ? { id: anyMatch[1], exact: false } : undefined;
+    for (const anyMatch of expr.matchAll(new RegExp(`\\b\\w+\\.${escapedStatus}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g"))) {
+      if (!negatedAt(expr, anyMatch.index)) return { id: anyMatch[1], exact: false };
+    }
+    return undefined;
   });
 
   const livenessByFrom = new Map<string, { rule: string; within?: number }>();
@@ -733,9 +750,9 @@ function buildProjectedProjection(
   const escBool = escapeRegex(boolField);
   const escList = escapeRegex(listField);
   const goals = collectGoals(parsed.defs, nodeMap, (expr) => {
-    const negBool = new RegExp(`not\\s*\\(\\s*\\w+\\.${escBool}\\s*\\)`).test(expr);
-    const hasItems = new RegExp(`\\w+\\.${escList}\\.length\\(\\)\\s*(?:>|>=)\\s*[1-9]`).test(expr);
-    const noItems = new RegExp(`\\w+\\.${escList}\\.length\\(\\)\\s*==\\s*0`).test(expr);
+    const negBool = [...expr.matchAll(new RegExp(`not\\s*\\(\\s*\\w+\\.${escBool}\\s*\\)`, "g"))].some((m) => !negatedAt(expr, m.index));
+    const hasItems = [...expr.matchAll(new RegExp(`\\w+\\.${escList}\\.length\\(\\)\\s*(?:>|>=)\\s*[1-9]`, "g"))].some((m) => !negatedAt(expr, m.index));
+    const noItems = [...expr.matchAll(new RegExp(`\\w+\\.${escList}\\.length\\(\\)\\s*==\\s*0`, "g"))].some((m) => !negatedAt(expr, m.index));
     const id = negBool ? (hasItems ? meta.ids.ft : meta.ids.ff) : noItems ? meta.ids.tf : hasItems ? meta.ids.tt : undefined;
     return id ? { id, exact: false } : undefined;
   });
