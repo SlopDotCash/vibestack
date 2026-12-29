@@ -232,6 +232,25 @@ export async function stageEverythingDevShell(projectName: string, runner: BosIn
   try {
     await runner(bosInitArgs(projectName), stage);
     const dir = path.join(stage, SHELL_DIR);
+    // The overlay edits shell files in place and the result is copied out with cpSync, so a symlink in the
+    // shell would let both write outside the staging directory. Refuse any link before either happens.
+    const refuseLinks = (fromDir: string, prefix: string): void => {
+      for (const entry of fs.readdirSync(fromDir, { withFileTypes: true })) {
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.isSymbolicLink()) {
+          throw new EverythingDevError(`bos init wrote a symlink at ${rel} in the shell; refusing to lay the overlay over a shell that links outside itself. Report it with its output to https://github.com/everything-project/everything-dev/issues.`);
+        }
+        if (entry.isDirectory()) refuseLinks(path.join(fromDir, entry.name), rel);
+        else if (!entry.isFile()) {
+          throw new EverythingDevError(`bos init wrote ${rel} in the shell, which is neither a file nor a directory; refusing to lay the overlay over it. Report it with its output to https://github.com/everything-project/everything-dev/issues.`);
+        }
+      }
+    };
+    const shellStat = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (shellStat?.isSymbolicLink()) {
+      throw new EverythingDevError(`bos init wrote the shell itself as a symlink at ${SHELL_DIR}; refusing to lay the overlay over a shell that links outside itself. Report it with its output to https://github.com/everything-project/everything-dev/issues.`);
+    }
+    if (shellStat?.isDirectory()) refuseLinks(dir, "");
     const missing = SHELL_FILES.find((file) => !fs.existsSync(path.join(dir, file)));
     if (missing !== undefined) {
       throw new EverythingDevError(
