@@ -774,30 +774,41 @@ function parseFoundryDurationMs(raw: FoundryDurationObj | string | number | unde
   return 0;
 }
 
+/** The balanced `{...}` starting at `start`, honouring strings, or undefined when it never closes. */
+function jsonObjectAt(text: string, start: number): string | undefined {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return text.slice(start, i + 1);
+  }
+  return undefined;
+}
+
 /** Parse `forge test --json` output into per-contract-path QA outcomes. */
 export function parseFoundryTestJson(stdout: string): Map<string, QaFileOutcome> {
-  const trimmed = stdout.trim();
-  let jsonText: string | undefined;
-  if (trimmed.startsWith("{")) {
-    jsonText = trimmed;
-  } else {
-    const lines = trimmed.split(/\r?\n/);
-    for (let i = lines.length - 1; i >= 0; i--) {
-      if (lines[i]!.trim().startsWith("{")) {
-        jsonText = lines.slice(i).join("\n").trim();
+  const out = new Map<string, QaFileOutcome>();
+  // Forge output can carry JSON log lines before the report and plain text after it,
+  // so try each line-start `{` as a balanced object and keep the one holding test_results.
+  let parsed: Record<string, FoundryContractResultJson> | undefined;
+  for (const match of stdout.matchAll(/^\s*(\{)/gm)) {
+    const candidate = jsonObjectAt(stdout, match.index + match[0].length - 1);
+    if (!candidate) continue;
+    try {
+      const value = JSON.parse(candidate) as Record<string, FoundryContractResultJson>;
+      if (Object.values(value).some((entry) => entry && typeof entry === "object" && entry.test_results)) {
+        parsed = value;
         break;
       }
-    }
+      parsed ??= value;
+    } catch { /* not this object */ }
   }
-  const out = new Map<string, QaFileOutcome>();
-  if (!jsonText) return out;
-
-  let parsed: Record<string, FoundryContractResultJson>;
-  try {
-    parsed = JSON.parse(jsonText) as Record<string, FoundryContractResultJson>;
-  } catch {
-    return out;
-  }
+  if (!parsed) return out;
 
   const byFile = new Map<string, { assertions: QaAssertionResult[]; durationMs: number }>();
   for (const [contractKey, contractRes] of Object.entries(parsed)) {
