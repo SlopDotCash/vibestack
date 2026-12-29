@@ -419,7 +419,15 @@ async function main(): Promise<void> {
       refuseOlderNode(process.versions.node);
       const createdTarget = validateTargetDir(command.targetDir);
       const composed = await composeProject(command, PACKAGE_ROOT, PACKAGE_VERSION).catch((error: unknown) => {
-        if (createdTarget) fs.rmSync(command.targetDir, { recursive: true, force: true });
+        // The target was created here or verified empty, so everything in it is the failed scaffold's:
+        // remove it, or the leftovers make every retry refuse the directory as not empty.
+        if (createdTarget) {
+          fs.rmSync(command.targetDir, { recursive: true, force: true });
+        } else {
+          for (const entry of fs.readdirSync(command.targetDir)) {
+            fs.rmSync(path.join(command.targetDir, entry), { recursive: true, force: true });
+          }
+        }
         throw error;
       });
       if (composed.externalKit) {
