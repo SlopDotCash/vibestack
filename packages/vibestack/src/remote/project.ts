@@ -364,6 +364,18 @@ export function scriptOf(tool: Tool, args: readonly string[]): string | null {
   return pnpmScript(args).name;
 }
 
+const isVibestackProgram = (arg: string | undefined): boolean =>
+  arg !== undefined && /(?:^|\/)(?:vibestack|spec)(?:@[^/]+)?(?:\.ts|\.js)?$/.test(arg);
+
+/** Whether `argv` runs vibestack itself (through `env`, or `node`/`bun` on its entry) on a command about this machine. */
+function runsLocalCommand(argv: readonly string[]): boolean {
+  const name = argv[0]?.split("/").at(-1);
+  if (name === "env") return runsLocalCommand(afterEnv(argv.slice(1)));
+  if (isVibestackProgram(argv[0])) return LOCAL_COMMANDS.has(argv[1] ?? "");
+  if ((name === "node" || name === "bun") && isVibestackProgram(argv[1])) return LOCAL_COMMANDS.has(argv[2] ?? "");
+  return false;
+}
+
 /** Pure. Decides where one shimmed invocation runs, given the project's requirements lookup. */
 export function route(tool: Tool, args: readonly string[], needsFor: (script: string | null) => Requirements): Route {
   if (tool === "pnpm") {
@@ -374,8 +386,19 @@ export function route(tool: Tool, args: readonly string[], needsFor: (script: st
   }
   if (tool === "vsr" && (args.length === 0 || args[0] === "--help" || args[0] === "-h")) return { where: "runner", command: "help", args: [] };
   if (tool === "vsr" && isRunnerCommand(args[0])) return { where: "runner", command: args[0], args: args.slice(1) };
-  // Managing remote runs (`pnpm exec vibestack remote enable`) and this machine's checkouts (`worktrees`, `clean`) always happens here.
-  if (args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && LOCAL_COMMANDS.has(args[i + 1] ?? ""))) return { where: "local" };
+  // Managing remote runs (`pnpm exec vibestack remote enable`) and this machine's checkouts (`worktrees`, `clean`) always
+  // happens here, when vibestack is the program being run rather than a word in another program's arguments.
+  const program = tool === "vsr" ? args
+    : tool === "pnpm"
+      ? (() => {
+        const { name, index } = pnpmSubcommand(args);
+        if (name !== "exec" && name !== "dlx") return [];
+        const rest = args.slice(index + 1);
+        const at = rest.findIndex((arg) => !arg.startsWith("-"));
+        return at < 0 ? [] : rest.slice(at);
+      })()
+      : args.slice(Math.max(0, args.findIndex((arg) => !arg.startsWith("-"))));
+  if (runsLocalCommand(program)) return { where: "local" };
   const script = scriptOf(tool, args);
   if (needsFor(script).local) return { where: "local" };
   const argv = tool === "pnpx" ? ["pnpm", "dlx", ...args] : tool === "vsr" ? [...args] : [tool, ...args];
