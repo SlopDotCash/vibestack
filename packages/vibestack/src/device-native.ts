@@ -140,8 +140,15 @@ function normalizeHost(raw: string): string {
 }
 
 export function isLoopbackHost(host: string): boolean {
-  const normalized = normalizeHost(host);
-  return normalized === "localhost" || normalized === "::1" || /^127(?:\.\d{1,3}){3}$/.test(normalized);
+  const trimmed = host.trim();
+  const bracketed = trimmed.startsWith("[") || !trimmed.includes(":") ? trimmed : `[${trimmed}]`;
+  const parsed = URL.parse(`http://${bracketed}`)?.hostname.replace(/^\[(.*)\]$/, "$1").replace(/\.+$/, "").toLowerCase();
+  const normalized = parsed ?? normalizeHost(host).replace(/\.+$/, "");
+  if (normalized === "localhost" || normalized === "::1") return true;
+  const mapped = /^::ffff:([0-9a-f]{1,4}):[0-9a-f]{1,4}$/.exec(normalized);
+  if (mapped) return Number.parseInt(mapped[1]!, 16) >> 8 === 127;
+  const octets = normalized.split(".");
+  return octets.length === 4 && octets[0] === "127" && octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255);
 }
 
 export function detectNativeMode(appDir: string): NativeMode {

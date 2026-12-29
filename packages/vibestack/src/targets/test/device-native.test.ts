@@ -213,6 +213,11 @@ describe("planCapacitorDev and runNativeDevice (Capacitor)", () => {
     expect(isLoopbackHost("localhost")).toBe(true);
     expect(isLoopbackHost("::1")).toBe(true);
     expect(isLoopbackHost("[::1]")).toBe(true);
+    expect(isLoopbackHost("localhost.")).toBe(true);
+    expect(isLoopbackHost("127.1")).toBe(true);
+    expect(isLoopbackHost("0:0:0:0:0:0:0:1")).toBe(true);
+    expect(isLoopbackHost("::ffff:127.0.0.1")).toBe(true);
+    expect(isLoopbackHost("127.999.0.1")).toBe(false);
     expect(isLoopbackHost("0.0.0.0")).toBe(false);
     expect(isLoopbackHost("192.168.1.42")).toBe(false);
   });
