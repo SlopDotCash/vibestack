@@ -364,6 +364,33 @@ describe("project CLI", () => {
     expect(missingParsed.error).toContain("@repo/missing");
   });
 
+  test("status reads a flow-style packages list from pnpm-workspace.yaml", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "status-flow-"));
+    try {
+      const files: Readonly<Record<string, string>> = {
+        "package.json": JSON.stringify({ name: "scratch", private: true }),
+        "pnpm-workspace.yaml": "packages: ['libs/*', \"!libs/skip\"]\n",
+        "libs/one/package.json": JSON.stringify({ name: "one", private: true }),
+        "libs/skip/package.json": JSON.stringify({ name: "skip", private: true }),
+        "apps/app/package.json": JSON.stringify({ name: "@repo/app", private: true }),
+      };
+      for (const [file, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), content);
+      }
+      const rec = createRecorder();
+      expect(await runCli({ argv: ["status", "--json"], commands, rootDir: root, cwd: root, io: rec.io })).toBe(0);
+      const parsed = parseJson(rec.out()) as {
+        readonly data: { readonly packages: readonly { readonly name: string; readonly path: string }[] };
+      };
+      expect(parsed.data.packages.map((pkg) => ({ name: pkg.name, path: pkg.path }))).toEqual([
+        { name: "one", path: "libs/one" },
+      ]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("returns exit code 2 on unknown commands and unknown flags", async () => {
     const unknownCmd = createRecorder();
     expect(await runCli({ argv: ["nope"], commands, rootDir: templateRoot, cwd: templateRoot, io: unknownCmd.io })).toBe(2);
