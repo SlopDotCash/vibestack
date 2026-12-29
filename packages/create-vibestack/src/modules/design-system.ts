@@ -28,6 +28,41 @@ function stripDesignSystemFromPackageJson(pkgPath: string): void {
   stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"]);
 }
 
+
+function withPackagesGlob(yamlText: string): string {
+  const lines = yamlText.split("\n");
+  const bare = (line: string) => line.replace(/\r$/, "");
+  const hasGlob = lines.some((line) => /^\s*-\s*['"]?packages\/\*['"]?\s*(?:#.*)?$/.test(bare(line))
+    || /^packages\s*:\s*\[[^\]]*['"]?packages\/\*['"]?[^\]]*\]/.test(bare(line)));
+  if (hasGlob) return yamlText;
+  const at = lines.findIndex((line) => /^packages\s*:/.test(bare(line)));
+  if (at < 0) return `packages:\n  - packages/*\n${yamlText}`;
+  const head = bare(lines[at] ?? "");
+  const rest = head.slice(head.indexOf(":") + 1).trim();
+  if (rest.startsWith("[") && rest.endsWith("]")) {
+    const inner = rest.slice(1, -1).trim();
+    lines[at] = `packages: [${inner ? `${inner}, ` : ""}packages/*]${(lines[at] ?? "").endsWith("\r") ? "\r" : ""}`;
+    return lines.join("\n");
+  }
+  if (rest !== "" && !rest.startsWith("#")) {
+    lines[at] = "packages:";
+    lines.splice(at + 1, 0, "  - packages/*");
+    return lines.join("\n");
+  }
+  let insertAt = at + 1;
+  let indent = "  ";
+  for (let i = at + 1; i < lines.length; i += 1) {
+    const line = bare(lines[i] ?? "");
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const item = /^(\s*)-\s/.exec(line);
+    if (!item) break;
+    indent = item[1] ?? indent;
+    insertAt = i + 1;
+  }
+  lines.splice(insertAt, 0, `${indent}- packages/*`);
+  return lines.join("\n");
+}
+
 export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): void {
   if (plan.withoutModules.includes("design-system")) {
     fs.rmSync(path.join(targetDir, "packages", "design-system"), { recursive: true, force: true });
@@ -89,8 +124,9 @@ export function applyDesignSystemModule(targetDir: string, plan: ScaffoldPlan): 
   const wsPath = path.join(targetDir, "pnpm-workspace.yaml");
   if (fs.existsSync(wsPath)) {
     const current = fs.readFileSync(wsPath, "utf8");
-    if (!current.includes("packages/*")) {
-      fs.writeFileSync(wsPath, `${current.trimEnd()}\n  - packages/*\n`);
+    const updated = withPackagesGlob(current);
+    if (updated !== current) {
+      fs.writeFileSync(wsPath, updated.endsWith("\n") ? updated : `${updated}\n`);
     }
   }
 }
