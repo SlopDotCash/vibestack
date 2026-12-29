@@ -277,6 +277,7 @@ export function harness(
 export const simulated = (qnt: string, opaques: Opaque[]): string => qnt.replace(/^(\s*)pure (def|val)\b/gm, "$1$2").replace(/^(\s*)const (\w+)\s*:\s*\((.*)\)\s*=>\s*(.*)$/gm, (line, indent, name, args, result) => {
   const o = opaques.find((o) => o.name === name);
   if (!o) return line;
+  result = result.replace(/\s*\/\/.*$/, "").trim();
   const ps = o.params.map((p) => p.name);
   const key = ps.length === 1 ? ps[0] : `(${ps.join(", ")})`;
   return `${indent}var opaque_${name}: ${ps.length === 1 ? args : `(${args})`} -> ${result} var opaque_${name}_else: ${result} `
