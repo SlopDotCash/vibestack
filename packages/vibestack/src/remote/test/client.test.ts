@@ -117,6 +117,19 @@ describe("command names", () => {
     expect(route("pnpm", ["exec", "vitest"], needs)).toEqual({ where: "remote", argv: ["pnpm", "exec", "vitest"], script: "vitest" });
   });
 
+  it("skips the value of an option before the subcommand or program it names", () => {
+    expect([
+      scriptOf("pnpm", ["dlx", "--package", "cowsay-pkg", "cowsay", "hi"]),
+      scriptOf("pnpm", ["dlx", "-p", "cowsay-pkg", "cowsay"]),
+      scriptOf("npx", ["-p", "cowsay-pkg", "cowsay"]),
+      scriptOf("pnpx", ["--package", "cowsay-pkg", "cowsay"]),
+      scriptOf("pnpm", ["exec", "--reporter", "silent", "vitest"]),
+      scriptOf("pnpm", ["--registry", "https://example.invalid", "check"]),
+    ]).toEqual(["cowsay", "cowsay", "cowsay", "cowsay", "vitest", "check"]);
+    const needs = (script: string | null): Requirements => requirementsFor([], script);
+    expect(route("pnpm", ["--store-dir", "/tmp/store", "config", "get", "registry"], needs)).toEqual({ where: "local" });
+  });
+
   it("treats a dev-server name in any colon segment as a watch run", () => {
     const watch = (script: string) => requirementsFor([], script).watch;
     expect(["dev", "dev:web", "web:dev", "test:watch", "app:storybook:serve"].map(watch)).toEqual([true, true, true, true, true]);
