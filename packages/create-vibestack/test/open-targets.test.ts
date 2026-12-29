@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { composeProject } from "../src/compose.ts";
 import { parseArgs, releaseTarball, TARGETS_DIR_ENV } from "../src/plan.ts";
+import { applyDesignSystemModule } from "../src/modules/design-system.ts";
 
 const execAsync = promisify(execFile);
 const packageRoot = path.resolve(import.meta.dirname, "..");
@@ -431,4 +432,21 @@ describe.concurrent("open-set directory targets and target version locking", () 
     for (const name of ["ts-web", "ts-api", "evm", "specs-only"]) expect(errOut).toContain(name);
     expect(fs.readdirSync(work)).toEqual([]);
   }));
+});
+
+describe("design-system module workspace entry", () => {
+  test("adds packages/* under packages, not under a later catalog section", () => {
+    const plan = parseArgs(["proj", "--target", "ts-web", "--with", "design-system"], "/tmp", "0.0.0");
+    if (plan.kind !== "create") throw new Error("plan did not resolve");
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-ds-")));
+    try {
+      fs.writeFileSync(path.join(root, "pnpm-workspace.yaml"),
+        "packages:\n  - apps/*\n\ncatalog:\n  react: 19.0.0\n");
+      applyDesignSystemModule(root, plan);
+      expect(fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8"))
+        .toBe("packages:\n  - apps/*\n  - packages/*\n\ncatalog:\n  react: 19.0.0\n");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
