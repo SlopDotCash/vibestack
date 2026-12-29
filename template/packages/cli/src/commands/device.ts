@@ -9,7 +9,7 @@ import { text } from "node:stream/consumers";
 import * as Effect from "effect/Effect";
 import type { InlineConfig, ViteDevServer } from "vite";
 import { EXPOSURE, NativeDeviceError, accepts, answerAppDir, appDirAt, detectNativeMode, lanAddresses, runNativeDevice } from "vibestack/vite";
-import type { CliContext, CommandResult } from "../runner.ts";
+import { refusePositionals, type CliContext, type CommandResult } from "../runner.ts";
 import { findBin, readJsonRecord, resolveBinCommand } from "../workspace.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
@@ -780,7 +780,9 @@ async function serve(flags: DeviceFlags, ctx: CliContext): Promise<CommandResult
   }
 }
 
-export function runDevice({ flags }: { readonly flags: DeviceFlags; readonly positionals: readonly string[] }, ctx: CliContext): Promise<CommandResult> {
+export function runDevice({ flags, positionals }: { readonly flags: DeviceFlags; readonly positionals: readonly string[] }, ctx: CliContext): Promise<CommandResult> {
+  const refused = refusePositionals("device", positionals);
+  if (refused) return Promise.resolve(refused);
   return serve(flags, ctx).catch((error: unknown) => {
     if (error instanceof Refusal) return { ok: false, message: error.message, exitCode: error.exitCode };
     throw error;

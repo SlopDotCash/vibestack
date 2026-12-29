@@ -75,6 +75,14 @@ export interface RunCliOptions {
   readonly io: CliIo;
 }
 
+/** The refusal for a command that takes no positional arguments, when it was given one. */
+export function refusePositionals(command: string, positionals: readonly string[]): CommandResult | undefined {
+  const [first] = positionals;
+  return first === undefined
+    ? undefined
+    : { ok: false, message: `Unexpected argument "${first}" for "${command}": it takes no positional arguments.`, exitCode: 2 };
+}
+
 function buildParseConfig(flags: FlagSpecs): ParseArgsOptionsConfig {
   const config: ParseArgsOptionsConfig = {
     json: { type: "boolean" },
