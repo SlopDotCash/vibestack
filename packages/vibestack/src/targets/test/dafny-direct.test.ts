@@ -756,6 +756,18 @@ export function bounded(): bigint {
     await expect(compareSpecs(left, right, { samples: 0 })).rejects.toThrow(/positive/);
   }, 180_000);
 
+  it("compareSpecs accepts a custom relation whose string literal contains a semicolon", async () => {
+    const directory = fs.mkdtempSync(path.join(SUITE_CACHE, "equiv-"));
+    const target = path.join(directory, "counter.md");
+    fs.writeFileSync(target, [
+      "# Numbers", "", "## Count", "", "### Increment", "", "```quint",
+      "pure val initial: int = 0", "pure def inc(n: int): int = n + 1",
+      "pure def alwaysSmall(n: int): bool = n >= 0", "```", "",
+    ].join("\n"));
+    const result = await compareSpecs(target, target, { samples: 2, steps: 2, prove: false, simulate: false, equiv: 'v1 == v2 and "a;b" == "a;b"' });
+    expect(result.verdict).toBe("skipped");
+  }, 180_000);
+
   it("compareSpecs observes order and multiplicity even when states agree", async () => {
     const directory = fs.mkdtempSync(path.join(SUITE_CACHE, "out-"));
     const file = (name: string, list: string) => {
