@@ -74,6 +74,26 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(findSecrets(scrubbed)).toEqual([]);
   });
 
+  it("redacts credential values under mnemonic, seed phrase, private key and token value key names", () => {
+    const payload = {
+      tokenValue: "hunter2value",
+      privateKeyHex: "hunter2value",
+      mnemonic: "hunter2value",
+      seedPhrase: "hunter2value",
+      keyValue: "kept",
+      token_count: 3,
+    };
+    const scrubbed = redactPayload(payload);
+    expect(scrubbed.tokenValue).toBe("[REDACTED]");
+    expect(scrubbed.privateKeyHex).toBe("[REDACTED]");
+    expect(scrubbed.mnemonic).toBe("[REDACTED]");
+    expect(scrubbed.seedPhrase).toBe("[REDACTED]");
+    expect(scrubbed.keyValue).toBe("kept");
+    expect(scrubbed.token_count).toBe(3);
+    expect(findSecrets(payload).length).toBeGreaterThanOrEqual(4);
+    expect(findSecrets(scrubbed)).toEqual([]);
+  });
+
   it("handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys", () => {
     const shared = { info: "hello", token: "ghp_1234567890abcdef1234567890abcdef1234" };
     const dag = { first: shared, second: shared };

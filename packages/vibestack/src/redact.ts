@@ -245,7 +245,26 @@ export function isSecretKeyName(key: string): boolean {
       word === "apikey" ||
       word === "apikeys" ||
       word === "privatekey" ||
-      word === "privatekeys"
+      word === "privatekeys" ||
+      word === "mnemonic" ||
+      word === "mnemonics"
+    ) {
+      return true;
+    }
+  }
+  for (let i = 0; i + 1 < words.length; i++) {
+    const pair = `${words[i]}_${words[i + 1]}`;
+    if (
+      pair === "private_key" ||
+      pair === "private_keys" ||
+      pair === "seed_phrase" ||
+      pair === "seed_phrases" ||
+      pair === "token_value" ||
+      pair === "token_hex" ||
+      pair === "auth_value" ||
+      pair === "auth_hex" ||
+      pair === "signature_value" ||
+      pair === "signature_hex"
     ) {
       return true;
     }
