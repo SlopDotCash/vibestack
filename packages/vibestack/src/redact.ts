@@ -501,7 +501,7 @@ function redactValueInner(
       if (FORBIDDEN_KEYS.has(key)) continue;
       if (
         inheritedSecretKey === undefined &&
-        key === "headers" &&
+        key.toLowerCase() === "headers" &&
         entry !== null &&
         typeof entry === "object" &&
         !Array.isArray(entry)
@@ -685,7 +685,7 @@ function scanSecretsInner(
     const rec = value as Record<string, unknown>;
     for (const [key, entry] of Object.entries(rec)) {
       const childPath = currentPath ? `${currentPath}.${key}` : key;
-      if (inheritedSecretKey === undefined && key === "headers" && entry !== null && typeof entry === "object" && !Array.isArray(entry)) {
+      if (inheritedSecretKey === undefined && key.toLowerCase() === "headers" && entry !== null && typeof entry === "object" && !Array.isArray(entry)) {
         for (const [headerName, headerVal] of Object.entries(entry as Record<string, unknown>)) {
           scanHeaderValue(headerName.toLowerCase(), headerVal, `${childPath}.${headerName}`, out);
         }
