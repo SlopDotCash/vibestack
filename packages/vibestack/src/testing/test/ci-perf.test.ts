@@ -7,7 +7,7 @@ import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hostedCiWorkspace, hostedVerify } from "../../chromium.ts";
 import { assignProofShard, syncSpecCacheRemote } from "../../commands.ts";
-import { isFreshDist, pageInputs, resolveViteServeCommand } from "../../explore.ts";
+import { isFreshDist, pageInputs, recordPreviewBuild, resolveViteServeCommand } from "../../explore.ts";
 import { executableDigest, hashFileBytes, lasting, stampsMatchRestored } from "../../installed.ts";
 import type { Spec } from "../../parse.ts";
 import { resolvePrefix } from "../../remote-cache.ts";
@@ -590,6 +590,28 @@ describe("U7: configurable remote-cache prefix and vite preview explore command"
     await build({ root: dir, logLevel: "silent", plugins: vibestackVite({ tokens: false, mobile: false, vibelangHmr: false }) });
     expect(fs.existsSync(path.join(dir, "dist", "index.html"))).toBe(true);
     expect(isFreshDist(dir)).toBe(false);
+  });
+});
+
+describe("preview freshness with workspace design tokens", () => {
+  it("treats an ancestor tokens.json as a page input", () => {
+    const ws = makeTempDir();
+    const app = path.join(ws, "app");
+    fs.mkdirSync(path.join(app, "src"), { recursive: true });
+    fs.mkdirSync(path.join(app, "dist"), { recursive: true });
+    fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({ name: "web-app", scripts: { dev: "vite" } }));
+    fs.writeFileSync(path.join(app, "index.html"), '<!doctype html><script type="module" src="/src/main.ts"></script>');
+    fs.writeFileSync(path.join(app, "src", "main.ts"), "console.log(1);\n");
+    fs.writeFileSync(path.join(app, "dist", "index.html"), "<!doctype html><script></script>");
+    const tokens = path.join(ws, "tokens.json");
+    fs.writeFileSync(tokens, JSON.stringify({ color: { brand: "#f00" } }));
+    const before = pageInputs(app);
+    expect(before).toBeDefined();
+    recordPreviewBuild(app, before!);
+    expect(isFreshDist(app)).toBe(true);
+    fs.writeFileSync(tokens, JSON.stringify({ color: { brand: "#00f" } }));
+    expect(pageInputs(app)).not.toBe(before);
+    expect(isFreshDist(app)).toBe(false);
   });
 });
 
