@@ -96,6 +96,11 @@ const SECRET_VALUE_PATTERNS: readonly SecretPattern[] = [
   { name: "pypi-token", regex: /\bpypi-AgEI[A-Za-z0-9_-]{20,}\b/g },
   { name: "crates-token", regex: /\bcio[A-Za-z0-9]{20,}\b/g },
   { name: "npm-token", regex: /\bnpm_[A-Za-z0-9]{20,}\b/g },
+  { name: "gitlab-token", regex: /\bglpat-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g },
+  { name: "huggingface-token", regex: /\bhf_[A-Za-z0-9]{20,}(?![A-Za-z0-9])/g },
+  { name: "xai-key", regex: /\bxai-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g },
+  { name: "sendgrid-key", regex: /\bSG\.[A-Za-z0-9_-]{16,64}\.[A-Za-z0-9_-]{16,64}(?![A-Za-z0-9_-])/g },
+  { name: "telegram-bot-token", regex: /(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g },
   {
     name: "rpc-provider-url-key",
     regex: /\b(?:https?|wss?):\/\/[a-z0-9.-]+\.(?:g\.alchemy\.com\/v2\/|infura\.io\/v3\/|helius-rpc\.com\/\?api-key=)[A-Za-z0-9_-]{12,}/gi,
