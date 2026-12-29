@@ -132,3 +132,10 @@ export const bodyOf = (items: Item[]) => items.filter((i) => i.text.trim()).map(
 }).join("") + "\n";
 /** A story's text, or a spec's introduction, from what was typed. */
 export const textBody = (text: string) => (text.trim() ? `\n${text.trim()}\n\n` : "\n");
+
+/** The spec path a local Markdown link names, decoded; a malformed percent escape names the path as written. */
+export function specLinkName(link: URL): string {
+  let pathname = link.pathname;
+  try { pathname = decodeURIComponent(pathname); } catch { /* as written, e.g. ./100%.md */ }
+  return pathname.slice(1).replace(/\/$/, "");
+}

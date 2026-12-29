@@ -5,6 +5,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CheckScope } from "../src/page/CheckScope.tsx";
+import { specLinkName } from "../src/markdown.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
 import { Simulator, locateGenModule } from "../src/graph.ts";
@@ -95,6 +96,14 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
     for (const row of results) expect(html).toContain(row.summary);
     expect(html).toContain(results[0].detail);
     expect(renderToStaticMarkup(createElement(CheckScope, { results: [] }))).toBe("");
+  });
+
+  it("names the spec a local Markdown link points at, malformed percent escape included", () => {
+    const name = (href: string) => specLinkName(new URL(href, new URL("spec/index.md", "https://spec.invalid/")));
+    expect(name("./100%.md")).toBe("spec/100%.md");
+    expect(name("./a%zz.md")).toBe("spec/a%zz.md");
+    expect(name("./my%20spec.md")).toBe("spec/my spec.md");
+    expect(name("../other/")).toBe("other");
   });
 
   it("resolves projectName across package.json, foundry.toml, and dirname", () => {
