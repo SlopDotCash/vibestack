@@ -278,6 +278,12 @@ describe("memory & process safety", () => {
       expect(fs.readFileSync(target, "utf8")).toBe("hello");
       if (process.platform !== "win32") {
         expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+        // Rewriting a file whole keeps the mode it already has: a private file stays private, a script stays runnable.
+        writeWhole(target, "again");
+        expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+        fs.chmodSync(target, 0o751);
+        writeWhole(target, "once more");
+        expect(fs.statSync(target).mode & 0o777).toBe(0o751);
       }
 
       const lockFile = path.join(dir, "test.lock");

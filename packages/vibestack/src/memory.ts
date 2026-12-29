@@ -27,14 +27,16 @@ export interface Level { readonly dir: string; readonly limit: number }
 
 const read = (file: string): string | undefined => { try { return fs.readFileSync(file, "utf8"); } catch { return undefined; } };
 
-/** Write a file whole or not at all: to a file of its own beside it, then renamed into place. */
+/** Write a file whole or not at all: to a file of its own beside it, then renamed into place, keeping the mode it had. */
 export function writeWhole(file: string, text: string | Uint8Array, options?: { mode?: number }) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  const existing = fs.statSync(file, { throwIfNoEntry: false });
+  const mode = options?.mode ?? (existing?.isFile() ? existing.mode & 0o7777 : undefined);
   const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
-    fs.writeFileSync(temporary, text, options?.mode !== undefined ? { mode: options.mode } : undefined);
-    if (options?.mode !== undefined) {
-      try { fs.chmodSync(temporary, options.mode); } catch { /* ignore on platforms without POSIX modes */ }
+    fs.writeFileSync(temporary, text, mode !== undefined ? { mode } : undefined);
+    if (mode !== undefined) {
+      try { fs.chmodSync(temporary, mode); } catch { /* ignore on platforms without POSIX modes */ }
     }
     fs.renameSync(temporary, file);
   } finally {
