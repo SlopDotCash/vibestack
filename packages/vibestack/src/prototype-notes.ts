@@ -35,7 +35,7 @@ export function pendingNotes(root: string): { readonly notes: readonly string[] 
     notes: notes.map((entry: unknown) => {
       const { file: on, note } = typeof entry === "object" && entry !== null ? entry as { file?: unknown; note?: unknown } : {};
       const said = typeof note === "string" ? note.replace(/\s+/g, " ").trim() : "";
-      return `${typeof on === "string" ? on : "?"}: ${said.length > 80 ? `${said.slice(0, 79)}…` : said}`;
+      return `${typeof on === "string" ? on : "?"}: ${said.length > 80 ? `${said.slice(0, 79).replace(/[\uD800-\uDBFF]$/, "")}…` : said}`;
     }),
   };
 }
