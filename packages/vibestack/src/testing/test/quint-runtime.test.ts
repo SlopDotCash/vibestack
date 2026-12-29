@@ -12,6 +12,7 @@ import { conformanceFound, simultaneousOutputs } from "../../conform.ts";
 import { openCache, type Memory } from "../../cache.ts";
 import { scratchTypecheck } from "../../compare.ts";
 import type { Model } from "../../gen.ts";
+import { simulated } from "../../gen/harness.ts";
 import { parseSpec, readSpecs } from "../../parse.ts";
 import { serve } from "../../run.ts";
 import { absoluteEntries } from "../../path-entries.ts";
@@ -94,6 +95,13 @@ async function compareFailure(model: QuintProgram, kind: "runtime" | "unsupporte
 }
 
 describe("pinned Quint runtime", () => {
+  it("keeps the simulated opaque table when the const line carries a trailing comment", () => {
+    const qnt = "module m {\n  const hash: (str) => int // hashes a name\n  pure def f(s: str): int = hash(s)\n}\n";
+    const out = simulated(qnt, [{ name: "hash", params: [{ name: "p0", type: { kind: "str" } }], result: { kind: "int" }, laws: [] } as any]);
+    expect(out).toContain("var opaque_hash_else: int def hash(p0)");
+    expect(out).not.toContain("// hashes a name var");
+  });
+
   it("distinguishes the last allowed step from the first counterexample and the next run starts fresh", async () => {
     const model = await counter("n' = n + 1", "n <= 20");
     const passing = await runQuint(model, { ...options, steps: 20 });
