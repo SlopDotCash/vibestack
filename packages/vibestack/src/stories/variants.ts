@@ -79,7 +79,7 @@ export function plan(c: Found, cap: number): Plan {
   if (diagnostics.length) return { ...result, usesFn: false, stories: [], catalog: [], diagnostics: [...linkProblems, ...diagnostics] };
   diagnostics.push(...linkProblems);
 
-  const all: { name: string; kind: Story["kind"]; code: string; shown: Record<string, unknown>; refuses: boolean; usesFn: boolean }[] = [];
+  const all: { name: string; label: string; kind: Story["kind"]; code: string; shown: Record<string, unknown>; refuses: boolean; usesFn: boolean }[] = [];
   const add = (label: string, kind: Story["kind"], set: Record<string, unknown>, from = ["base"], shown: Record<string, unknown> = { ...plain, ...set }) => {
     // A disabled or loading story gets a spy for the click every element can take, unless the type or metadata gave one already.
     const refuses = shown.disabled === true || shown.loading === true;
@@ -87,7 +87,9 @@ export function plan(c: Found, cap: number): Plan {
     const addSpy = refuses && !hasClick;
     const spied = addSpy ? { ...set, onClick: new Code("fn()") } : set;
     const code = `{ ${[...from.map((f) => `...${f}`), ...fields(spied)].join(", ")} }`;
-    if (!all.some((s) => s.name === pascal(label))) all.push({ name: pascal(label), kind, code, shown, refuses, usesFn: addSpy });
+    const clash = all.find((s) => s.name === pascal(label));
+    if (clash) diagnostics.push(`${c.name}: stories "${clash.label}" and "${label}" both become the story ${clash.name}; rename one so neither is dropped`);
+    else all.push({ name: pascal(label), label, kind, code, shown, refuses, usesFn: addSpy });
   };
   const prop = (...names: string[]) => c.props.find((p) => names.includes(p.name));
 
