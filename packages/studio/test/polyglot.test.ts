@@ -10,6 +10,7 @@ import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/devic
 import { Simulator, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
+import { resolvePrototypeAsset } from "../src/prototypes.ts";
 import {
   appScript,
   buildCommand,
@@ -454,5 +455,26 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+describe("prototype asset content types", () => {
+  it("serves wasm and common media assets with their own content type", () => {
+    const root = makeTempDir("studio-proto-mime-");
+    writeFiles(root, {
+      "prototype/module.wasm": "wasm",
+      "prototype/clip.mp4": "mp4",
+      "prototype/clip.webm": "webm",
+      "prototype/song.mp3": "mp3",
+      "prototype/photo.avif": "avif",
+      "prototype/doc.pdf": "pdf",
+    });
+    const typeOf = (file: string) => resolvePrototypeAsset(root, file, "http://127.0.0.1").contentType;
+    expect(typeOf("module.wasm")).toBe("application/wasm");
+    expect(typeOf("clip.mp4")).toBe("video/mp4");
+    expect(typeOf("clip.webm")).toBe("video/webm");
+    expect(typeOf("song.mp3")).toBe("audio/mpeg");
+    expect(typeOf("photo.avif")).toBe("image/avif");
+    expect(typeOf("doc.pdf")).toBe("application/pdf");
   });
 });
