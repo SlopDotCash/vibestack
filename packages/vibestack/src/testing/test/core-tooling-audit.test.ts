@@ -629,3 +629,21 @@ describe("vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache
     expect(isFreshDist(root)).toBe(false);
   });
 });
+
+describe("alchemy.ts R2 dot-segment keys", () => {
+  it("refuses . and .. key segments instead of fetching a different object", async () => {
+    const seen: string[] = [];
+    const fetchFn = (input: string | URL | Request) => {
+      seen.push(String(input));
+      return Promise.resolve(new Response("body", { status: 200 }));
+    };
+    const s3 = createR2BucketClient({ kind: "s3", accountId: "acct", bucket: "demo", accessKeyId: "AKIAEXAMPLE", secretAccessKey: "secret-key", fetch: fetchFn });
+    await expect(s3.read("a/../b.txt")).rejects.toThrow(/dot segment/);
+    await expect(s3.read("./c.txt")).rejects.toThrow(/dot segment/);
+    const api = createR2BucketClient({ kind: "api", accountId: "acct", bucket: "demo", apiToken: "token", fetch: fetchFn });
+    await expect(api.read("../../other-bucket/objects/secret.txt")).rejects.toThrow(/dot segment/);
+    expect(seen).toEqual([]);
+    await s3.read("a/b..c.txt");
+    expect(seen).toHaveLength(1);
+  });
+});

@@ -592,10 +592,20 @@ function encodeRfc3986(value: string): string {
   return encodeURIComponent(value).replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
+/**
+ * One key segment. A `.` or `..` segment is refused: the URL parser resolves it (even `%2E`-encoded) before
+ * fetch, so the request would silently name a different object than the key — and, for S3, a different path
+ * than the signed canonical URI.
+ */
+const encodeKeySegment = (segment: string) => {
+  if (segment === "." || segment === "..") throw new Error(`R2 key must not contain a "${segment}" dot segment`);
+  return encodeRfc3986(segment);
+};
+
 function encodeS3Path(bucket: string, key?: string): string {
   const encodedBucket = encodeRfc3986(bucket);
   if (!key) return `/${encodedBucket}`;
-  return `/${encodedBucket}/${key.split("/").map(encodeRfc3986).join("/")}`;
+  return `/${encodedBucket}/${key.split("/").map(encodeKeySegment).join("/")}`;
 }
 
 function canonicalQueryString(params: readonly [string, string][]): string {
@@ -954,7 +964,7 @@ function createApiR2Client(config: Extract<R2BucketConfig, { readonly kind: "api
   const baseUrl = (config.baseUrl ?? "https://api.cloudflare.com/client/v4").replace(/\/+$/, "");
   const objectsBase = `${baseUrl}/accounts/${encodeURIComponent(config.accountId)}/r2/buckets/${encodeURIComponent(config.bucket)}/objects`;
   const authHeader = { authorization: `Bearer ${config.apiToken}` };
-  const encodeKeyPath = (key: string) => key.split("/").map(encodeURIComponent).join("/");
+  const encodeKeyPath = (key: string) => key.split("/").map(encodeKeySegment).join("/");
 
   return buildR2BucketClient({
     label: "Cloudflare R2 API",
