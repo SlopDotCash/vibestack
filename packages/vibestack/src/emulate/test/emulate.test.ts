@@ -2769,3 +2769,14 @@ describe("emulate/hardening", () => {
     expect(loadManifest(root).entries.find((e) => e.service === "nofiles")).toBeUndefined();
   });
 });
+
+describe("emulate CLI value flags", () => {
+  it("does not let a value option swallow the next known flag", async () => {
+    const root = makeTempDir("vibestack-emulate-flag-");
+    const res = await runCliAt(root, ["audit", "--manifest", "--json"]);
+    expect(res.code).toBe(2);
+    expect(res.stdout).toContain("--manifest requires a value");
+    const eq = await runCliAt(root, ["audit", "--manifest=--json", "--json"]);
+    expect(eq.code).not.toBe(2);
+  });
+});
