@@ -945,6 +945,37 @@ pure def stepComplex(before: State, after: State): bool = after.items.foldl(0, (
     checkFoundryArtifacts();
   }, 120_000);
 
+  it("flags wagmi ABI drift in stateMutability, indexed and anonymous alone", () => {
+    const root = makeTempDir("vs-sol-wagmi-mutability-");
+    const contractsDir = path.join(root, "contracts");
+    const webDir = path.join(root, "apps", "web");
+    fs.mkdirSync(path.join(contractsDir, "out", "Vault.sol"), { recursive: true });
+    fs.mkdirSync(path.join(webDir, "src", "gen"), { recursive: true });
+    fs.writeFileSync(
+      path.join(contractsDir, "out", "Vault.sol", "Vault.abi.json"),
+      JSON.stringify([
+        { type: "function", name: "transfer", stateMutability: "nonpayable", inputs: [{ type: "address" }], outputs: [] },
+        { type: "event", name: "Transfer", anonymous: false, inputs: [{ type: "address", indexed: true }] },
+      ]),
+      "utf8",
+    );
+    fs.writeFileSync(path.join(webDir, "wagmi.config.ts"), `export default { out: "src/gen/wagmi.ts" };\n`, "utf8");
+    const writeWagmi = (mutability: string, indexed: boolean, anonymous: boolean) =>
+      fs.writeFileSync(
+        path.join(webDir, "src", "gen", "wagmi.ts"),
+        `export const vaultAbi = [{ type: "function", name: "transfer", stateMutability: "${mutability}", inputs: [{ type: "address" }], outputs: [] }, { type: "event", name: "Transfer", anonymous: ${anonymous}, inputs: [{ type: "address", indexed: ${indexed} }] }] as const;\n`,
+        "utf8",
+      );
+    writeWagmi("view", true, false);
+    expect(checkWagmiAbiSync(root, contractsDir).ok).toBe(false);
+    writeWagmi("nonpayable", false, false);
+    expect(checkWagmiAbiSync(root, contractsDir).ok).toBe(false);
+    writeWagmi("nonpayable", true, true);
+    expect(checkWagmiAbiSync(root, contractsDir).ok).toBe(false);
+    writeWagmi("nonpayable", true, false);
+    expect(checkWagmiAbiSync(root, contractsDir).ok).toBe(true);
+  });
+
   function checkFoundryArtifacts() {
     expect(forgeTestArgsForMode("normal")).toContain("256");
     expect(forgeTestArgsForMode("nightly")).toContain("2048");
