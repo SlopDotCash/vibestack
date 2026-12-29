@@ -855,6 +855,8 @@ describe("qa CLI commands", () => {
       ['<main style="display: none !important">' + html + "</main>", "add data-story"],
       ['<main style="display: none /* hidden */">' + html + "</main>", "add data-story"],
       ["<main hidden>" + html + "</main>", "add data-story"],
+      ["<dialog>" + html + "</dialog>", "add data-story"],
+      ["<details><summary>More</summary>" + html + "</details>", "add data-story"],
       ["<script data-story='" + id + "'></script>", "add data-story"],
       ["<meta data-story='" + id + "'>", "add data-story"],
       [html.replace("data-quint", "data-story='wrong' data-quint"), "duplicate"],
@@ -876,6 +878,9 @@ describe("qa CLI commands", () => {
       "<div {...{ hidden: true }}>" + html + "</div>",
       "true ? null : " + html,
       "<div style={{ display: 'none' }}>" + html + "</div>",
+      "<dialog>" + html + "</dialog>",
+      "<dialog open={false}>" + html + "</dialog>",
+      "<details><summary>More</summary>" + html + "</details>",
     ]) {
       writeFile(root, "src/App.tsx", "export const App = () => " + inert + ";");
       expect(JSON.parse((await trace()).stdout).problems.join(" "), inert).toContain("rendered interface");
@@ -883,6 +888,10 @@ describe("qa CLI commands", () => {
     for (const visible of [
       "<div hidden {...{hidden:false}}>" + html + "</div>",
       "<div style={{display:'none', ...{display:'block'}}}>" + html + "</div>",
+      "<dialog open>" + html + "</dialog>",
+      "<dialog open={Boolean(1)}>" + html + "</dialog>",
+      "<details open><summary>More</summary>" + html + "</details>",
+      "<details><summary>" + html + "</summary></details>",
     ]) {
       writeFile(root, "src/App.tsx", "export const App = () => " + visible + ";");
       expect((await trace()).code, visible).toBe(0);

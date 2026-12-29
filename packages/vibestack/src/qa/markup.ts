@@ -51,16 +51,29 @@ export function htmlBindings(file: string, text: string, result: StoryMarkup) {
   });
   const visit = (node: DefaultTreeAdapterMap["node"], inactive = false) => {
     if ("attrs" in node && inertElement.test(node.tagName)) return;
+    // A closed <dialog> is display:none in the UA stylesheet, like a
+    // hidden element; a closed <details> shows only its first <summary>.
+    const closed = "attrs" in node && (node.tagName === "dialog" || node.tagName === "details")
+      && !node.attrs.some((a) => a.name === "open");
     const hidden = inactive || "attrs" in node && node.attrs.some((a) =>
       a.name === "hidden" || a.name === "style" && displayNone(a.value)
-      || (node.tagName === "input" && a.name === "type" && a.value.toLowerCase() === "hidden"));
+      || (node.tagName === "input" && a.name === "type" && a.value.toLowerCase() === "hidden"))
+      || closed && "tagName" in node && node.tagName === "dialog";
     if ("attrs" in node && node.sourceCodeLocation) {
       const attrs = new Map(node.attrs.map((attr) => [attr.name, attr.value]));
       const loc = node.sourceCodeLocation.attrs;
       const mark = loc?.["data-story"] ?? loc?.["data-quint"];
       if (mark) bind(result, { file, line: mark.startLine, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") }, hidden);
     }
-    if ("childNodes" in node) for (const child of node.childNodes) visit(child, hidden);
+    if ("childNodes" in node) {
+      let summarySeen = false;
+      for (const child of node.childNodes) {
+        const isSummary = "tagName" in child && child.tagName === "summary";
+        const childHidden = hidden || closed && "tagName" in node && node.tagName === "details" && !(isSummary && !summarySeen);
+        if (isSummary) summarySeen = true;
+        visit(child, childHidden);
+      }
+    }
   };
   visit(doc);
 }
@@ -111,6 +124,9 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
     if (flag && (ts.isJsxAttribute(flag) || literal(flag))) return true;
     const type = literal(attrs.get("type"));
     if (name === "input" && typeof type === "string" && type.toLowerCase() === "hidden") return true;
+    // A closed <dialog> never renders; a dynamic open still counts as
+    // visible, like other dynamic values here.
+    if (name === "dialog" && (!attrs.has("open") || literal(attrs.get("open")) === false)) return true;
     const style = new Map<string, TS.Node>();
     props(attrs.get("style"), style);
     const display = literal(style.get("display"));
@@ -197,6 +213,21 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
         const event = controlEvent(node);
         bind(result, { file, line, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint"),
           ...(event !== undefined ? { dispatch: event } : {}) }, inactive);
+      }
+    }
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(source) === "details") {
+      const attrs = new Map<string, TS.Node>();
+      props(node.openingElement.attributes, attrs);
+      if (!attrs.has("open") || literal(attrs.get("open")) === false) {
+        // Closed <details>: only the first <summary> renders.
+        visit(node.openingElement, inactive);
+        let summarySeen = false;
+        for (const child of node.children) {
+          const isSummary = ts.isJsxElement(child) && child.openingElement.tagName.getText(source) === "summary";
+          visit(child, inactive || !(isSummary && !summarySeen));
+          if (isSummary) summarySeen = true;
+        }
+        return;
       }
     }
     ts.forEachChild(node, (child) => visit(child, inactive));
