@@ -103,6 +103,14 @@ describe("withAgentBlock", () => {
 });
 
 describe("withShellBlock", () => {
+  it("keeps the user's lines when an earlier block lost its end marker", () => {
+    const orphan = "# >>> vibestack remote >>>\nUSER_IMPORTANT=1\nexport FOO=bar\n";
+    const once = withShellBlock(orphan, "/home/u/.local/bin");
+    const twice = withShellBlock(once, "/home/u/.local/bin");
+    expect(twice).toContain("USER_IMPORTANT=1\nexport FOO=bar\n");
+    expect(twice).toBe(once);
+  });
+
   it("sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once", () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-shell-"));
     try {
