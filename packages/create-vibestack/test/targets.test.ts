@@ -512,6 +512,34 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     }
   }));
 
+  test.skipIf(process.platform === "win32")("copying a directory keeps empty directories and in-tree symlinks, lets a real .gitignore win over _gitignore, and refuses symlinks that leave the tree or dangle", () => withTempDir(async (cwd) => {
+    const src = path.join(cwd, "link-src");
+    fs.mkdirSync(path.join(src, "real"), { recursive: true });
+    fs.mkdirSync(path.join(src, "empty", "nested"), { recursive: true });
+    fs.writeFileSync(path.join(src, "real", "file.txt"), "contents\n");
+    fs.writeFileSync(path.join(src, "_gitignore"), "from _gitignore\n");
+    fs.writeFileSync(path.join(src, ".gitignore"), "from .gitignore\n");
+    fs.symlinkSync(path.join("real", "file.txt"), path.join(src, "file-link.txt"));
+    fs.symlinkSync("real", path.join(src, "dir-link"), "dir");
+    const dst = path.join(cwd, "link-dst");
+    await copyDirectory(src, dst, { skipLockfile: true });
+    expect(fs.statSync(path.join(dst, "empty", "nested")).isDirectory()).toBe(true);
+    expect(fs.readFileSync(path.join(dst, ".gitignore"), "utf8")).toBe("from .gitignore\n");
+    expect(fs.existsSync(path.join(dst, "_gitignore"))).toBe(false);
+    expect(fs.lstatSync(path.join(dst, "file-link.txt")).isSymbolicLink()).toBe(false);
+    expect(fs.readFileSync(path.join(dst, "file-link.txt"), "utf8")).toBe("contents\n");
+    expect(fs.lstatSync(path.join(dst, "dir-link")).isSymbolicLink()).toBe(false);
+    expect(fs.readFileSync(path.join(dst, "dir-link", "file.txt"), "utf8")).toBe("contents\n");
+
+    const outside = path.join(cwd, "outside.txt");
+    fs.writeFileSync(outside, "secret\n");
+    fs.symlinkSync(outside, path.join(src, "escape.txt"));
+    await expect(copyDirectory(src, path.join(cwd, "escape-dst"), { skipLockfile: true })).rejects.toThrow(/escape\.txt/);
+    fs.rmSync(path.join(src, "escape.txt"));
+    fs.symlinkSync("no-such-file", path.join(src, "dangling.txt"));
+    await expect(copyDirectory(src, path.join(cwd, "dangling-dst"), { skipLockfile: true })).rejects.toThrow(/dangling\.txt/);
+  }));
+
   interface WorkflowCase {
     readonly dir: string;
     readonly args: readonly string[];
