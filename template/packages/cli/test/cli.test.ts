@@ -397,6 +397,23 @@ describe("project CLI", () => {
     });
   });
 
+  test("status, deploy and device refuse a positional argument instead of ignoring it", async () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-cli-positional-"));
+    try {
+      for (const command of ["status", "deploy", "device"]) {
+        const recorder = createRecorder();
+        expect(await runCli({ argv: [command, "prod", "--json"], commands, rootDir, cwd: rootDir, io: recorder.io })).toBe(2);
+        expect(parseJson(recorder.out())).toMatchObject({
+          ok: false,
+          command,
+          error: `Unexpected argument "prod" for "${command}": it takes no positional arguments.`,
+        });
+      }
+    } finally {
+      fs.rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
+
   test("defineCommand parses typed flags and positionals for custom levers", async () => {
     const custom = defineCommand({
       name: "echo",
