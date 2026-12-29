@@ -965,6 +965,19 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     expect(androidSteps.some((s) => s.includes("android.intent.action.VIEW"))).toBe(true);
   });
 
+  it("treats device arguments after -- as the directory, not options", async () => {
+    const root = makeTempDir("vs-device-dashdash-");
+    expect((await runSpecCli(["device", "--help"], root)).code).toBe(0);
+    for (const literal of ["--help", "--json"]) {
+      const afterDashDash = await runSpecCli(["device", "--", literal], root);
+      expect(afterDashDash.code).toBe(2);
+      expect(afterDashDash.stderr).toContain(`not an existing project directory: ${path.join(root, literal)}`);
+    }
+    const jsonError = await runSpecCli(["device", "--json", "--", "--help"], root);
+    expect(jsonError.code).toBe(2);
+    expect(JSON.parse(jsonError.stdout)).toMatchObject({ ok: false, code: "INVALID_OPTION" });
+  });
+
   it("the standalone Solidity package plan keeps its deployment a dry run and discovers Docker independently", async () => {
     const root = makeTempDir("vs-pkg-contracts-");
     const dir = path.join(root, "contracts");
