@@ -15,19 +15,32 @@ export const cnFor = (groups: Record<string, unknown>) => {
   const leading = names("leading");
   const tracking = names("tracking");
   const z = names("z");
+  const dropShadow = names("dropShadow").filter((name) => !DEFAULT_SHADOWS.has(name));
+  const motion = (groups.motion ?? {}) as Record<string, unknown>;
+  const duration = Object.keys((motion.duration ?? {}) as Record<string, unknown>);
+  const ease = Object.keys((motion.ease ?? {}) as Record<string, unknown>);
+  const focus = (groups.focus ?? {}) as Record<string, unknown>;
+  const spacing = names("safe").map((side) => `safe-${side}`);
   if (
     text.length + radius.length + shadow.length + blur.length + animate.length
-    + fontWeight.length + leading.length + tracking.length + z.length === 0
+    + fontWeight.length + leading.length + tracking.length + z.length
+    + dropShadow.length + duration.length + ease.length + spacing.length
+    + (focus.width === undefined && focus.offset === undefined ? 0 : 1) === 0
   ) {
     return (...inputs: ClassValue[]) => twMerge(clsx(inputs));
   }
   const merge = extendTailwindMerge({
     extend: {
       theme: {
-        text, radius, shadow, blur, animate,
-        "font-weight": fontWeight, leading, tracking,
+        text, radius, shadow, blur, animate, ease, spacing,
+        "font-weight": fontWeight, leading, tracking, "drop-shadow": dropShadow,
       },
-      classGroups: { z: [{ z }] },
+      classGroups: {
+        z: [{ z }],
+        duration: [{ duration }],
+        "outline-w": focus.width === undefined ? [] : [{ outline: ["focus"] }],
+        "outline-offset": focus.offset === undefined ? [] : [{ "outline-offset": ["focus"] }],
+      },
     },
   });
   return (...inputs: ClassValue[]) => merge(clsx(inputs));
