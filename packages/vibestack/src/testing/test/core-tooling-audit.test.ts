@@ -74,6 +74,18 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(findSecrets(scrubbed)).toEqual([]);
   });
 
+  it("redacts inline secret params beyond the exact-name list in free text", () => {
+    const line = "GET /cb?auth_token=aaa111secret&session_token=bbb222secret&x-api-key=ccc333secret&csrf_token=ddd444secret&api_token=eee555secret&token_count=42&author=ada HTTP/1.1";
+    const scrubbed = redactStringSecrets(line);
+    for (const leaked of ["aaa111secret", "bbb222secret", "ccc333secret", "ddd444secret", "eee555secret"]) {
+      expect(scrubbed).not.toContain(leaked);
+    }
+    expect(scrubbed).toContain("token_count=42");
+    expect(scrubbed).toContain("author=ada");
+    expect(findSecrets(line).length).toBeGreaterThanOrEqual(5);
+    expect(findSecrets(scrubbed)).toEqual([]);
+  });
+
   it("handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys", () => {
     const shared = { info: "hello", token: "ghp_1234567890abcdef1234567890abcdef1234" };
     const dag = { first: shared, second: shared };
