@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CheckScope } from "../src/page/CheckScope.tsx";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
-import { Simulator, locateGenModule } from "../src/graph.ts";
+import { Simulator, graphOfSpec, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
@@ -454,5 +454,24 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+
+describe("state graph sender", () => {
+  it("does not label a transition with the role its guard excludes", () => {
+    const spec = [
+      "# Order", "", "## Story: Order", "", "### Domain", "", "```quint",
+      "type Status = Draft | Published | Closed",
+      "type Role = Admin | User",
+      "type State = { status: Status }",
+      "val initial: State = { status: Draft }",
+      "```", "", "### Archive", "", "```quint",
+      "def canArchive(s: State, by: Role): bool = not(by == Admin) and s.status == Published",
+      "def archive(s: State, by: Role): State = { ...s, status: Closed }",
+      "```", "",
+    ].join("\n");
+    const graph = graphOfSpec("spec/order.md", "spec", spec);
+    expect(graph.edges.find((e) => e.name === "archive")?.sender).toBeUndefined();
   });
 });
