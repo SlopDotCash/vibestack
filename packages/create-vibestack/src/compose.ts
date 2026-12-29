@@ -292,7 +292,7 @@ async function populateFromTemplateOrExample(
 }
 
 function isCatalogAllowedVersion(spec: string): boolean {
-  return !/^(?:file:|link:|workspace:|https?:|git\+|git:|github:)/i.test(spec);
+  return !/^(?:file:|link:|portal:|workspace:|https?:|git\+|git:|github:)/i.test(spec);
 }
 
 function requireProjectPackagePath(relative: string, field: string): string {
