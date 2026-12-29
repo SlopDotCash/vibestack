@@ -342,6 +342,23 @@ describe("wire", () => {
     expect(() => decodeToBox(start({ packs: { apiUrl: "https://x", token: "t", mode: "off" } }))).toThrow();
     expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
     expect(() => decodeToBox(start({ needs: { ...run.needs, lifetime: { kind: "service" } } }))).toThrow();
+    // Every RunRequest/Requirements field is checked at the boundary: a
+    // malformed start is rejected here, not by a crash inside the box.
+    for (const changed of [
+      { agent: 123 }, { worktree: 42 }, { origin: 7 }, { head: "junk" }, { delivered: 9 },
+      { script: 5 }, { env: "nope" }, { env: { PATH: 1 } },
+      { needs: { lifetime: run.needs.lifetime } },
+      { needs: { ...run.needs, memoryBytes: "6GB" } },
+      { needs: { ...run.needs, cpus: -1 } },
+      { needs: { ...run.needs, watch: "yes" } },
+      { needs: { ...run.needs, outputs: "gen/**" } },
+      { needs: { ...run.needs, envValues: { A: 1 } } },
+      { needs: { ...run.needs, node: "latest" } },
+    ]) expect(() => decodeToBox(start(changed))).toThrow();
+    expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/vs/../../heads/main" }, 1))).toThrow();
+    expect(() => decodeFromBox(JSON.stringify({ n: 1, t: "port", port: -99999, open: true }))).toThrow();
+    expect(() => decodeFromBox(JSON.stringify({ n: 1, t: "port", port: 70000, open: true }))).toThrow();
+    expect(() => decodeFromBox(JSON.stringify({ n: 1, t: "result", base: sha, result: sha, ref: "refs/vs/../heads/main" }))).toThrow();
     expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/heads/main" }, 1))).toThrow();
     expect(() => decodeToBox(encode({ t: "stdin-end" }))).toThrow();
     expect(() => decodeToBox(encode({ t: "stdin-end" }, 0))).toThrow();
