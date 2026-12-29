@@ -23,16 +23,23 @@ export const isPrototype = (file: string) => /(?:^|\/)prototype\//.test(file);
 
 const inertElement = /^(?:head|title|link|style|script|meta|base|template|noscript)$/i;
 
-function displayNone(style: string) {
-  let hidden = false;
-  let important = false;
+/** What an inline style says about being seen: `display: none` hides the subtree, `visibility` is inherited and a nearer value wins. */
+function styleHiding(style: string): { displayNone: boolean; visibilityHidden: boolean | undefined } {
+  const said = new Map<string, { value: string; important: boolean }>();
   for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, " ").split(";")) {
-    const display = /^\s*display\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration);
-    if (!display || important && !display[2]) continue;
-    important = !!display[2];
-    hidden = display[1].trim().toLowerCase() === "none";
+    const match = /^\s*(display|visibility)\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration);
+    if (!match) continue;
+    const property = match[1].toLowerCase();
+    const important = !!match[3];
+    if (said.get(property)?.important && !important) continue;
+    said.set(property, { value: match[2].trim().toLowerCase(), important });
   }
-  return hidden;
+  const visibility = said.get("visibility")?.value;
+  return {
+    displayNone: said.get("display")?.value === "none",
+    visibilityHidden: visibility === "hidden" || visibility === "collapse" ? true
+      : visibility === "visible" || visibility === "initial" ? false : undefined,
+  };
 }
 
 function bind(result: StoryMarkup, mark: StoryBinding, hidden: boolean) {
@@ -49,18 +56,20 @@ export function htmlBindings(file: string, text: string, result: StoryMarkup) {
       }
     },
   });
-  const visit = (node: DefaultTreeAdapterMap["node"], inactive = false) => {
+  const visit = (node: DefaultTreeAdapterMap["node"], inactive = false, visibilityHidden = false) => {
     if ("attrs" in node && inertElement.test(node.tagName)) return;
-    const hidden = inactive || "attrs" in node && node.attrs.some((a) =>
-      a.name === "hidden" || a.name === "style" && displayNone(a.value)
-      || (node.tagName === "input" && a.name === "type" && a.value.toLowerCase() === "hidden"));
+    const style = "attrs" in node ? node.attrs.find((a) => a.name === "style") : undefined;
+    const hiding = style ? styleHiding(style.value) : undefined;
+    const hard = inactive || "attrs" in node && (hiding?.displayNone || node.attrs.some((a) =>
+      a.name === "hidden" || (node.tagName === "input" && a.name === "type" && a.value.toLowerCase() === "hidden")));
+    const seen = hiding?.visibilityHidden ?? visibilityHidden;
     if ("attrs" in node && node.sourceCodeLocation) {
       const attrs = new Map(node.attrs.map((attr) => [attr.name, attr.value]));
       const loc = node.sourceCodeLocation.attrs;
       const mark = loc?.["data-story"] ?? loc?.["data-quint"];
-      if (mark) bind(result, { file, line: mark.startLine, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") }, hidden);
+      if (mark) bind(result, { file, line: mark.startLine, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint") }, hard || seen);
     }
-    if ("childNodes" in node) for (const child of node.childNodes) visit(child, hidden);
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child, hard, seen);
   };
   visit(doc);
 }
@@ -102,19 +111,25 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
       }
     }
   };
-  const hidden = (tag: TS.JsxOpeningLikeElement) => {
+  const hiding = (tag: TS.JsxOpeningLikeElement): { hard: boolean; visibilityHidden: boolean | undefined } => {
     const name = tag.tagName.getText(source);
-    if (inertElement.test(name)) return true;
+    if (inertElement.test(name)) return { hard: true, visibilityHidden: undefined };
     const attrs = new Map<string, TS.Node>();
     props(tag.attributes, attrs);
     const flag = attrs.get("hidden");
-    if (flag && (ts.isJsxAttribute(flag) || literal(flag))) return true;
     const type = literal(attrs.get("type"));
-    if (name === "input" && typeof type === "string" && type.toLowerCase() === "hidden") return true;
     const style = new Map<string, TS.Node>();
     props(attrs.get("style"), style);
     const display = literal(style.get("display"));
-    return typeof display === "string" && display.trim().toLowerCase() === "none";
+    const visibility = literal(style.get("visibility"));
+    const said = typeof visibility === "string" ? visibility.trim().toLowerCase() : undefined;
+    return {
+      hard: !!(flag && (ts.isJsxAttribute(flag) || literal(flag)))
+        || name === "input" && typeof type === "string" && type.toLowerCase() === "hidden"
+        || typeof display === "string" && display.trim().toLowerCase() === "none",
+      visibilityHidden: said === "hidden" || said === "collapse" ? true
+        : said === "visible" || said === "initial" ? false : undefined,
+    };
   };
   const dispatch = (attr: TS.Node) => {
     let expr: TS.Node | undefined;
@@ -159,14 +174,14 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
     }
     return event;
   };
-  const visit = (node: TS.Node, inactive = false) => {
+  const visit = (node: TS.Node, inactive = false, visibilityHidden = false) => {
     if (!inactive && (ts.isConditionalExpression(node) || ts.isIfStatement(node))) {
       const condition = literal(ts.isIfStatement(node) ? node.expression : node.condition);
       if (condition !== undefined) {
         const yes = ts.isIfStatement(node) ? node.thenStatement : node.whenTrue;
         const no = ts.isIfStatement(node) ? node.elseStatement : node.whenFalse;
-        visit(yes, !condition);
-        if (no) visit(no, !!condition);
+        visit(yes, !condition, visibilityHidden);
+        if (no) visit(no, !!condition, visibilityHidden);
         return;
       }
     }
@@ -175,8 +190,10 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
       if (left !== undefined && (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && !left
         || node.operatorToken.kind === ts.SyntaxKind.BarBarToken && left)) inactive = true;
     }
-    if (ts.isJsxElement(node) && hidden(node.openingElement) || ts.isJsxSelfClosingElement(node) && hidden(node)) inactive = true;
-    if (!inactive && ts.isJsxSelfClosingElement(node) && !node.attributes.properties.length && /(?:^|\.)Form$/.test(node.tagName.getText(source))) {
+    const own = ts.isJsxElement(node) ? hiding(node.openingElement) : ts.isJsxSelfClosingElement(node) ? hiding(node) : undefined;
+    if (own?.hard) inactive = true;
+    if (own?.visibilityHidden !== undefined) visibilityHidden = own.visibilityHidden;
+    if (!inactive && !visibilityHidden && ts.isJsxSelfClosingElement(node) && !node.attributes.properties.length && /(?:^|\.)Form$/.test(node.tagName.getText(source))) {
       const starts = mounts.get(file) ?? new Set<number>();
       starts.add(node.getStart(source));
       mounts.set(file, starts);
@@ -196,10 +213,10 @@ function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Ma
       if (line) {
         const event = controlEvent(node);
         bind(result, { file, line, id: attrs.get("data-story") ?? "", quint: attrs.get("data-quint"),
-          ...(event !== undefined ? { dispatch: event } : {}) }, inactive);
+          ...(event !== undefined ? { dispatch: event } : {}) }, inactive || visibilityHidden);
       }
     }
-    ts.forEachChild(node, (child) => visit(child, inactive));
+    ts.forEachChild(node, (child) => visit(child, inactive, visibilityHidden));
   };
   visit(source);
 }
