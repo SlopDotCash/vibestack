@@ -88,6 +88,14 @@ const taken: [group: string, utilities: string, names: RegExp][] = [
   ["font", "font-", /^(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|stretch(?:-.*)?)$/],
   ["weight", "font-", /^(?:sans|serif|mono|stretch(?:-.*)?)$/],
   ["gradient", "bg-gradient-", /^to(?:-.*)?$/],
+  ["blur", "blur- or backdrop-blur-", /^none$/],
+  ["leading", "leading-", /^(?:none|px)$/],
+  ["z", "z-", /^auto$/],
+  ["animate", "animate-", /^none$/],
+  ["dropShadow", "drop-shadow-", new RegExp(`^(?:none|white|black|current|inherit|transparent|(?:${palette})-\\d+)$`)],
+  ["rounded", "rounded-", /^(?:none|full|(?:b|bl|br|e|ee|es|l|r|s|se|ss|t|tl|tr)(?:-.*)?)$/],
+  ["motion.duration", "duration-", /^initial$/],
+  ["motion.ease", "ease-", /^(?:initial|linear)$/],
 ]
 /** Groups whose utilities share a prefix, so one name in both would be ambiguous: `text-<size>` and `text-<color>`. */
 const shared: [group: string, other: string, utility: string, sets: string][] = [

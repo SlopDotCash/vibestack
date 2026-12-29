@@ -144,7 +144,7 @@ test("Tailwind compiles each scale into its utility, and design.md lists each pa
 test("a token name Tailwind's utilities already give another meaning is refused, as is one name in two groups that share a utility", async () => {
   const add = (group: string, name: string) => {
     if (group === "color") return { ...tokens, color: { ...tokens.color, light: { ...tokens.color.light, [name]: "oklch(0.5 0.1 200)" } } }
-    const value = { text: "1rem", shadow: "0 1px 2px oklch(0 0 0)", font: "Inter", weight: "500", gradient: "none" }[group]
+    const value = { text: "1rem", shadow: "0 1px 2px oklch(0 0 0)", font: "Inter", weight: "500", gradient: "none", blur: "4px", leading: "1.5", z: "5", animate: "spin 1s linear infinite", dropShadow: "0 1px 2px oklch(0 0 0)", rounded: "4px" }[group]
     return { ...tokens, [group]: { ...(tokens as unknown as Record<string, object>)[group], [name]: value } }
   }
   for (const [group, name, problem] of [
@@ -155,7 +155,15 @@ test("a token name Tailwind's utilities already give another meaning is refused,
     ["font", "bold", "font.bold: Tailwind's font- already takes bold"], ["weight", "mono", "weight.mono: Tailwind's font- already takes mono"],
     ["weight", "sans", "weight.sans: also a font, so font-sans would set the font; rename one"],
     ["shadow", "white", "shadow.white: Tailwind's shadow- already takes white"], ["gradient", "to-r", "gradient.to-r: Tailwind's bg-gradient- already takes to-r"],
+    ["blur", "none", "blur.none: Tailwind's blur- or backdrop-blur- already takes none"],
+    ["leading", "none", "leading.none: Tailwind's leading- already takes none"], ["leading", "px", "leading.px: Tailwind's"],
+    ["z", "auto", "z.auto: Tailwind's z- already takes auto"],
+    ["animate", "none", "animate.none: Tailwind's animate- already takes none"],
+    ["dropShadow", "none", "dropShadow.none: Tailwind's drop-shadow- already takes none"], ["dropShadow", "red-500", "dropShadow.red-500: Tailwind's"],
+    ["rounded", "none", "rounded.none: Tailwind's rounded- already takes none"], ["rounded", "full", "rounded.full: Tailwind's"], ["rounded", "t-sm", "rounded.t-sm: Tailwind's"],
   ] as const) expect(() => parseTokens(add(group, name)), `${group}.${name}`).toThrow(problem)
+  expect(() => parseTokens({ ...tokens, motion: { ...tokens.motion, duration: { initial: "100ms" } } })).toThrow("motion.duration.initial: Tailwind's duration- already takes initial")
+  expect(() => parseTokens({ ...tokens, motion: { ...tokens.motion, ease: { linear: "linear" } } })).toThrow("motion.ease.linear: Tailwind's ease- already takes linear")
   expect(() => parseTokens({ ...add("color", "focus"), focus: { width: "3px" } })).toThrow("color.light.focus: also the focus ring width")
   expect(() => parseTokens({ ...add("color", "glow"), shadow: { glow: "0 0 8px oklch(0 0 0)" } })).toThrow("shadow.glow: also a color, so shadow-glow would set the color; rename one")
   expect(parseTokens({ ...add("color", "brand"), text: { "2xl": "1.5rem" }, z: { 50: "50" } }).color.light.brand).toBeDefined()
@@ -172,6 +180,8 @@ test("a token name Tailwind's utilities already give another meaning is refused,
   for (const [group, roots, namespace] of [
     ["color", ["bg", "text", "border", "outline", "ring", "ring-offset", "shadow", "inset-shadow", "inset-ring", "drop-shadow", "text-shadow", "fill", "stroke", "decoration", "divide", "accent", "caret", "placeholder", "from", "via", "to"], own("--color")],
     ["text", ["text"], own("--text")], ["shadow", ["shadow"], own("--shadow")], ["font", ["font"], own("--font")], ["weight", ["font"], own("--font-weight")],
+    ["blur", ["blur", "backdrop-blur"], own("--blur")], ["leading", ["leading"], own("--leading")], ["z", ["z"], own("--z-index")],
+    ["animate", ["animate"], own("--animate")], ["dropShadow", ["drop-shadow"], own("--drop-shadow")], ["rounded", ["rounded"], own("--radius")],
   ] as const) {
     const values = classes.flatMap((name) => roots.flatMap((root) => name.startsWith(`${root}-`) ? [name.slice(root.length + 1)] : []))
     const taken = [...new Set(values)].filter((value) => /^[a-z]/.test(value) && !(namespace as readonly string[]).includes(value))
