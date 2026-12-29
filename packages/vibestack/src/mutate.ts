@@ -216,7 +216,27 @@ function extractConjunctSpans(qnt: string, span: { start: number; end: number })
   while (start < end && /^val\s+\w+\s*=/.test(qnt.slice(start, end))) {
     const nl = qnt.indexOf("\n", start);
     if (nl < 0 || nl >= end) break;
-    ({ start, end } = trimSpan(qnt, nl + 1, end));
+    const indent = start - (qnt.lastIndexOf("\n", start - 1) + 1);
+    let depth = 0;
+    for (const ch of qnt.slice(start, nl)) {
+      if ("([{".includes(ch)) depth += 1;
+      else if (")]}".includes(ch)) depth -= 1;
+    }
+    let pos = nl + 1;
+    while (pos < end) {
+      const lineEnd = qnt.indexOf("\n", pos);
+      const stop = lineEnd < 0 || lineEnd > end ? end : lineEnd;
+      const line = qnt.slice(pos, stop);
+      const trimmed = line.trimStart();
+      const continues = depth > 0 || line.length - trimmed.length > indent || /^(?:and|or)\b/.test(trimmed);
+      if (!trimmed || !continues) break;
+      for (const ch of line) {
+        if ("([{".includes(ch)) depth += 1;
+        else if (")]}".includes(ch)) depth -= 1;
+      }
+      pos = stop + 1;
+    }
+    ({ start, end } = trimSpan(qnt, pos, end));
   }
   while (qnt[start] === "(" && qnt[end - 1] === ")" && enclosesWholeSpan(qnt, start, end)) {
     ({ start, end } = trimSpan(qnt, start + 1, end - 1));

@@ -1140,6 +1140,38 @@ console.log("swift 6.0.0");
   });
 });
 
+describe("mutate conjunct extraction", () => {
+  it("does not mistake a multiline val binding for the guard body", async () => {
+    const root = makeProject({
+      "spec/counter.md": [
+        "# Counter",
+        "",
+        "## Story: Count",
+        "",
+        "> Keep count bounded.",
+        "",
+        "### Bounded increment",
+        "",
+        "```quint",
+        "type S = { n: int }",
+        "pure val initial: S = { n: 0 }",
+        "pure def canInc(s: S): bool =",
+        "  val ok = s.n >= 0",
+        "    and s.n < 3",
+        "  ok and s.n != 1",
+        "pure def inc(s: S): S = { n: s.n + 1 }",
+        "pure def alwaysBounded(s: S): bool = s.n <= 3",
+        "```",
+        "",
+      ].join("\n"),
+    });
+    const mutated = await mutateSpec("spec/counter.md", { cwd: root, samples: 100, steps: 5, checkInvariants: false });
+    expect(mutated.total).toBe(2);
+    expect(mutated.invalid).toBe(0);
+    expect(mutated.mutants.map((m) => m.expr)).toEqual(["ok", "s.n != 1"]);
+  });
+});
+
 describe("runtime lazy-loading, manifest scoping, and zero-oracle TS debloat", () => {
   function traceLoadedModules(entryPath: string): string[] {
     const script = [
