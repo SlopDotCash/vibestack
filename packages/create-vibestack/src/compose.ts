@@ -324,7 +324,7 @@ function parseWorkspacePatterns(yamlText: string): string[] {
       if (rest.startsWith("[") && rest.endsWith("]")) {
         for (const item of rest.slice(1, -1).split(",")) {
           const clean = item.trim().replace(/^['"]|['"]$/g, "");
-          if (clean && !clean.startsWith("!")) patterns.push(clean);
+          if (clean) patterns.push(clean);
         }
         break;
       }
@@ -335,10 +335,12 @@ function parseWorkspacePatterns(yamlText: string): string[] {
     const item = /^\s*-\s*(.+)$/.exec(line);
     if (item?.[1]) {
       const clean = item[1].trim().replace(/^['"]|['"]$/g, "");
-      if (clean && !clean.startsWith("!")) patterns.push(clean);
+      if (clean) patterns.push(clean);
     }
   }
-  return patterns.map((pattern) => requireProjectPackagePath(pattern, "Workspace package pattern"));
+  return patterns.map((pattern) => pattern.startsWith("!")
+    ? `!${requireProjectPackagePath(pattern.slice(1), "Workspace package pattern")}`
+    : requireProjectPackagePath(pattern, "Workspace package pattern"));
 }
 
 export function discoverWorkspacePackageDirs(targetDir: string): string[] {
@@ -355,11 +357,14 @@ export function discoverWorkspacePackageDirs(targetDir: string): string[] {
   const workspacePath = path.join(root, "pnpm-workspace.yaml");
   if (fs.existsSync(workspacePath)) {
     const patterns = parseWorkspacePatterns(fs.readFileSync(workspacePath, "utf8"));
-    for (const pattern of patterns) {
+    const excluded = patterns
+      .filter((pattern) => pattern.startsWith("!"))
+      .map((pattern) => `${pattern.slice(1).replace(/\/+$/, "")}/package.json`);
+    for (const pattern of patterns.filter((entry) => !entry.startsWith("!"))) {
       const normalized = pattern.replace(/\/+$/, "");
       const matched = fs.globSync(`${normalized}/package.json`, {
         cwd: root,
-        exclude: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
+        exclude: ["**/node_modules/**", "**/dist/**", "**/.git/**", ...excluded],
       });
       for (const relManifest of matched) addManifest(relManifest);
     }
