@@ -2,6 +2,7 @@
 import { memo, useId, useState, type ReactNode } from "react";
 import { Button, cn, focusRing } from "@repo/ui";
 import { S, select, structureVersion, useStudioSelector } from "./studio.ts";
+import { inlineMarkdownMatches } from "../markdown.ts";
 
 import { describeRules, ruleTokens } from "../../../vibestack/src/formal-rules.ts";
 import type { RuleMeta } from "../graph.ts";
@@ -179,7 +180,7 @@ export const Dot = ({ mark, label }: { mark: Mark; label: string }) => (
 function inline(s: string, file: string): ReactNode[] {
   const out: ReactNode[] = [];
   let end = 0;
-  for (const m of s.matchAll(/`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g)) {
+  for (const m of inlineMarkdownMatches(s)) {
     out.push(s.slice(end, m.index));
     const k = m.index;
     if (m[1]) out.push(<code key={k} className="rounded-sm bg-muted px-1 font-mono">{m[1]}</code>);
