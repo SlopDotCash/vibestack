@@ -254,6 +254,11 @@ describe("eslint.ts security, bypass, and false-positive fixes", () => {
     expect(workspaceGlobs(root).include).toEqual(["packages/[a-z]*"]);
     expect(workspaceMemberDirs(root)).toEqual(["packages/alpha"]);
   });
+
+  it("reads the workspace packages of a pnpm-workspace.yaml that starts with a UTF-8 BOM", () => {
+    expect(parsePnpmWorkspacePackages("\uFEFFpackages:\n  - \"libs/*\"\n")).toEqual(["libs/*"]);
+    expect(parsePnpmWorkspacePackages("\uFEFFpackages: [\"libs/*\"]\n")).toEqual(["libs/*"]);
+  });
 });
 
 describe("config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes", () => {
