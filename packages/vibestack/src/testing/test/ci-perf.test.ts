@@ -498,6 +498,26 @@ describe("U5: weighted proof sharding", () => {
     }
     expect(seen.sort()).toEqual(["alpha", "beta", "delta", "epsilon", "gamma"]);
   });
+
+  it("does not read Object.prototype members as configured weights", () => {
+    const dir = makeTempDir();
+    const specs = ["constructor", "toString", "alpha"].map((name) => ({
+      name,
+      file: `spec/${name}.md`,
+      stories: [],
+      rules: [{ heading: "R0", code: "pure val x: int = 1", line: 1 }],
+      imports: [],
+      kinds: [],
+      instances: [],
+      qnt: "module m {}",
+      prose: "",
+    })) as unknown as Spec[];
+    // An empty weights file must behave like no weights at all, and an
+    // explicitly configured weight for such a name must still be honored.
+    expect(assignProofShard(specs, dir, 1, 1, {})).toEqual(assignProofShard(specs, dir, 1, 1));
+    expect(assignProofShard(specs, dir, 1, 1, { constructor: 7 }).estimatedWeight)
+      .toBe(assignProofShard(specs, dir, 1, 1).estimatedWeight + 4);
+  });
 });
 
 describe("U6: runtime toolchain split and narrowed formal tool detection", () => {
