@@ -74,6 +74,24 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(findSecrets(scrubbed)).toEqual([]);
   });
 
+  it("redacts numeric secret values and flags them as unredacted secrets", () => {
+    const payload = {
+      password: 123456,
+      token: 987654321,
+      api_secret: [111222, 333444],
+      auth: { pin: 4321 },
+      token_count: 42,
+    };
+    const scrubbed = redactPayload(payload);
+    expect(scrubbed.password).toBe("[REDACTED]");
+    expect(scrubbed.token).toBe("[REDACTED]");
+    expect(scrubbed.api_secret).toEqual(["[REDACTED]", "[REDACTED]"]);
+    expect(scrubbed.auth.pin).toBe("[REDACTED]");
+    expect(scrubbed.token_count).toBe(42);
+    expect(findSecrets(payload).length).toBeGreaterThanOrEqual(4);
+    expect(findSecrets(scrubbed)).toEqual([]);
+  });
+
   it("handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys", () => {
     const shared = { info: "hello", token: "ghp_1234567890abcdef1234567890abcdef1234" };
     const dag = { first: shared, second: shared };
