@@ -5,6 +5,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CheckScope } from "../src/page/CheckScope.tsx";
+import { inlineMarkdownMatches } from "../src/markdown.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
 import { Simulator, locateGenModule } from "../src/graph.ts";
@@ -454,5 +455,15 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+describe("Studio inline Markdown links", () => {
+  it("keeps a parenthesised segment in a link destination", () => {
+    const matches = inlineMarkdownMatches("See [the article](https://en.wikipedia.org/wiki/Foo_(bar)) and [plain](https://example.com/a) for details.");
+    expect(matches.map((m) => [m[2], m[3]])).toEqual([
+      ["the article", "https://en.wikipedia.org/wiki/Foo_(bar)"],
+      ["plain", "https://example.com/a"],
+    ]);
   });
 });
