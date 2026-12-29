@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CheckScope } from "../src/page/CheckScope.tsx";
 import { afterEach, describe, expect, it } from "vitest";
 import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/device.ts";
-import { Simulator, locateGenModule } from "../src/graph.ts";
+import { Simulator, graphOfSpec, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
 import {
@@ -61,6 +61,26 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+describe("state graph goals", () => {
+  it("does not pin a negated sometimes goal on the state it excludes", () => {
+    const text = [
+      "# Job", "", "## Domain", "", "### A job", "", "```rules",
+      "Choice Status is one of Queued or Done.",
+      "Kind Job means { status of Status }.",
+      "Value initial of Job equals { status set to Queued }.",
+      "Compute finish(s of Job) returning Job using { copy of s, status set to Done }.",
+      "```", "", "### A job can still be unfinished", "", "```rules",
+      "Check sometimesNotDone(s of Job) when not(s.status is Done).",
+      "```", "",
+    ].join("\n");
+    const graph = graphOfSpec("job.md", "spec", text);
+    expect(graph.nodes.find((n) => n.id === "Done")?.goal).toBeUndefined();
+    expect(graph.nodes.find((n) => n.id === "Queued")?.goal).toBeUndefined();
+    expect(graph.goals.map((g) => g.name)).toEqual(["sometimesNotDone"]);
+  });
 });
 
 describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the app")', () => {
