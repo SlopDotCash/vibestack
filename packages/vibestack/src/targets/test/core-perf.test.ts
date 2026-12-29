@@ -799,6 +799,17 @@ console.log("swift 6.0.0");
     });
     expect(parseCommandString("PROFILE=debug")).toBeUndefined();
     expect(parseCommandString("swift run Server && echo hi")?.args).toEqual(["run", "Server", "&&", "echo", "hi"]);
+    // Backslash-escaped spaces keep one token (env value included), a
+    // backslash before an ordinary character in double quotes is kept,
+    // and an unterminated quote is not a command at all.
+    expect(parseCommandString(String.raw`FOO=a\ b cmd arg\ with\ spaces`)).toEqual({
+      command: "cmd", args: ["arg with spaces"], env: { FOO: "a b" },
+    });
+    expect(parseCommandString(String.raw`cmd "a\nb" "c\"d" 'e\f'`)).toEqual({
+      command: "cmd", args: [String.raw`a\nb`, 'c"d', String.raw`e\f`], env: {},
+    });
+    expect(parseCommandString('swift run "unterminated')).toBeUndefined();
+    expect(parseCommandString("swift run 'unterminated")).toBeUndefined();
     const name = "vibestack-test-driver";
     const root = makeProject({});
     const binary = path.join(root, name);
