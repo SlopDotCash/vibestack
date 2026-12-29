@@ -364,6 +364,18 @@ describe("vibestack.json v2 schema and ownerConfigFor", () => {
     });
     expect(() => loadConfig(badCwd)).toThrow(/must stay within the project root/);
   });
+
+  it("keeps explore readyPath on the served origin and page inside the owner", () => {
+    const config = (explore: object) => makeProject({ "vibestack.json": JSON.stringify({ explore }) });
+    // "//host/health" is a protocol-relative URL, not a path: new URL would
+    // send the readiness probe to that host instead of the served app.
+    expect(() => loadConfig(config({ command: "serve", readyPath: "//example.invalid/health" }))).toThrow(/readyPath/);
+    expect(() => loadConfig(config({ command: "serve", readyPath: "/\\example.invalid/health" }))).toThrow(/readyPath/);
+    expect(() => loadConfig(config({ page: "..\\secret.html" }))).toThrow(/page must stay within/);
+    expect(() => loadConfig(config({ page: "/etc/passwd" }))).toThrow(/page must stay within/);
+    expect(loadConfig(config({ command: "serve", readyPath: "/health", page: "pages/index.html" })).explore)
+      .toEqual({ command: "serve", readyPath: "/health", page: "pages/index.html" });
+  });
 });
 
 describe("validateOwnerDir security and overlap checks", () => {
