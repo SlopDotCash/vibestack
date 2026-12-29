@@ -117,3 +117,25 @@ describe("external.ts security guardrails", () => {
     expect(fs.readFileSync(path.join(targetDir, "spec/index.md"), "utf8")).toBe("# Demo Spec\n");
   }));
 });
+
+describe("external kit destinations", () => {
+  test("refuses two kit entries writing the same destination", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    fs.writeFileSync(path.join(kitDir, "a.txt"), "A\n");
+    fs.writeFileSync(path.join(kitDir, "b.txt"), "B\n");
+    fs.writeFileSync(path.join(kitDir, "vibestack-target.json"), JSON.stringify({
+      name: "dup",
+      files: [{ from: "a.txt", to: "out.txt" }, { from: "b.txt", to: "./out.txt" }],
+    }));
+    expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+      .toThrow("out.txt");
+    fs.writeFileSync(path.join(kitDir, "vibestack-target.json"), JSON.stringify({
+      name: "dup-inline",
+      files: { "out.txt": "a.txt" },
+      inlineFiles: { "out.txt": "inline\n" },
+    }));
+    expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo"))
+      .toThrow("out.txt");
+    expect(fs.readdirSync(targetDir)).toEqual([]);
+  }));
+});
