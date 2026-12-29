@@ -61,7 +61,7 @@ export function catalogOrigin(baseUrl?: string): string {
 export async function loadLocalCatalog(
   origin: string, path: "/api/catalog" | "/api/emulators" | "/api/providers" | "/api/tasks", fetchImpl: typeof fetch = fetch, run?: string,
 ): Promise<unknown> {
-  const url = origin + path + (path === "/api/tasks" && run !== undefined ? "?run=" + run : "");
+  const url = origin + path + (path === "/api/tasks" && run !== undefined ? "?run=" + encodeURIComponent(run) : "");
   const response = await fetchImpl(url, {
     signal: AbortSignal.timeout(5000),
     ...(run === undefined ? {} : { headers: { "x-vibestack-namespace": run }, cache: "no-store" as const }),
