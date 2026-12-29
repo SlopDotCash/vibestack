@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import { findSecrets, redactStringSecrets } from "../../redact.ts";
+
+const token = "ddp_Xk9Qm2Zp7Rt4Vw8Ny3" + "Bc6Df1Gh5Jk0Ls9Qw2Er5T";
+
+describe("redact.ts deno token", () => {
+  it("redacts and detects Deno Deploy access tokens by its known shape", () => {
+    expect(redactStringSecrets(`value ${token} done`)).not.toContain(token);
+    expect(findSecrets(token).map((match) => match.reason)).toContain("deno-token");
+    expect(findSecrets(redactStringSecrets(token))).toEqual([]);
+  });
+});
