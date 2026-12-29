@@ -1052,21 +1052,18 @@ function bumpVibestackSpec(root: string, targetSpec: string, dryRun: boolean, ad
   if (fs.existsSync(pkgFile)) {
     const json = JSON.parse(fs.readFileSync(pkgFile, "utf8")) as Record<string, Record<string, string> | undefined>;
     let updatedRoot = false;
+    let changedRoot = false;
     for (const field of ["devDependencies", "dependencies"] as const) {
       if (json[field] && "vibestack" in json[field]) {
-        if (!allowCatalog || !fromDefaultCatalog(json[field].vibestack)) {
-          if (json[field].vibestack !== targetSpec) {
-            json[field].vibestack = targetSpec;
-            if (!dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
-            bumped.push(`package.json ${field}.vibestack -> ${targetSpec}`);
-          }
-          updatedRoot = true;
-          break;
-        }
         updatedRoot = true;
-        break;
+        if ((!allowCatalog || !fromDefaultCatalog(json[field].vibestack)) && json[field].vibestack !== targetSpec) {
+          json[field].vibestack = targetSpec;
+          changedRoot = true;
+          bumped.push(`package.json ${field}.vibestack -> ${targetSpec}`);
+        }
       }
     }
+    if (changedRoot && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
     if (!updatedRoot && addIfMissing) {
       json.devDependencies = { ...(json.devDependencies ?? {}), vibestack: targetSpec };
       if (!dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
