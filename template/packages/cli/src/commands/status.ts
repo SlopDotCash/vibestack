@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { defineCommand } from "../runner.ts";
+import { defineCommand, refusePositionals } from "../runner.ts";
 import { readJsonRecord } from "../workspace.ts";
 
 interface PackageSummary {
@@ -105,7 +105,9 @@ export const statusCommand = defineCommand({
       description: "Filter to one workspace package by name or relative path",
     },
   },
-  run: ({ flags }, ctx) => {
+  run: ({ flags, positionals }, ctx) => {
+    const refused = refusePositionals("status", positionals);
+    if (refused) return refused;
     const rootManifest = readJsonRecord(path.join(ctx.rootDir, "package.json"));
     const project = typeof rootManifest?.name === "string" ? rootManifest.name : path.basename(ctx.rootDir);
     const allPackages = listWorkspacePackages(ctx.rootDir);

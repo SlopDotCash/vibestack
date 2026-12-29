@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { DeploymentReceipt, StageTarget } from "vibestack/alchemy";
-import type { CliContext, CommandResult } from "../runner.ts";
+import { refusePositionals, type CliContext, type CommandResult } from "../runner.ts";
 import { resolveBinCommand, type ResolvedBin } from "../workspace.ts";
 
 interface DeployFlags {
@@ -98,9 +98,11 @@ async function runAlchemy(
 }
 
 export async function runDeploy(
-  { flags }: { readonly flags: DeployFlags; readonly positionals: readonly string[] },
+  { flags, positionals }: { readonly flags: DeployFlags; readonly positionals: readonly string[] },
   ctx: CliContext,
 ): Promise<CommandResult> {
+  const refused = refusePositionals("deploy", positionals);
+  if (refused) return refused;
   if (flags["dry-run"] && flags.destroy) {
     return { ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 };
   }
