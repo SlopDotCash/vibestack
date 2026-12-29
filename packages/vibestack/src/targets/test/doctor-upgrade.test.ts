@@ -849,6 +849,9 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     });
     expect(() => parseInitArgs(["--lang", "solidity", "--mode", "vibelang"])).toThrow(/cannot be combined/);
     expect(() => parseInitArgs(["--lang", "bogus"])).toThrow(/--lang must be one of/);
+    expect(() => parseInitArgs(["--exclude=,,"])).toThrow(/--exclude requires one or more/);
+    expect(() => parseInitArgs(["--exclude", " , "])).toThrow(/--exclude requires one or more/);
+    expect(parseInitArgs(["--exclude", "dist, .cache"]).options.exclude).toEqual(["dist", ".cache"]);
 
     const swiftDir = makeTempDir("vs-init-lang-swift-");
     initProject(swiftDir, { lang: "swift", yes: true, warn: () => {} });
