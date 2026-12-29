@@ -40,6 +40,16 @@ describe("plan.ts flag resolution", () => {
     expect(parseArgs([target], CWD, VERSION)).toMatchObject({ kind: "create", projectName: name });
   });
 
+  test("treats arguments after -- as the project directory, even flag-like ones", () => {
+    expect(parseArgs(["--", "-my-app"], CWD, VERSION)).toMatchObject({
+      kind: "create", targetArg: "-my-app", projectName: "my-app",
+    });
+    expect(parseArgs(["--no-install", "--", "my-app"], CWD, VERSION)).toMatchObject({
+      kind: "create", targetArg: "my-app", install: false,
+    });
+    expect(parseArgs(["--", "one", "two"], CWD, VERSION)).toMatchObject({ kind: "error" });
+  });
+
   test("maps legacy --mode typescript and --mode specs-only cleanly", () => {
     const tsCmd = parseArgs(["ts-app", "--mode", "typescript", "--no-install"], CWD, VERSION);
     expect(tsCmd.kind).toBe("create");
