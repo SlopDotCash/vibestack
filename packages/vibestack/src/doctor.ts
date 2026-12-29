@@ -213,7 +213,7 @@ const OTHER_DEPLOY = new RegExp(String.raw`\bwrangler\s+(?:(?:pages|versions)\s+
 const MAJORS: Record<string, number> = { tailwindcss: 4, alchemy: 2 };
 
 /** One `key: value` line of a block in pnpm-workspace.yaml, the key and the value unquoted. */
-const YAML_ENTRY = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^"'\s]*))\s*$/;
+const YAML_ENTRY = /^\s*["']?([^"'\s:]+(?:\/[^"'\s:]+)?)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^"'\s](?:[^"']*[^"'\s])?))?\s*$/;
 
 /** The versions pnpm-workspace.yaml's catalogs give each dependency: "" for the default (`catalog:` or `catalogs.default`), a name for each other of `catalogs:`. */
 function catalogs(workspace: string): Map<string, Map<string, string>> {
