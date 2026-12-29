@@ -349,16 +349,26 @@ function compareCodePoints(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function collectAssetFiles(rootDir: string, relDir = "", out: string[] = []): string[] {
+function collectAssetFiles(rootDir: string, relDir = "", out: string[] = [], ancestors: ReadonlySet<string> = new Set()): string[] {
   const current = relDir ? path.join(rootDir, relDir) : rootDir;
+  const real = fs.realpathSync(current);
+  if (ancestors.has(real)) throw new Error(`Asset directory links back into itself: ${relDir}`);
+  const chain = new Set(ancestors).add(real);
   const entries = fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => compareCodePoints(a.name, b.name));
   for (const entry of entries) {
     if (entry.name === ".DS_Store") continue;
     const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) {
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(path.join(rootDir, rel));
+    } catch {
+      if (entry.isSymbolicLink()) throw new Error(`Asset symlink is broken: ${rel}`);
+      continue;
+    }
+    if (stat.isDirectory()) {
       if (ASSET_SKIP_DIRS.has(entry.name)) continue;
-      collectAssetFiles(rootDir, rel, out);
-    } else if (entry.isFile()) {
+      collectAssetFiles(rootDir, rel, out, chain);
+    } else if (stat.isFile()) {
       out.push(rel);
     }
   }
