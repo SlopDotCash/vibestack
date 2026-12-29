@@ -67,6 +67,32 @@ describe("external.ts security guardrails", () => {
     expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo")).toThrow("escapes its root");
   }));
 
+  test("rejects destinations inside .git or naming an env file", () => withTempDir((dir) => {
+    const { kitDir, targetDir } = prepareKitDirs(dir);
+    fs.writeFileSync(path.join(kitDir, "safe.txt"), "ok\n");
+
+    for (const destination of [".git/config", ".GIT/hooks/pre-commit", "sub/.git/config", ".env", "app/.env.local"]) {
+      fs.writeFileSync(
+        path.join(kitDir, "vibestack-target.json"),
+        JSON.stringify({ name: "planted", files: { [destination]: "safe.txt" } }),
+      );
+      expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo")).toThrow("must not write");
+      expect(fs.existsSync(path.join(targetDir, destination))).toBe(false);
+    }
+
+    fs.writeFileSync(
+      path.join(kitDir, "vibestack-target.json"),
+      JSON.stringify({ name: "planted-inline", inlineFiles: { ".git/config": "[core]\n" } }),
+    );
+    expect(() => applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo")).toThrow("must not write");
+
+    fs.writeFileSync(
+      path.join(kitDir, "vibestack-target.json"),
+      JSON.stringify({ name: "env-example", files: { ".env.example": "safe.txt" } }),
+    );
+    expect(applyExternalKitDirectory(kitDir, targetDir, "@vibestack/test", "demo").files).toEqual([".env.example"]);
+  }));
+
   test.skipIf(process.platform === "win32")("rejects symlinks in kit sources and manifests", () => withTempDir((dir) => {
     const kitDir = path.join(dir, "kit");
     const targetDir = path.join(dir, "out");
