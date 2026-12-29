@@ -182,8 +182,13 @@ export function candidatePortsFor(project: string, started?: string): number[] {
         }
       } catch { /* ignore */ }
     }
-    const isVite = appDirs.some((dir) => dirHasVite(dir));
-    if (isVite) {
+    const scriptPorts = appDirs.flatMap((dir) => {
+      const port = parseCommandPort(packageScripts(dir).dev);
+      return port === undefined ? [] : [port];
+    });
+    if (scriptPorts.length > 0) {
+      ports.push(...scriptPorts);
+    } else if (appDirs.some((dir) => dirHasVite(dir))) {
       ports.push(...Array.from({ length: VITE_PORTS_TRIED }, (_, offset) => VITE_PORT + offset));
     } else {
       ports.push(...API_DEFAULT_PORTS);
