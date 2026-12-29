@@ -746,7 +746,10 @@ function readFlags(args: string[], known: Record<string, "flag" | "value">): { f
     if (!Object.hasOwn(known, name)) {
       if (name.startsWith("--")) throw new Error(`unknown option ${name}`);
       rest.push(args[i]);
-    } else if (known[name] === "flag") flags[name] = true;
+    } else if (known[name] === "flag") {
+      if (inline !== undefined) throw new Error(`${name} takes no value`);
+      flags[name] = true;
+    }
     else {
       const value = inline ?? args[++i];
       if (value === undefined) throw new Error(`${name} needs a value`);
