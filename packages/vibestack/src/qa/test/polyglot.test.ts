@@ -214,6 +214,7 @@ describe("qa/runners parsers and selection", () => {
     });
 
     expect(() => assertPathWithinRoot(root, "../outside.kt")).toThrow(/escapes project root/i);
+    expect(assertPathWithinRoot(root, "..data/AppTest.kt")).toBe(path.join(fs.realpathSync(root), "..data/AppTest.kt"));
     expect(() => assertPathWithinRoot(root, "/etc/passwd")).toThrow(/must be relative/i);
 
     const gradlewPath = path.join(root, "android", "gradlew");
