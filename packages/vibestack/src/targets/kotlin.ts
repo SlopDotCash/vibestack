@@ -462,6 +462,9 @@ export function emitKotlinModule(ir: ModuleIR): {
     lines.push(...emitKtRecordJsonHelpers(r));
   }
 
+  for (const c of spec.constants) {
+    lines.push(`    val ${ktIdent(c.name)}: ${ktTypeStr(c.type)} = ${translateNativeExpr(c.expr, spec, dialect, new Map())}`, "");
+  }
   for (const h of spec.helpers) {
     const locals = new Map(h.params.map((p) => [p.name, ktIdent(p.name)]));
     const paramsStr = h.params.map((p) => `${ktIdent(p.name)}: ${ktTypeStr(p.type)}`).join(", ");

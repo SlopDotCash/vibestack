@@ -107,6 +107,12 @@ export interface NativeRuleSpec {
   readonly citation: string;
 }
 
+export interface NativeConstantSpec {
+  readonly name: string;
+  readonly type: NativeType;
+  readonly expr: Json;
+}
+
 export interface NativeHelperSpec {
   readonly name: string;
   readonly params: readonly NativeField[];
@@ -134,6 +140,7 @@ export interface NativeModuleSpec {
   readonly invariants: readonly NativeRuleSpec[];
   readonly stepInvariants: readonly NativeRuleSpec[];
   readonly helpers: readonly NativeHelperSpec[];
+  readonly constants: readonly NativeConstantSpec[];
 }
 
 export interface NativeExprDialect {
@@ -670,6 +677,34 @@ export function extractNativeModuleSpec(ir: ModuleIR): NativeModuleSpec {
     });
   }
 
+  const constants: NativeConstantSpec[] = [];
+  {
+    const pending = new Map<string, Json>();
+    for (const v of ir.vals) {
+      const name = String(v.name);
+      if (name === "initial" || roleDefNames.has(name) || ir.simulatorOnly.has(name) || !v.expr) continue;
+      pending.set(name, v);
+    }
+    const placed = new Set<string>();
+    const visit = (name: string, seen: ReadonlySet<string>): void => {
+      if (placed.has(name) || seen.has(name)) return;
+      const v = pending.get(name);
+      if (!v) return;
+      const refs = new Set<string>();
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== "object") return;
+        const rec = node as Record<string, unknown>;
+        if (rec.kind === "name" && typeof rec.name === "string" && pending.has(rec.name)) refs.add(rec.name);
+        for (const child of Object.values(rec)) walk(child);
+      };
+      walk(v.expr);
+      for (const ref of refs) if (ref !== name) visit(ref, new Set(seen).add(name));
+      placed.add(name);
+      constants.push({ name, type: resolveNativeType(ir, v.typeAnnotation ?? ir.inferred(v.id), targetKinds), expr: v.expr });
+    };
+    for (const name of pending.keys()) visit(name, new Set());
+  }
+
   const stateType = ir.roles.stateType ? resolveNativeType(ir, ir.roles.stateType, targetKinds) : undefined;
   const senderType = ir.roles.sender ? resolveNativeType(ir, ir.roles.sender, targetKinds) : undefined;
 
@@ -693,6 +728,7 @@ export function extractNativeModuleSpec(ir: ModuleIR): NativeModuleSpec {
     invariants,
     stepInvariants,
     helpers,
+    constants,
   };
 }
 
@@ -1158,6 +1194,9 @@ export function emitSwiftModule(ir: ModuleIR): {
 
   lines.push(...emitSwiftEventEnum(spec));
   lines.push(`public enum ${specTy} {`);
+  for (const c of spec.constants) {
+    lines.push(`    public static let ${swiftIdent(c.name)}: ${swiftTypeStr(c.type)} = ${translateNativeExpr(c.expr, spec, dialect, new Map())}`, "");
+  }
   for (const h of spec.helpers) {
     const locals = new Map(h.params.map((p) => [p.name, swiftIdent(p.name)]));
     const paramsStr = h.params.map((p) => `_ ${swiftIdent(p.name)}: ${swiftTypeStr(p.type)}`).join(", ");
