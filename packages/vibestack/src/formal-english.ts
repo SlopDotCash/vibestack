@@ -280,7 +280,9 @@ export function readFormal(source: string, file: string, line: number, module: s
     add("update", [field.id, ...referencesOf(value)], "/" + name);
   }
   const [, preserved] = pattern(/^Keep ([a-z]\w*(?:, [a-z]\w*)*)\.$/, "Keep the unchanged fields, or Keep none.");
-  const kept = preserved === "none" ? [] : preserved.split(", ").map(mark);
+  // "Keep none." keeps nothing, unless none is the one field still
+  // pending: then it keeps that field, as printFormal writes it.
+  const kept = preserved === "none" && !(pending.size === 1 && pending.has("none")) ? [] : preserved.split(", ").map(mark);
   if (pending.size) errorAt(span(), "incomplete frame, explicitly set or keep " + [...pending.keys()].join(", "));
   add("frame", kept.map((f) => f.id));
   const outputs: FormalExpr[] = [];
