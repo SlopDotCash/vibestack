@@ -28,7 +28,7 @@ import { treeSnapshot } from "../../targets/test/_helpers.ts";
 import { upgradeProject, MANIFEST_PATH } from "../../upgrade.ts";
 import { filesUnder, pruneSidecars, servedAt, tokenize } from "../../util.ts";
 import { vibelangHmrGuard } from "../../vite.ts";
-import { worktreesCommand } from "../../worktrees.ts";
+import { formatBytes, worktreesCommand } from "../../worktrees.ts";
 
 const tempDirs: string[] = [];
 
@@ -365,6 +365,14 @@ describe("config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes"
     execFileSync("git", ["add", "."], { cwd: root });
     execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: root });
     await expect(worktreesCommand(root, ["add", "demo", "--purpose", "test", "--base", "-f"])).rejects.toThrow(/cannot name a base revision/);
+  });
+
+  it("carries a rounded byte size into the next unit instead of printing 1024.0", () => {
+    expect(formatBytes(1023)).toBe("1023 B");
+    expect(formatBytes(1024)).toBe("1.0 KB");
+    expect(formatBytes(1024 * 1024 - 1)).toBe("1.0 MB");
+    expect(formatBytes(1024 * 1024 * 1024 - 1)).toBe("1.0 GB");
+    expect(formatBytes(1536)).toBe("1.5 KB");
   });
 });
 
