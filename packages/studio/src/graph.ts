@@ -429,16 +429,30 @@ function extractSender(guardBody: string | undefined, roles: string[]): string |
 function extractFromStates(guardBody: string | undefined, stateParam: string, statusField: string, variants: string[]): string[] | undefined {
   if (!guardBody) return undefined;
   const escaped = `${escapeRegex(stateParam)}\\.${escapeRegex(statusField)}`;
-  const eqMatches = [...guardBody.matchAll(new RegExp(`\\b${escaped}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g"))]
-    .map((m) => m[1]).filter((v) => variants.includes(v));
+  const eqRe = new RegExp(`\\b${escaped}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g");
+  const eqMatches = [...guardBody.matchAll(eqRe)]
+    .filter((m) => variants.includes(m[1]));
   const neqMatches = [...guardBody.matchAll(new RegExp(`\\b${escaped}\\s*!=\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g"))]
     .map((m) => m[1]).filter((v) => variants.includes(v));
-  if (eqMatches.length) {
-    const isNegated = new RegExp(`not\\s*\\([^)]*\\b${escaped}\\s*==`).test(guardBody);
-    if (!isNegated) return [...new Set(eqMatches)];
+  // An eq inside not(...) is not a positive requirement; a not(...) holding only
+  // eq comparisons blocks each of them, as != does.
+  const blocked = new Set(neqMatches);
+  const negatedSpans: [number, number][] = [];
+  for (const not of guardBody.matchAll(/\bnot\s*\(/g)) {
+    const open = not.index + not[0].length - 1;
+    const close = findMatching(guardBody, open, "(", ")");
+    if (close < 0) continue;
+    negatedSpans.push([not.index, close]);
+    const inner = guardBody.slice(open + 1, close);
+    const comparisons = [...inner.matchAll(eqRe)].filter((m) => variants.includes(m[1]));
+    const rest = inner.replace(eqRe, "").replace(/\b(?:and|or)\b/g, "").trim();
+    if (comparisons.length && !rest) for (const m of comparisons) blocked.add(m[1]);
   }
-  if (neqMatches.length) {
-    const blocked = new Set(neqMatches);
+  const positive = eqMatches
+    .filter((m) => !negatedSpans.some(([from, to]) => m.index > from && m.index < to))
+    .map((m) => m[1]).filter((v) => !blocked.has(v));
+  if (positive.length) return [...new Set(positive)];
+  if (blocked.size) {
     const allowed = variants.filter((v) => !blocked.has(v));
     if (allowed.length) return allowed;
   }
