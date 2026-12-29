@@ -424,6 +424,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     await runCli(["cap-app", "--with", "capacitor", "--without", "alchemy,design-system", "--no-install"], cwd);
     const target = path.join(cwd, "cap-app");
     const capConfig = fs.readFileSync(path.join(target, "apps/app/capacitor.config.ts"), "utf8");
+    expect(capConfig).toContain('appId: "dev.vibestack.capApp"');
     expect(capConfig).toContain("VIBESTACK_CAP_DEV_URL");
     expect(capConfig).toContain('process.env.NODE_ENV === "production"');
     expect(fs.readFileSync(path.join(target, "apps/app/package.json"), "utf8")).toContain("@capacitor/core");
