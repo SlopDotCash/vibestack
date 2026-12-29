@@ -49,6 +49,13 @@ describe("version-check semver, cache, and project detection", () => {
     expect(compareSemver(parseSemver("0.3.5")!, parseSemver("0.3.8")!)).toBe(-1);
     expect(compareSemver(parseSemver("0.3.8-alpha.1")!, parseSemver("0.3.8")!)).toBe(-1);
     expect(compareSemver(parseSemver("0.3.8")!, parseSemver("0.3.8")!)).toBe(0);
+    for (const invalid of ["01.2.3", "1.02.3", "1.2.3-01", "1.2.3-alpha..1", "1.2.3-...", "1.2.3+.."]) {
+      expect(parseSemver(invalid), invalid).toBeUndefined();
+    }
+    const bigger = parseSemver("1.0.0-alpha.9007199254740993")!;
+    const smaller = parseSemver("1.0.0-alpha.9007199254740992")!;
+    expect(compareSemver(bigger, smaller)).toBe(1);
+    expect(compareSemver(smaller, bigger)).toBe(-1);
 
     expect(classifyVersionDrift("0.3.5", "0.3.8")).toBe("minor-or-patch");
     expect(classifyVersionDrift("0.3.8", "0.4.0")).toBe("minor-or-patch");
