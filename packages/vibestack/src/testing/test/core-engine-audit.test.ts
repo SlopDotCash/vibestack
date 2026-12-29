@@ -33,6 +33,7 @@ import {
 import { codeOf, defines, expandListHelpers } from "../../parse.ts";
 import { isolatedCopies, readVerdict } from "../../prove.ts";
 import { quoteCmdArg, spawnable } from "../../run.ts";
+import { linkAgentHooks } from "../../skill-links.ts";
 import { parseStamps } from "../../toolchain.ts";
 import { checkVerifiedSource } from "../../units.ts";
 
@@ -419,6 +420,18 @@ describe("codegen fixes (vibe, print, kinds)", () => {
 });
 
 describe("installed, toolchain, gen-fast, and cache fixes", () => {
+  it("keeps a user's hook that merely mentions vibestack-hook", () => {
+    withTempDir("vibestack-hook-", (project) => {
+      const file = path.join(project, ".codex/hooks.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "echo vibestack-hook is mine, keep me" }] }] } }, null, 2));
+      linkAgentHooks(project, () => {});
+      const after = fs.readFileSync(file, "utf8");
+      expect(after).toContain("echo vibestack-hook is mine, keep me");
+      expect(after).toContain("worktrees hook session-start");
+    });
+  });
+
   it("matches space-joined multi-file stamps on restored CI caches", () => {
     const prevCi = process.env.CI;
     process.env.CI = "true";
