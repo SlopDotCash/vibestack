@@ -124,6 +124,20 @@ describe("Swift and Kotlin TargetBackends", () => {
     expect(kotlinTarget.isTestFile?.("src/Counter.kt")).toBe(false);
   });
 
+  it.concurrent("declares pure val constants the native code references", async () => {
+    const specMd = COUNTER_SPEC_MD
+      .replace("pure val initial: State = { mode: Ready, count: 0 }", "pure val MAX_COUNT: int = 10\n\npure val DOUBLE_MAX: int = MAX_COUNT * 2\n\npure val initial: State = { mode: Ready, count: 0 }")
+      .replace("s.mode == Ready and delta > 0", "s.mode == Ready and delta > 0 and s.count + delta <= MAX_COUNT")
+      .replace("pure def alwaysNonNegative(s: State): bool = s.count >= 0", "pure def alwaysNonNegative(s: State): bool = s.count >= 0 and s.count <= DOUBLE_MAX");
+    const { model } = await compileSpecMarkdown(makeTempDir, "counter", specMd, "vs-native-consts");
+    const swift = emitSwiftModule(model.ir).bridgeContent;
+    expect(swift).toContain("public static let MAX_COUNT: Int64 = Int64(10)");
+    expect(swift).toContain("public static let DOUBLE_MAX: Int64 = ((MAX_COUNT) * (Int64(2)))");
+    const kotlin = emitKotlinModule(model.ir).bridgeContent;
+    expect(kotlin).toContain("val MAX_COUNT: Long = 10L");
+    expect(kotlin).toContain("val DOUBLE_MAX: Long = ((MAX_COUNT) * (2L))");
+  });
+
   it.concurrent("emits idiomatic Swift 6, typechecks with swiftc 6.3.1, replays Quint traces, and runs self-tests + custom testCommand", async () => {
     const { specs, models, model } = await compileSpecMarkdown(makeTempDir, "counter", COUNTER_SPEC_MD, "vs-swift");
     const emittedMod = emitSwiftModule(model.ir);
