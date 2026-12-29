@@ -60,14 +60,15 @@ export function outlineOf(file: string, text: string): Outline {
   lines.forEach(({ text: line, kind }, i) => {
     const end = i < lines.length - 1 ? "\n" : "";
     if (kind === "story" || (kind === "rule" && !story)) {
-      const title = kind === "story" ? line.slice(3) : "";
+      const title = kind === "story" ? line.trimStart().slice(3) : "";
       story = { id: o.counter++, title, body: "", origin: kind === "story" ? nodeId(file, storyKey(title)) : "", rules: [] };
       o.stories.push(story);
       rule = undefined;
       if (kind === "story") return;
     }
     if (kind === "rule") {
-      rule = { id: o.counter++, title: line.slice(4), body: "", origin: nodeId(file, ruleKey(story!.title, line.slice(4))) };
+      const title = line.trimStart().slice(4);
+      rule = { id: o.counter++, title, body: "", origin: nodeId(file, ruleKey(story!.title, title)) };
       story!.rules.push(rule);
     } else if (i === 0 && line.startsWith("# ")) o.title = line.slice(2);
     else if (rule) rule.body += line + end;
