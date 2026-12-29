@@ -356,11 +356,12 @@ function resolvePlan(raw: RawFlags, cwd: string): CliCommand {
     raw.source.kind === "example"
     && (raw.explicitTarget !== undefined
       || raw.explicitLang !== undefined
+      || raw.explicitMode !== undefined
       || raw.explicitRuntime !== undefined
       || raw.withModules.length > 0
       || raw.withoutModules.length > 0)
   ) {
-    return { kind: "error", message: "--example cannot be combined with --target, --lang, --runtime, --with, or --without." };
+    return { kind: "error", message: "--example cannot be combined with --target, --lang, --mode, --runtime, --with, or --without." };
   }
 
   const modeLang: ScaffoldLang | undefined = raw.explicitMode === "typescript"
