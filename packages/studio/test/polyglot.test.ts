@@ -10,6 +10,7 @@ import { candidatePortsFor, deviceView, parseAppDirResponse } from "../src/devic
 import { Simulator, locateGenModule } from "../src/graph.ts";
 import { formatAppCommand, markComponentsUnavailable, shouldFetchComponents } from "../src/page/projectView.ts";
 import { ensurePreview } from "../src/preview.ts";
+import { outlineOf, textOf } from "../src/markdown.ts";
 import {
   appScript,
   buildCommand,
@@ -454,5 +455,16 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     expect(simStep.available).toBe(true);
     expect(simStep.state).toEqual({ balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" });
+  });
+});
+
+describe("studio markdown outline round trip", () => {
+  it("writes a rule before the first story back byte for byte", () => {
+    for (const src of ["# T\n\n### Rule one\nbody\n", "### Rule one\nbody\n"]) {
+      expect(textOf(outlineOf("spec/x.md", src))).toBe(src);
+    }
+    const outline = outlineOf("spec/x.md", "### Rule one\nbody\n");
+    outline.stories[0]!.title = "Named";
+    expect(textOf(outline)).toBe("## Named\n### Rule one\nbody\n");
   });
 });
