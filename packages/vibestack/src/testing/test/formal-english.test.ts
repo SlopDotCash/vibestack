@@ -38,6 +38,38 @@ describe("controlled English version 1", () => {
     expect(changed.rules[1].key).toBe("Story: Check out / Pay what is due");
   });
 
+  it("keeps a field named none, and still reads Keep none as keep-nothing when nothing is left", () => {
+    const types = `type Order = { none: int, total: int }
+type Role = Shopper | Staff
+pure val initial: Order = { none: 0, total: 0 }`;
+    const rule = (frame: string) => `Rule checkout.payment version 1.
+Action pay changes Order as o with actor by of Role.
+Field none uses cents from 0 to 300.
+Field total uses cents from 0 to 300.
+Allow exactly when by is Shopper.
+${frame}
+Emit nothing.
+On refusal keep all and emit nothing.`;
+    const kept = readFormal(rule("Set total to old.total.\nKeep none."), file, 1, "index", formalSymbols(types));
+    expect(kept.kept.map((f) => f.name)).toEqual(["none"]);
+    expect(readFormal(printFormal(kept), file, 1, "index", formalSymbols(types)).kept.map((f) => f.name)).toEqual(["none"]);
+    const nothing = readFormal(rule("Set none to old.none.\nSet total to old.total.\nKeep none."), file, 1, "index", formalSymbols(types));
+    expect(nothing.kept).toEqual([]);
+  });
+
+  it("lets a field named none be kept, and still reads Keep none as keep-nothing when it was set", () => {
+    const noneSymbols = formalSymbols(orderTypes.replaceAll("units", "none"));
+    const base = payment.replace("Field units uses units", "Field none uses units");
+    const keeping = base
+      .replace("Keep units, due.", "Set due to old.due.\nKeep none.");
+    const kept = readFormal(keeping, file, 32, "index", noneSymbols);
+    expect(kept.kept.map((f) => f.name)).toEqual(["none"]);
+    expect(readFormal(printFormal(kept), file, 32, "index", noneSymbols).kept.map((f) => f.name)).toEqual(["none"]);
+    const setting = base
+      .replace("Keep units, due.", "Set due to old.due.\nSet none to old.none.\nKeep none.");
+    expect(readFormal(setting, file, 32, "index", noneSymbols).kept).toEqual([]);
+  });
+
   it("distinguishes an ownership migration from a legacy prose edit and keeps the Quint location", () => {
     const spec = parse(checkout());
     const r = spec.rules[1];
