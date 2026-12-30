@@ -32,7 +32,7 @@ const SECRET_HEADER_EXACT = new Set([
   "x-alchemy-token",
 ]);
 
-const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature)/i;
+const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature|two-factor|2fa)/i;
 
 const SECRET_QUERY_EXACT = new Set([
   "key",
@@ -54,6 +54,8 @@ const SECRET_QUERY_EXACT = new Set([
   "x-amz-credential",
   "x-amz-security-token",
   "code",
+  "two_factor_code",
+  "2fa_code",
 ]);
 
 const SAFE_TELEMETRY_KEYS = new Set([
@@ -120,7 +122,7 @@ const SOLANA_KEYPAIR_CONTEXT_RE = /(?:keypair|secret|private)/i;
 
 const INLINE_ABSOLUTE_URL_RE = /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s"'`<>()]+/gi;
 const INLINE_SECRET_PARAM_RE =
-  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
+  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code|(?:two[_-]?factor|2fa)[_-]?codes?)=([^&#\s"'`<>]+)/gi;
 
 const VALID_VOLATILE_KINDS = new Set<string>([
   "uuid",
@@ -249,6 +251,9 @@ export function isSecretKeyName(key: string): boolean {
     ) {
       return true;
     }
+  }
+  if (normalized === "two_factor_code" || normalized === "two_factor_codes" || normalized === "2fa_code" || normalized === "2fa_codes") {
+    return true;
   }
   const last = words.at(-1);
   if (
