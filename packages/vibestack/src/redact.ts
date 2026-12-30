@@ -32,7 +32,7 @@ const SECRET_HEADER_EXACT = new Set([
   "x-alchemy-token",
 ]);
 
-const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature)/i;
+const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature|badge-(?:id|number)|access-card-number|key-fob-id|rfid-uid)/i;
 
 const SECRET_QUERY_EXACT = new Set([
   "key",
@@ -54,6 +54,11 @@ const SECRET_QUERY_EXACT = new Set([
   "x-amz-credential",
   "x-amz-security-token",
   "code",
+  "badge_id",
+  "badge_number",
+  "access_card_number",
+  "key_fob_id",
+  "rfid_uid",
 ]);
 
 const SAFE_TELEMETRY_KEYS = new Set([
@@ -120,7 +125,7 @@ const SOLANA_KEYPAIR_CONTEXT_RE = /(?:keypair|secret|private)/i;
 
 const INLINE_ABSOLUTE_URL_RE = /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s"'`<>()]+/gi;
 const INLINE_SECRET_PARAM_RE =
-  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
+  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code|badge[_-](?:id|number)|access[_-]card[_-]number|key[_-]fob[_-]id|rfid[_-]uid)=([^&#\s"'`<>]+)/gi;
 
 const VALID_VOLATILE_KINDS = new Set<string>([
   "uuid",
@@ -249,6 +254,9 @@ export function isSecretKeyName(key: string): boolean {
     ) {
       return true;
     }
+  }
+  if (normalized === "badge_id" || normalized === "badge_number" || normalized === "access_card_number" || normalized === "key_fob_id" || normalized === "rfid_uid") {
+    return true;
   }
   const last = words.at(-1);
   if (
