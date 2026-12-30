@@ -32,7 +32,7 @@ const SECRET_HEADER_EXACT = new Set([
   "x-alchemy-token",
 ]);
 
-const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature)/i;
+const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature|voice-recording-record|audio-recording-transcript|call-recording-transcript|meeting-recording-transcript)/i;
 
 const SECRET_QUERY_EXACT = new Set([
   "key",
@@ -54,6 +54,10 @@ const SECRET_QUERY_EXACT = new Set([
   "x-amz-credential",
   "x-amz-security-token",
   "code",
+  "voice_recording_record",
+  "audio_recording_transcript",
+  "call_recording_transcript",
+  "meeting_recording_transcript",
 ]);
 
 const SAFE_TELEMETRY_KEYS = new Set([
@@ -120,7 +124,7 @@ const SOLANA_KEYPAIR_CONTEXT_RE = /(?:keypair|secret|private)/i;
 
 const INLINE_ABSOLUTE_URL_RE = /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s"'`<>()]+/gi;
 const INLINE_SECRET_PARAM_RE =
-  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
+  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code|voice[_-]recording[_-]record|audio[_-]recording[_-]transcript|call[_-]recording[_-]transcript|meeting[_-]recording[_-]transcript)=([^&#\s"'`<>]+)/gi;
 
 const VALID_VOLATILE_KINDS = new Set<string>([
   "uuid",
@@ -249,6 +253,9 @@ export function isSecretKeyName(key: string): boolean {
     ) {
       return true;
     }
+  }
+  if (normalized === "voice_recording_record" || normalized === "audio_recording_transcript" || normalized === "call_recording_transcript" || normalized === "meeting_recording_transcript") {
+    return true;
   }
   const last = words.at(-1);
   if (
