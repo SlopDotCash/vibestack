@@ -32,7 +32,7 @@ const SECRET_HEADER_EXACT = new Set([
   "x-alchemy-token",
 ]);
 
-const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature)/i;
+const SECRET_HEADER_FRAGMENT = /(?:secret|token|key|password|passwd|credential|auth|cookie|signature|property-valuation-amount|home-appraisal-value|property-tax-amount|land-ownership-record)/i;
 
 const SECRET_QUERY_EXACT = new Set([
   "key",
@@ -54,6 +54,10 @@ const SECRET_QUERY_EXACT = new Set([
   "x-amz-credential",
   "x-amz-security-token",
   "code",
+  "property_valuation_amount",
+  "home_appraisal_value",
+  "property_tax_amount",
+  "land_ownership_record",
 ]);
 
 const SAFE_TELEMETRY_KEYS = new Set([
@@ -120,7 +124,7 @@ const SOLANA_KEYPAIR_CONTEXT_RE = /(?:keypair|secret|private)/i;
 
 const INLINE_ABSOLUTE_URL_RE = /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s"'`<>()]+/gi;
 const INLINE_SECRET_PARAM_RE =
-  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
+  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code|property[_-]valuation[_-]amount|home[_-]appraisal[_-]value|property[_-]tax[_-]amount|land[_-]ownership[_-]record)=([^&#\s"'`<>]+)/gi;
 
 const VALID_VOLATILE_KINDS = new Set<string>([
   "uuid",
@@ -249,6 +253,9 @@ export function isSecretKeyName(key: string): boolean {
     ) {
       return true;
     }
+  }
+  if (normalized === "property_valuation_amount" || normalized === "home_appraisal_value" || normalized === "property_tax_amount" || normalized === "land_ownership_record") {
+    return true;
   }
   const last = words.at(-1);
   if (
