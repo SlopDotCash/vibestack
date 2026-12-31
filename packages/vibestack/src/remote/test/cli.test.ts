@@ -3,8 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AGENT_GUIDANCE, largestBoat, stoppedToDelete, suggestLimit, turboPassesChrome, withAgentBlock, withShellBlock } from "../cli.ts";
+import { AGENT_GUIDANCE, largestBoat, spreadArgs, stoppedToDelete, suggestLimit, turboPassesChrome, withAgentBlock, withShellBlock } from "../cli.ts";
+import { digest, findWorktree, laneOf } from "../machine.ts";
 import type { RunRecord } from "../wire.ts";
+import { dirs, laptopWith, read, registerCleanup, repo, write } from "./helpers.ts";
+
+registerCleanup();
 
 const GB = 1024 ** 3;
 const run = (outcome: RunRecord["outcome"], peakGb: number, limitGb = 8) => ({ outcome, peakBytes: peakGb * GB, limitBytes: limitGb * GB });
@@ -100,6 +104,59 @@ describe("withAgentBlock", () => {
     expect([once.startsWith("# my rules\n<!-- >>> vibestack remote >>> -->"), withAgentBlock(once), withAgentBlock(older), once.includes("Never set `VIBESTACK_REMOTE=off`")])
       .toEqual([true, once, once, true]);
   });
+});
+
+describe("spread", () => {
+  it("keeps a shim's own command line, so its limits apply, and sends any other through a shell on the box", () => {
+    expect(["pnpm --filter app test", "vsr cargo test", "pnpm lint && pnpm test", "cargo test", "pnpm test 'a b'"].map(spreadArgs)).toEqual([
+      ["exec", "pnpm", "--filter", "app", "test"], ["exec", "vsr", "cargo", "test"],
+      ["exec", "vsr", "sh", "-c", "pnpm lint && pnpm test"], ["exec", "vsr", "sh", "-c", "cargo test"], ["exec", "vsr", "sh", "-c", "pnpm test 'a b'"],
+    ]);
+  });
+
+  it("names a sandbox of its own for each lane of a worktree, and refuses a lane that is none", () => {
+    const dir = repo({ "a.txt": "a" });
+    const [own, second, third] = [undefined, 2, 3].map((lane) => findWorktree(dir, lane)!);
+    expect([new Set([own!.key, second!.key, third!.key]).size, own!.lane, second!.lane, second!.repoKey === own!.repoKey]).toEqual([3, undefined, 2, true]);
+    expect([{}, { VIBESTACK_REMOTE_LANE: "1" }, { VIBESTACK_REMOTE_LANE: "8" }].map(laneOf)).toEqual([undefined, undefined, 8]);
+    expect(() => laneOf({ VIBESTACK_REMOTE_LANE: "9" })).toThrow("VIBESTACK_REMOTE_LANE is 1 to 8, not 9");
+  });
+
+  it("runs each command at the same time on a sandbox of its own, stops the extra one, and exits with the failure", async () => {
+    const boat = { defaultProvider: "boat", providers: { boat: { kind: "boat", paidExtras: true } }, homeFiles: [] };
+    const { laptop, home, dir, tool, cli } = laptopWith({}, {}, boat, "bx_1");
+    const other = `${home}-2`;
+    dirs.push(other);
+    fs.cpSync(home, other, { recursive: true, verbatimSymlinks: true });
+    const states = path.join(laptop, ".cache", "vibestack", "remote");
+    for (const [lane, id] of [[undefined, "bx_1"], [2, "bx_2"]] as const) {
+      const install = read(path.join(states, "box"), `${digest("bx_1")}.json`);
+      write(path.join(states, "box"), `${digest(id)}.json`, install);
+      write(path.join(states, "boat"), `${findWorktree(dir, lane)!.key}.json`, JSON.stringify({ id, worktree: dir, host: "box.test", port: lane ?? 1, extendedAt: Date.now(), type: "default" }));
+    }
+    tool("boat", `echo "$1 $2" >> "$HOME/boat-calls"; echo '{"sandbox":{"id":"'$2'","state":"running","type":"default","sshEndpoint":"box.test:1"}}'`);
+    tool("ssh", `box="${home}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -O) exit 0 ;;
+    -p) [ "$2" != 2 ] || box="${other}"; shift 2 ;;
+    -o|-i|-L) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift
+cd "$box" && HOME="$box" VS_YOUNG_S=0 VS_PREPARE_RETRY_MS=0 exec sh -c "$*"
+`);
+    const meet = (mine: string, theirs: string) => `touch ${mine}; n=0; while [ ! -f ${theirs} ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; [ -f ${theirs} ]`;
+    const [a, b] = [path.join(laptop, "one"), path.join(laptop, "two")];
+    const result = await cli(["spread", `${meet(a, b)} && echo first $HOME`, `${meet(b, a)} && echo second $HOME; exit 3`]);
+    expect([result.code, result.out.trim().split("\n").sort()], result.err).toEqual([3, [`[1] first ${home}`, `[2] second ${other}`]]);
+    expect(result.err).toMatch(/1: `.*` passed after \d+s/);
+    expect(result.err).toMatch(/2: `.*` failed with exit 3/);
+    expect(read(laptop, "boat-calls").split("\n").filter((call) => call.startsWith("stop"))).toEqual(["stop bx_2"]);
+    expect([undefined, 2].map((lane) => (JSON.parse(read(path.join(states, "boat"), `${findWorktree(dir, lane)!.key}.json`)) as { extendedAt: number }).extendedAt === 0)).toEqual([false, true]);
+  }, 120_000);
 });
 
 describe("withShellBlock", () => {

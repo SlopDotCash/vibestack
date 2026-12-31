@@ -23,6 +23,8 @@ export interface Worktree {
   /** Names this worktree's refs, state and (for boat) its sandbox. */
   readonly key: string;
   readonly origin: string | null;
+  /** Which of its sandboxes, from 2: `spread` runs commands side by side on several. Unset on its own one. */
+  readonly lane?: number;
 }
 
 export interface PoolBox { name: string; host: string; user?: string; port?: number; identityFile?: string; knownHostsFile?: string }
@@ -43,6 +45,10 @@ export type ProviderConfig =
     /** Hours a vibestack sandbox may stay stopped before gc deletes it; the next command makes a new one from the image. */
     deleteStoppedAfterHours?: number;
     maxType?: BoatType;
+    /** The boat environment new sandboxes get. Unset: the account's default, which passes on the GitHub and agent logins boat holds. */
+    environment?: string;
+    /** Whether starts and saved images past what the plan includes may be paid for. Without it a start waits for a free one, and an image is not saved. */
+    paidExtras?: boolean;
     templates?: Record<string, string | ImageFacts>;
     templateFacts?: Record<string, ImageFacts>;
   };
@@ -95,7 +101,17 @@ export function normalizeOrigin(url: string): { key: string; https: string | nul
   return { key: `${host}/${repoPath}`, https: `https://${host}/${repoPath}` };
 }
 
-export function findWorktree(cwd: string): Worktree | null {
+export const MAX_LANES = 8;
+
+/** The sandbox `VIBESTACK_REMOTE_LANE` asks for: 2 to MAX_LANES, else the worktree's own. */
+export function laneOf(env: NodeJS.ProcessEnv): number | undefined {
+  const lane = env.VIBESTACK_REMOTE_LANE;
+  if (!lane || lane === "1") return undefined;
+  if (!/^[2-9]$/.test(lane) || Number(lane) > MAX_LANES) throw new Error(`VIBESTACK_REMOTE_LANE is 1 to ${MAX_LANES}, not ${lane}`);
+  return Number(lane);
+}
+
+export function findWorktree(cwd: string, lane = laneOf(process.env)): Worktree | null {
   let out: string;
   try {
     out = execFileSync("git", ["rev-parse", "--path-format=absolute", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"], {
@@ -110,7 +126,7 @@ export function findWorktree(cwd: string): Worktree | null {
   const repoKey = normalized
     ? `${slug(normalized.key.split("/").slice(1).join("-"))}-${digest(normalized.key, 6)}`
     : `${slug(path.basename(path.dirname(commonDir)))}-${digest(commonDir, 6)}`;
-  return { path: root, gitDir, commonDir, repoKey, key: `${slug(path.basename(root))}-${digest(`${root}\0${repoKey}`, 10)}`, origin };
+  return { path: root, gitDir, commonDir, repoKey, key: `${slug(path.basename(root))}-${digest(`${root}\0${repoKey}${lane ? `\0${lane}` : ""}`, 10)}`, origin, ...(lane ? { lane } : {}) };
 }
 
 /** remote.origin.url from the repository's config file, without spawning git. */

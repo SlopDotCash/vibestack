@@ -24,6 +24,7 @@ function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh
   return {
     name,
     async acquire(want) {
+      if (want.worktree.lane) throw new Error("only boat gives a worktree more than one box; an ssh box holds one copy of it");
       if (config.boxes.length === 0) throw new Error(`provider ${name} lists no boxes; add one with \`vibestack-remote add ssh <host>\``);
       if (want.pinned) return byName(want.pinned);
       const assigned = readState<Assignment>("assign", want.worktree.key);

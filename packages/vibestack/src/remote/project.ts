@@ -287,7 +287,7 @@ export const SHIMMED = ["pnpm", "npx", "pnpx", "vsr"] as const;
 export type Tool = (typeof SHIMMED)[number];
 
 /** What `vsr` answers itself, about this worktree's box, its runs and files there, instead of running a program of that name on it. */
-const RUNNER_COMMANDS = ["runs", "attach", "cancel", "pull", "status", "help"] as const;
+const RUNNER_COMMANDS = ["runs", "attach", "cancel", "pull", "spread", "status", "help"] as const;
 type RunnerCommand = (typeof RUNNER_COMMANDS)[number];
 const isRunnerCommand = (name: string | undefined): name is RunnerCommand => RUNNER_COMMANDS.some((command) => command === name);
 

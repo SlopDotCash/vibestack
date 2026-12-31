@@ -771,7 +771,21 @@ pnpm dev                                  # runs on the box; prints [remote] htt
   start from the repository's image, a saved copy of a warmed sandbox, re-saved in the
   background after a green run when it has fallen behind (at most every 6 hours; a failed
   save is printed by the next run); `vibestack-remote template --refresh` saves one now. A
-  save keeps the image it replaced until the next save removes it.
+  save keeps the image it replaced until the next save removes it. Boat's plan includes a
+  number of sandbox starts a minute, an hour and a day, and of saved images: a start past
+  them waits up to three minutes for a free one, then says when one frees, and an image
+  past them is not saved. `"paidExtras": true` on the provider in
+  `~/.config/vibestack/remote.json` pays for both instead.
+- **Logins.** A sandbox gets the account's default boat environment, which passes on the
+  GitHub and agent logins boat holds. `"environment": "<name>"` on the provider names
+  another: one that passes only the sandbox credentials, which a box needs to keep itself on.
+- **Side by side.** `vibestack-remote spread "pnpm lint" "pnpm test" "pnpm build"` (or
+  `vsr spread`) runs two to eight commands at once, each on a boat sandbox of its own: the
+  first on the worktree's, the others on ones made from the repository's image. Output
+  lines carry the command's number, files come back as they do from one command, the exit
+  code is the first failure's, and each extra sandbox stops when its command ends, so it
+  costs only the time it worked. `VIBESTACK_REMOTE_LANE=2 vibestack-remote status` (or
+  `runs`, `attach`, `destroy`) looks at the second one.
 - **Sync.** Before each command the worktree (tracked, untracked and the `include`
   files below) is snapshotted as a git commit with a private index and pushed over one
   multiplexed SSH connection; only new objects travel. Commits origin has never cross

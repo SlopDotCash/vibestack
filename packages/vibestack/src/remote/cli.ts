@@ -5,13 +5,14 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { BoatPlan } from "./boat.ts";
 import type { NoBox } from "./client.ts";
 import { BOAT_ON } from "./job.ts";
 import { shellQuote, type BoxStatus } from "./ssh.ts";
 import {
-  BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, readMarker, readProjectLayers, readState, remoteOff, runLocal, saveMachine, withLocalLock, writeMarker, writeState,
+  BOAT_TYPES, cacheDir, EXIT_UNAVAILABLE, findWorktree, loadMachine, MAX_LANES, readMarker, readProjectLayers, readState, remoteOff, runLocal, saveMachine, withLocalLock, writeMarker, writeState,
   type BoatType, type MachineConfig, type ProviderConfig, type RepoMarker, type Worktree,
 } from "./machine.ts";
 import { BOX_SHARE, boxRequirements, parseRemoteProject, requirementsFor, route, SHIMMED, type Tool } from "./project.ts";
@@ -70,6 +71,8 @@ its box; files the command writes come back; ports are forwarded to localhost.
   gc [--yes] [--stopped]    boat: delete sandboxes whose local worktree is gone and "vs ..." sandboxes
                             stopped over deleteStoppedAfterHours (168; also every 6 hours after a command);
                             --stopped only those; --yes also "vs ..." sandboxes this machine has no record of
+  spread <command>...       boat: run 2 to ${MAX_LANES} commands at once, each quoted and on a sandbox of its own, and exit
+                            with the first failure; the extra sandboxes stop when their command ends
   run -- <command...>       run any command on the box (same as \`vsr <command...>\`)
 
 Set VIBESTACK_REMOTE=off to run one command locally.`;
@@ -790,6 +793,56 @@ async function cancel(args: string[], cwd: string): Promise<number> {
   }, () => "; there is nothing to cancel");
 }
 
+/** The runner's arguments for a quoted command line: a shim's own when it is plain words, so `remote.commands` apply, else a shell on the box. */
+export function spreadArgs(line: string): string[] {
+  const words = line.trim().split(/\s+/);
+  return /^[\w@%+=:,./\s-]+$/.test(line) && (SHIMMED as readonly string[]).includes(words[0]!) ? ["exec", ...words] : ["exec", "vsr", "sh", "-c", line];
+}
+
+/** Stops the sandbox of a lane unless a run is still on it, as another `spread` of this worktree may have. */
+async function stopLane(cwd: string, lane: number) {
+  const worktree = findWorktree(cwd, lane);
+  const known = worktree && readState<{ id: string }>("boat", worktree.key);
+  if (!known) return;
+  const { boxJobs } = await import("./client.ts");
+  if ((await boxJobs(worktree)).some((job) => job.phase !== "finished")) return;
+  const { providerFor } = await import("./provider.ts");
+  await providerFor(loadMachine(), readMarker(worktree)).stop(known.id);
+}
+
+/**
+ * Runs each command line on a sandbox of its own, all at once: the first on the worktree's, the others on lanes that
+ * start from the repository's image. A lane is stopped once its command ended; boat gives a sandbox resumed within ten
+ * minutes back warm and without counting a start.
+ */
+async function spread(lines: string[], cwd: string): Promise<number> {
+  if (lines.length < 2 || lines.length > MAX_LANES || lines.some((line) => !line.trim())) throw new Error(`spread takes 2 to ${MAX_LANES} commands, each quoted: vibestack-remote spread "pnpm lint" "pnpm test"`);
+  const worktree = remoteWorktree(cwd);
+  if ((await providerConfig(loadMachine(), readMarker(worktree))).kind !== "boat") throw new Error("spread needs boat: an ssh box holds one copy of a worktree");
+  const children: ReturnType<typeof spawn>[] = [];
+  const forward = (signal: NodeJS.Signals) => { for (const child of children) child.kill(signal); };
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  for (const signal of signals) process.on(signal, forward);
+  try {
+    const codes = await Promise.all(lines.map(async (line, index) => {
+      const lane = index + 1;
+      const started = Date.now();
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...spreadArgs(line)], { cwd, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, VIBESTACK_REMOTE_LANE: String(lane) } });
+      children.push(child);
+      for (const [from, to] of [[child.stdout, process.stdout], [child.stderr, process.stderr]] as const) {
+        createInterface({ input: from }).on("line", (text) => to.write(`[${lane}] ${text}\n`));
+      }
+      const code = await new Promise<number>((resolve) => { child.on("error", () => resolve(127)); child.on("close", (exit) => resolve(exit ?? 1)); });
+      note(`${lane}: \`${line}\` ${code === EXIT_UNAVAILABLE ? "has no result yet" : code ? `failed with exit ${code}` : "passed"} after ${Math.round((Date.now() - started) / 1000)}s`);
+      if (lane > 1 && code !== EXIT_UNAVAILABLE) await stopLane(cwd, lane).catch((error: unknown) => note(`could not stop sandbox ${lane}: ${(error as Error).message}`));
+      return code;
+    }));
+    return codes.find((code) => code !== 0 && code !== EXIT_UNAVAILABLE) ?? codes.find(Boolean) ?? 0;
+  } finally {
+    for (const signal of signals) process.off(signal, forward);
+  }
+}
+
 /** `vsr pull [glob...]`: the globs are relative to the current directory, as a shell's are. */
 async function pull(args: string[], cwd: string): Promise<number> {
   const worktree = remoteWorktree(cwd);
@@ -825,6 +878,7 @@ export async function main(argv: readonly string[], cwd = process.cwd()): Promis
         if (args.some((arg) => arg === "--help" || arg === "-h")) { console.log(USAGE); return 0; }
         return await { runs: () => runs(cwd), attach: () => attach(args, cwd), cancel: () => cancel(args, cwd), pull: () => pull(args, cwd) }[command]();
       }
+      case "spread": return await spread(args, cwd);
       case "stop": case "destroy": case "template": return await boatAction(command, cwd, args);
       case "gc": return await gc(args);
       case undefined: case "help": case "--help": case "-h": console.log(USAGE); return 0;

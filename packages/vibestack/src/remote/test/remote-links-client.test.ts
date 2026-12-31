@@ -42,7 +42,7 @@ describe("run links: client and transport", () => {
     const command = 'echo ran; echo once >> "$HOME/ran"';
     const woken = laptopFor({}, { boxEnv, control: '[ "$2" != exit ] || { mkdir -p "$BOX/run" && : > "$BOX/run/bus"; }' });
     const stuck = laptopFor({}, { boxEnv });
-    const vm = laptopFor({}, { boxEnv: sshEnv });
+    const vm = laptopFor({}, { boxEnv: `BOAT_ID= ${sshEnv}` });
     lingers(woken.home);
     lingers(stuck.home);
     lingers(vm.home);

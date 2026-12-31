@@ -22,6 +22,7 @@ the shims run the real binary. `vibestack-remote <command>` is the same as
 | A command prints `[remote]` lines or exits 75 | [Failures](#failures) |
 | Out of memory, or limits to tune | `stats`, then `stats --write` |
 | After `vibestack clean --apply` | `gc`; show the user what it lists as unrecorded, and run `gc --yes` only when they ask |
+| Several long commands to run | `vibestack-remote spread "pnpm lint" "pnpm test"`: boat only, 2 to 8 at once, each on a sandbox of its own; one with no result yet (exit 75) is collected with `VIBESTACK_REMOTE_LANE=<its number> vibestack-remote attach` |
 | What is running, or what it costs | `status` (never starts a sandbox), or `runs` / `attach [run] [--tail N]` / `cancel [run]` (`vsr status`, `vsr runs`, `vsr attach`, `vsr cancel` in an enabled repo) |
 | Leaving remote | `disable` |
 
@@ -252,6 +253,8 @@ plus 30%, never more than 90% of the largest box, from the runs recorded in
 | `not uploading N MB to the box` (exit 75) | it names the part: untracked files (most under one directory: build output that belongs in `.gitignore`) or history the box lacks; the user's to decide: report it; `VSR_UPLOAD_HISTORY=1` before the command uploads it |
 | `N files … stayed on the box` | `vsr pull '<glob>'` brings back the ones you need to read |
 | `another command moved this worktree to other files on the box` | that run goes on, on a mix of both, and its files are not brought back: run it again for a verdict on the files you have |
+| `boat's included sandbox starts are used up …` (exit 75) | wait until the time it names; paying instead (`paidExtras` in `remote.json`) is the user's to decide |
+| `all N saved images the boat plan includes are used …` | the image before it stays in use; tell the user, who may remove one with `boat snapshot rm <name>` |
 | `cannot reach boat (…); trying again for a minute` | this machine has no network yet; it retries by itself |
 | `… the largest your boat plan allows, it runs alone …`, `sandbox … is X; this project wants Y` | nothing to change: the command runs alone with the whole box, its tasks waiting for room; `destroy` recreates the box at the new size |
 | `ssh boxes are always on`, `ssh boxes are not created by vibestack` | `stop` and `destroy` are boat's; manage SSH boxes with their host |

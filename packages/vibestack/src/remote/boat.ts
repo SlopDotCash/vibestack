@@ -54,6 +54,10 @@ const PLAN_TTL_MS = 3_600_000;
 /** How long `boat info` may fail for a sandbox `boat new` just made, and how often it is asked meanwhile. */
 const NEW_INFO_MS = 60_000;
 const NEW_INFO_POLL_MS = 2000;
+/** How long a start waits for one the plan includes: past the window of a minute, an hour or a day is full. */
+const FREE_START_MS = 3 * 60_000;
+/** How long boat may take to count a start before the next one asks what is left. */
+const START_COUNTED_MS = 5000;
 /** How long a saved snapshot may take to become one new sandboxes can start from. */
 const SNAPSHOT_READY_MS = 30 * 60_000;
 let planMemo: { at: number; plan: Promise<BoatPlan> } | undefined;
@@ -83,6 +87,21 @@ export async function boatPlan(): Promise<BoatPlan> {
   planMemo = entry as { at: number; plan: Promise<BoatPlan> };
   pending.catch(() => { if (planMemo === entry) planMemo = undefined; });
   return pending;
+}
+
+/** Whether the plan has a start left, from `boat limits --json`: "free", or when one frees and what starting now would cost. Free when boat does not say. */
+export function nextStart(value: unknown): "free" | { readonly freesAt: number | null; readonly dollars: number | null } {
+  const { nextStartDollars: dollars, startWindowFull: full } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  if (dollars === undefined || dollars === 0) return "free";
+  const freesAt = Date.parse(String(findKey(full, "freesAt")));
+  return { freesAt: Number.isNaN(freesAt) ? null : freesAt, dollars: typeof dollars === "number" ? dollars : null };
+}
+
+/** Whether one more saved image is within the plan, from `boat snapshots --json`: null when it is or boat does not say, else how many are. */
+export function imagesFull(value: unknown): number | null {
+  const allowance = findKey(value, "namedAllowance");
+  const used = findKey(allowance, "used"), included = findKey(allowance, "included");
+  return typeof used === "number" && typeof included === "number" && used >= included ? included : null;
 }
 
 export interface Sandbox { id: string; worktree: string; host: string | null; port: number | null; extendedAt: number; type: BoatType }
@@ -205,6 +224,35 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
    * minutes, so boat is asked. When boat cannot be asked, ssh is believed, as the box agent checks again.
    */
   const on = async (sandbox: Sandbox) => Date.now() - sandbox.extendedAt < ttlMs || BOAT_ON.test(stateOf(await info(sandbox.id).catch(() => ({ state: "running" }))));
+  /**
+   * `start` (a `boat new` or `resume`) once the plan has a start left: boat fails one past its limits, or charges for
+   * it, and never queues it. One at a time on this machine until boat has counted it, so a burst is not let through whole.
+   */
+  async function onceFree<T>(start: () => Promise<T>): Promise<T> {
+    if (config.paidExtras) return start();
+    const deadline = Date.now() + FREE_START_MS;
+    const { started } = await withLocalLock("boat-start", async () => {
+      for (let told = false; ;) {
+        const asked = await runBoat(["limits", "--json"], { quiet: true });
+        const next = asked.code === 0 ? nextStart(jsonValues(asked.stdout)[0]) : "free";
+        if (next === "free") break;
+        const waitMs = Math.max(1000, (next.freesAt ?? Date.now() + 15_000) - Date.now());
+        if (Date.now() + waitMs > deadline) {
+          throw new Error(`boat's included sandbox starts are used up${next.freesAt ? ` until ${new Date(next.freesAt).toLocaleTimeString()}` : ""}` +
+            `${next.dollars ? `; one now costs $${next.dollars.toFixed(2)}, which "paidExtras": true on the ${name} provider in remote.json allows` : ""}`);
+        }
+        if (!told) note(`boat's included starts for this minute are used up; starting in ${Math.ceil(waitMs / 1000)}s`);
+        told = true;
+        await sleep(waitMs);
+      }
+      const pending = start();
+      await Promise.race([pending.then(() => undefined, () => undefined), sleep(START_COUNTED_MS)]);
+      return { started: pending };
+    });
+    return started;
+  }
+  /** Boat keeps a stopped sandbox's machine for ten minutes, and it still answers ssh: with its lifetime forgotten, the next command asks boat and resumes it. */
+  const offNow = (key: string, sandbox: Sandbox) => writeState("boat", key, { ...sandbox, extendedAt: 0 });
   const typeOf = (value: unknown) => BOAT_TYPES.find((t) => t.type === findKey(value, "type"))?.type ?? null;
   /** The type this project wants, capped by `maxType` and by what the plan allows. */
   const wantedType = async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(config.maxType ?? "xlarge", (await boatPlan()).available)[0]!);
@@ -248,9 +296,9 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     const grow = have !== null && rank(have) < rank(wanted);
     if (!BOAT_ON.test(stateOf(current))) {
       note(`resuming boat sandbox ${id} (${stateOf(current) || "unknown state"}${grow ? `, ${have} -> ${wanted}` : ""})`);
-      const resized = grow ? await runBoat(["resume", id, "--type", wanted, "--json"], { quiet: true }) : null;
+      const resized = grow ? await onceFree(() => runBoat(["resume", id, "--type", wanted, "--json"], { quiet: true })) : null;
       if (resized && resized.code !== 0) note(`boat refused to resume ${id} as ${wanted}: ${failure(resized)}`);
-      if (resized?.code !== 0) await boat(["resume", id, "--json"], { quiet: true });
+      if (resized?.code !== 0) await onceFree(() => boat(["resume", id, "--json"], { quiet: true }));
       current = await info(id);
     } else if (grow) {
       note(`boat sandbox ${id} is ${have}; this project wants ${wanted} (\`vibestack-remote destroy\` recreates it at that size)`);
@@ -284,6 +332,8 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
 
   /** Saves the sandbox under `snapshot` and waits until new sandboxes can start from it, so an image is recorded only once it is usable. */
   async function saveSnapshot(box: Box, snapshot: string) {
+    const full = config.paidExtras ? null : imagesFull(jsonValues(await boat(["snapshots", "--limit", "1", "--json"], { quiet: true }))[0]);
+    if (full !== null) throw new Error(`all ${full} saved images the boat plan includes are used, and one more is paid by the day; \`boat snapshots\` lists them and \`boat snapshot rm <name>\` frees one`);
     await boat(["snapshot", box.name, snapshot], { quiet: true });
     for (let waited = 0; ; waited += 5000) {
       const status = (await savedSnapshots()).get(snapshot);
@@ -322,7 +372,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       const spec = BOAT_TYPES[rank(type)]!;
       const make = (from: string | undefined) => {
         note(`creating boat sandbox (${type}: ${spec.cpus} vCPU, ${spec.memoryGb} GB${spec.rate ? `, ${spec.rate}x rate` : ""}${from ? `, from ${from}` : ""})`);
-        return runBoat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(from ? ["--from", from] : []), "--json"], { quiet: true });
+        return onceFree(() => runBoat(["new", "--type", type, "--name", label, "--ttl", String(ttlSeconds), ...(from ? ["--from", from] : []), ...(config.environment ? ["--environment", config.environment] : []), "--json"], { quiet: true }));
       };
       let result = await make(image);
       // An image another machine replaced, or someone removed: a plain sandbox works, and the next green run saves a new image.
@@ -384,7 +434,9 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
       }
       const state = await info(known.id).then(stateOf, async (error: unknown) => { if (await gone(known.id)) return null; throw error; });
       if (state === null) return { kind: "none" };
-      return known.host && BOAT_ON.test(state) ? { kind: "box", box: boxOf(known) } : { kind: "stopped", name: known.id };
+      if (known.host && BOAT_ON.test(state)) return { kind: "box", box: boxOf(known) };
+      offNow(want.worktree.key, known);
+      return { kind: "stopped", name: known.id };
     },
     async recover(want, failed) {
       await sshControl(failed.ssh, "exit");
@@ -409,7 +461,15 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
         ...(Date.parse(String(findKey(item, "stoppedAt") ?? "")) ? { stoppedAt: Date.parse(String(findKey(item, "stoppedAt"))) } : {}),
       }));
     },
-    async stop(id) { await boat(["stop", id, "--yes"]); },
+    async stop(id) {
+      await boat(["stop", id, "--yes"]);
+      const dir = path.join(cacheDir(), "boat");
+      for (const file of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+        const key = path.basename(file, ".json");
+        const known = readState<Sandbox>("boat", key);
+        if (known?.id === id) offNow(key, known);
+      }
+    },
     async destroy(id) { await boat(["delete", id, "--yes"]); },
     async destroyIfStopped(id) {
       if (!/^stopped$/i.test(stateOf(await info(id)))) return false;
