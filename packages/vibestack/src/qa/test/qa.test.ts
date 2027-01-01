@@ -36,6 +36,7 @@ import {
   type QaResponseLike,
 } from "../index.ts";
 import { encodeQaIndex } from "../snapshot.ts";
+import { htmlBindings, type StoryMarkup } from "../markup.ts";
 
 const cite = (specPath: string, title: string): string => `${specPath}, "${title}"`;
 const tempDirs: string[] = [];
@@ -2484,4 +2485,22 @@ describe("qa audit hardening regressions", () => {
     expect(warmPayload.skipped).toBe(true);
     expect(warmPayload.ranTestFiles).toEqual([]);
   });
+});
+
+it("only calls a duplicate data-story or data-quint attribute a duplicate, not a longer name ending in one", () => {
+  const errors = (html: string) => {
+    const result: StoryMarkup = { bindings: [], errors: [] };
+    htmlBindings("prototype/page.html", html, result);
+    return result.errors;
+  };
+  // Other duplicate attributes are left to the browser (the first wins); only the story
+  // and Quint marks are this check's business, so a name merely ending in one is not its error.
+  expect(errors("<button xdata-story='a' xdata-story='b'>Create</button>")).toEqual([]);
+  expect(errors("<button data-my-data-quint='a' data-my-data-quint='b'>Create</button>")).toEqual([]);
+  expect(errors("<button data-story='a' data-story='b'>Create</button>")).toEqual([
+    "prototype/page.html:1 duplicate story or Quint attribute",
+  ]);
+  expect(errors("<button data-quint='a'data-quint='b'>Create</button>")).toEqual([
+    "prototype/page.html:1 duplicate story or Quint attribute",
+  ]);
 });
