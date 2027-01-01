@@ -245,11 +245,21 @@ export function isSecretKeyName(key: string): boolean {
       word === "apikey" ||
       word === "apikeys" ||
       word === "privatekey" ||
-      word === "privatekeys"
+      word === "privatekeys" ||
+      word === "mnemonic" ||
+      word === "mnemonics" ||
+      word === "seedphrase" ||
+      word === "passphrase" ||
+      word === "passphrases" ||
+      word === "csrf" ||
+      word === "xsrf" ||
+      word === "otp" ||
+      word === "totp"
     ) {
       return true;
     }
   }
+  if (words.includes("seed") && words.includes("phrase")) return true;
   const last = words.at(-1);
   if (
     last === "key" ||
