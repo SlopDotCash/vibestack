@@ -16,7 +16,7 @@ import { buildSwiftTestFilter, resolvePolyglotStoryTests } from "../../qa/runner
 import { discoverStories } from "../../qa/stories.ts";
 import { checkPolyglotTestFiles } from "../../testing/check.ts";
 import { generateTests } from "../../testing/generate.ts";
-import { describeStoreProperties, type PlainStoreModule } from "../../testing/plain-properties.ts";
+import { deepEqual, describeStoreProperties, type PlainStoreModule } from "../../testing/plain-properties.ts";
 import { fixtureCitation } from "./_helpers.ts";
 
 const tempDirs: string[] = [];
@@ -519,6 +519,14 @@ const sampleCounterStore: PlainStoreModule = {
     },
   },
 };
+
+describe("plain-properties deepEqual", () => {
+  it("does not let a duplicated set record stand in for a missing one", () => {
+    expect(deepEqual(new Set([{ x: 1 }, { x: 1 }]), new Set([{ x: 1 }, { x: 2 }]))).toBe(false);
+    expect(deepEqual(new Set([{ x: 1 }, { x: 2 }]), new Set([{ x: 2 }, { x: 1 }]))).toBe(true);
+    expect(deepEqual({ items: new Set([{ x: 1 }, { x: 1 }]) }, { items: new Set([{ x: 1 }, { x: 2 }]) })).toBe(false);
+  });
+});
 
 describeStoreProperties("plain-properties sample counter store", sampleCounterStore, {
   runs: 40,
