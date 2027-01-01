@@ -542,7 +542,7 @@ function lintKotlinFile(rel: string, source: string, issues: PolyglotLintIssue[]
     if (/\b(?:TODO|error|exitProcess)\s*\(|\bSystem\.exit\s*\(/.test(line)) {
       issues.push({ rule: "kotlin/fatal", file: rel, line: lineNo, message: "TODO()/error()/System.exit()/exitProcess() is forbidden in Kotlin source" });
     }
-    if (/\bsun\.misc\.Unsafe\b|\bRuntime\.getRuntime\s*\(\s*\)\s*\.exec\s*\(/.test(line) || (/\bProcessBuilder\s*\(/.test(line) && /"(?:sh|bash|cmd)"/.test(raw))) {
+    if (/\bsun\.misc\.Unsafe\b|\bRuntime\.getRuntime\s*\(\s*\)\s*\.exec\s*\(/.test(line) || (/\bProcessBuilder\s*\(/.test(line) && /"(?:[^"]*[\/])?(?:sh|bash|zsh|fish|cmd|powershell|pwsh)(?:\.exe)?"/i.test(raw))) {
       issues.push({ rule: "kotlin/unsafe", file: rel, line: lineNo, message: "unsafe/shell execution API is forbidden in Kotlin source" });
     }
     if (/\bThread\.sleep\s*\(|\bTimer\s*\(\s*\)\s*\.schedule\s*\(/.test(line)) {
