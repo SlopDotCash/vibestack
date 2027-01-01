@@ -321,6 +321,32 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
     const okRes = lintPolyglotOwner(okDir, "kotlin");
     expect(okRes.ok, JSON.stringify(okRes.issues)).toBe(true);
   });
+  it("flags SQL string concatenation, not just interpolation, in Swift and Kotlin", () => {
+    const swiftDir = makeProject("vs-lint-swift-sqlconcat-", {
+      "Sources/App.swift": [
+        "func load(id: Int) {",
+        '    db.execute("SELECT * FROM t WHERE id = " + String(id))',
+        '    db.execute("DELETE FROM t WHERE id = " + "\\(id)")',
+        '    db.execute("SELECT * FROM t WHERE id = ?", [id])',
+        '    db.execute("SELECT * " + "FROM t")',
+        "}",
+      ].join("\n"),
+    });
+    const swiftRes = lintPolyglotOwner(swiftDir, "swift");
+    expect(swiftRes.issues.filter((i) => i.rule === "swift/sql-injection").length).toBe(2);
+    const ktDir = makeProject("vs-lint-kt-sqlconcat-", {
+      "src/main/kotlin/App.kt": [
+        "fun load(id: Int) {",
+        '    db.rawQuery("SELECT * FROM users WHERE id = " + id, null)',
+        '    db.execSQL("DELETE FROM users WHERE id = " + "$id")',
+        '    db.rawQuery("SELECT * FROM users WHERE id = ?", arrayOf(id.toString()))',
+        '    db.rawQuery("SELECT * " + "FROM users", null)',
+        "}",
+      ].join("\n"),
+    });
+    const ktRes = lintPolyglotOwner(ktDir, "kotlin");
+    expect(ktRes.issues.filter((i) => i.rule === "kotlin/sql-injection").length).toBe(2);
+  });
 });
 
 describe("checkPolyglotTestFiles on Solidity", () => {
