@@ -15,6 +15,8 @@ const SECRET_HEADER_EXACT = new Set([
   "x-auth-token",
   "x-access-token",
   "x-refresh-token",
+  "session-id",
+  "x-session-id",
   "x-csrf-token",
   "x-xsrf-token",
   "x-secret-key",
