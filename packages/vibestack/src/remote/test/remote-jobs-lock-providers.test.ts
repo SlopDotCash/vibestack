@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { judge, keepOn, openJournal, PREPARE_MS, replaces, stallCpuMs, type JobClock, type Lifetime, type Replacing } from "../job.ts";
-import { withLock, withLockBy } from "../lock.ts";
+import { appendJsonlRotated, withLock, withLockBy } from "../lock.ts";
 import { findWorktree, normalizeOrigin, readState } from "../machine.ts";
 import { sandboxOf } from "../box.ts";
 import { providerFor } from "../provider.ts";
@@ -267,6 +267,24 @@ describe("lock", () => {
     expect(await withLockBy(lock, Date.now() + 300, () => "ran", "missed")).toBe("ran");
     fs.writeFileSync(lock, "not a lock");
     await expect(withLock(lock, () => "ran")).rejects.toThrow();
+  }, 60_000);
+  it("appends a rotated jsonl log under the same lock that rotates it, so a concurrent append is not overwritten by rotation", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const file = path.join(dir, "runs.jsonl");
+    const lock = path.join(dir, "runs-log.lock");
+    fs.writeFileSync(file, JSON.stringify({ n: "old" }) + "\n");
+    let during = "";
+    let pending: Promise<void> | undefined;
+    await withLock(lock, async () => {
+      pending = appendJsonlRotated(file, { n: "new" }, lock, 1, 5000);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      during = fs.readFileSync(file, "utf8");
+    });
+    await pending;
+    expect(during).not.toContain('"new"');
+    const lines = fs.readFileSync(file, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line));
+    expect(lines).toEqual([{ n: "old" }, { n: "new" }]);
   }, 60_000);
 });
 
