@@ -178,6 +178,10 @@
       "count": 11,
       "sha256": "608fa34c34e319f109a4f3946829b67b24164a568e310e24d02f872f7191e8cb"
     },
+    "packages/studio/test/simulator.test.ts": {
+      "count": 7,
+      "sha256": "6ad8fd72d163a0ac0552a4512bd8723049ca875b824761b6b48071378180b66e"
+    },
     "packages/studio/test/studio.test.vibe": {
       "count": 17,
       "sha256": "a49a34d95bf91c61ecddc53c146e3d20325ffb06c00ffbd1a5c3424af5921df3"

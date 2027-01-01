@@ -1109,6 +1109,18 @@ function serializeWire(value) {
   return value;
 }
 
+function isOutputEnvelope(mod, value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (Object.keys(value).length !== 2 || !Object.hasOwn(value, "state") || !Object.hasOwn(value, "out")
+    || !Array.isArray(value.out)) return false;
+  // Older modules without a parser rely on the envelope shape alone.
+  if (typeof mod.parseState !== "function") return true;
+  if (mod.parseState(value) !== undefined) return false;
+  const wire = serializeWire(value);
+  return mod.parseState(wire) === undefined
+    && (mod.parseState(value.state) !== undefined || mod.parseState(wire.state) !== undefined);
+}
+
 function sampleParamValue(param, state, transName) {
   const rec = state && typeof state === "object" && !Array.isArray(state) ? state : {};
   if (param.type === "int") {
@@ -1154,7 +1166,7 @@ parentPort.on("message", async (req) => {
       const event = parsedReqEvent !== undefined ? parsedReqEvent : req.event;
       const by = req.by ?? (hasSender ? req.roles[0] : undefined);
       const next = hasSender ? mod.step(state, event, by) : mod.step(state, event);
-      state = next && typeof next === "object" && !Array.isArray(next) && "state" in next && "out" in next ? next.state : next;
+      state = isOutputEnvelope(mod, next) ? next.state : next;
     }
     const inv = typeof mod.inv === "function" ? Boolean(mod.inv(state)) : undefined;
     const enabledEvents = [];
