@@ -27,6 +27,7 @@ const MIN_NODE = 26;
 
 const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
 const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
+const EVM_PREPARE_COMMAND = "pnpm run contracts:prepare";
 const INIT = ["exec", "vibestack", "init", "--yes"] as const;
 const INIT_COMMAND = `pnpm ${INIT.join(" ")}`;
 const BOS_FORMAT_FILES = ["bos.app.ts", "ui/src/components/index.ts"] as const;
@@ -50,6 +51,111 @@ function readPackageVersion(packageRoot: string): string {
 function refuseOlderNode(version: string): void {
   if (Number(version.split(".")[0]) >= MIN_NODE) return;
   throw new Error(`Vibestack needs Node ${MIN_NODE} or later, and this is Node ${version}; nothing was written. Install Node ${MIN_NODE} (for example \`nvm install ${MIN_NODE}\`) and run create-vibestack again.`);
+}
+
+function copyrightHolder(): string {
+  const result = spawnSync("git", ["config", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const name = result.stdout?.trim();
+  if (result.status !== 0 || !name) {
+    throw new Error('Set a name for the MIT license with git config --global user.name "Your name" and retry --open-source.');
+  }
+  return name;
+}
+
+function contributionGuide(command: CreateCommand): string {
+  const manifest = path.join(command.targetDir, "package.json");
+  const hasManifest = fs.existsSync(manifest);
+  const pkg: unknown = hasManifest ? JSON.parse(fs.readFileSync(manifest, "utf8")) : undefined;
+  const scripts = isRecord(pkg) && isRecord(pkg.scripts) ? pkg.scripts : {};
+  const hasScript = (name: string) => {
+    const command = scripts[name];
+    return typeof command === "string" && command.trim().length > 0;
+  };
+  const launchScript = ["dev", "start", "demo", "dev:cf", "studio", "serve", "test"].find(hasScript);
+  const checkScript = ["check", "test", "verify"].find(hasScript);
+  const start = launchScript ? `pnpm ${launchScript}` : "vibestack studio --open";
+  const check = checkScript ? `pnpm ${checkScript}` : "vibestack check";
+  const installContracts = evmInstall(command);
+  const setup = [
+    installContracts && `Use Node ${MIN_NODE} or later, pnpm, and Foundry (\`forge\` and \`anvil\`).`,
+    hasManifest && "Install dependencies with `pnpm install`.",
+    (!launchScript || !checkScript) && "Install the Vibestack CLI.",
+    installContracts && [
+      `From the project root, install \`forge-std\` with \`${installContracts}\` and set up the Vibestack tools with \`${INSTALL_TOOLS_COMMAND}\`.`,
+      `On a fresh checkout or after contract changes, generate the web app's ABI with \`${EVM_PREPARE_COMMAND}\` before starting the app or running checks.`,
+    ].join(" "),
+  ].filter(Boolean).join(" ");
+  return `# Contributing
+
+${setup} Run \`${start}\` from the project root.
+
+Before opening a pull request, run \`${check}\` and describe how you tested the change.
+`;
+}
+
+function addOpenSourceFiles(command: CreateCommand, holder: string): void {
+  const dir = command.targetDir;
+  const add = (name: string, contents: () => string) => {
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, contents(), { flag: "wx" });
+  };
+  add("LICENSE", () => fs.readFileSync(path.join(PACKAGE_ROOT, "LICENSE"), "utf8")
+    .replace(/^Copyright \(c\) .+$/m, () => `Copyright (c) ${new Date().getFullYear()} ${holder}`));
+  add("CONTRIBUTING.md", () => contributionGuide(command));
+  add("SECURITY.md", () => `# Reporting a vulnerability
+
+On GitHub, open **Security → Advisories → Report a vulnerability** to send a private report.
+Keep details out of public issues. If the button is missing, ask a maintainer to enable it.
+
+On a public repository, an administrator can open **Settings → Advanced Security**
+and select **Enable** next to **Private vulnerability reporting**.
+`);
+
+  const readme = path.join(dir, "README.md");
+  const original = fs.existsSync(readme) ? fs.readFileSync(readme, "utf8") : "";
+  const updated = readmeWithListing(original);
+  if (updated !== original) fs.writeFileSync(readme, updated);
+}
+
+function readmeWithListing(original: string): string {
+  const listingUrl = "https://slop.cash/go/vibestack/projects/new";
+  const listing = `[Listing this project on Slop Cash](${listingUrl}) is free and optional.`;
+  const newline = /\r\n|\n|\r/.exec(original)?.[0] ?? "\n";
+  let fence: string | undefined;
+  let helpAt: number | undefined;
+
+  for (const { 0: fullLine, 1: line, index } of original.matchAll(/([^\r\n]*)(?:\r\n|\n|\r|$)/g)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+      continue;
+    }
+    if (marker && (marker[1][0] === "~" || !marker[2].includes("`"))) {
+      fence = marker[1];
+      continue;
+    }
+    if (/^(?: {4}| *\t)/.test(line)) continue;
+
+    const prose = line.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, "");
+    const urls = prose.match(/https:\/\/[^\s<>()\]]+/g);
+    if (urls?.some(url => url.replace(/[.,;:!?]+$/, "") === listingUrl)) return original;
+    if (/^ {0,3}#{1,6}[ \t]+Get help with this project(?:[ \t]+#+)?[ \t]*$/i.test(line)) {
+      helpAt ??= (index ?? 0) + fullLine.length;
+    }
+  }
+
+  if (helpAt !== undefined) {
+    const before = original.slice(0, helpAt);
+    const after = original.slice(helpAt);
+    const headingEnd = /[\r\n]$/.test(before) ? "" : newline;
+    const paragraphEnd = after && !/^[ \t]*[\r\n]/.test(after) ? newline : "";
+    return before + headingEnd + newline + listing + newline + paragraphEnd + after;
+  }
+
+  const end = original && !/[\r\n]$/.test(original) ? original + newline : original;
+  const body = fence ? end + fence + newline : end;
+  const gap = body && !body.endsWith(newline + newline) ? newline : "";
+  return body + gap + "## Get help with this project" + newline + newline + listing + newline;
 }
 
 function validateTargetDir(targetDir: string): boolean {
@@ -102,7 +208,7 @@ function initRepository(targetDir: string): Repository {
 function enclosingRepositoryCi(targetDir: string, repository: Repository, hasNodeManifest: boolean, install: string | undefined): readonly string[] {
   if (repository.kind !== "enclosing") return [];
   const project = path.relative(repository.root, fs.realpathSync(targetDir));
-  const command = hasNodeManifest ? `${INSTALL_TOOLS_COMMAND} and ${install ? `${install} and pnpm run contracts:prepare and ` : ""}pnpm check --frozen` : "vibestack doctor --install and vibestack check --frozen";
+  const command = hasNodeManifest ? `${INSTALL_TOOLS_COMMAND} and ${install ? `${install} and ${EVM_PREPARE_COMMAND} and ` : ""}pnpm check --frozen` : "vibestack doctor --install and vibestack check --frozen";
   const guidance = `have that repository's CI run ${command} in ${shellWord(project)}.`;
   const enclosing = `This project is inside the git repository at ${repository.root}`;
   return fs.existsSync(path.join(targetDir, ".github/workflows/check.yml"))
@@ -175,7 +281,7 @@ async function installFoundryDependencies(command: CreateCommand): Promise<void>
   if (install) {
     const cwd = path.join(targetDir, "contracts");
     await runEcosystemSetup("forge", evmInstallArgs(fs.realpathSync(cwd)), cwd, install);
-    await runEcosystemSetup("pnpm", ["run", "contracts:prepare"], targetDir, "pnpm run contracts:prepare");
+    await runEcosystemSetup("pnpm", ["run", "contracts:prepare"], targetDir, EVM_PREPARE_COMMAND);
     return;
   }
   for (const rel of [".", "contracts"]) {
@@ -311,7 +417,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
         ...(buildTokens ? [`  pnpm ${buildTokens.join(" ")}`] : []),
         `  ${INSTALL_TOOLS_COMMAND}`,
         ...(freshBosShell(command) ? [`  ${BOS_FORMAT_COMMAND}`] : []),
-        ...(install ? [`  ${install}`, "  pnpm run contracts:prepare"] : []),
+        ...(install ? [`  ${install}`, `  ${EVM_PREPARE_COMMAND}`] : []),
         ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : []),
       ]
     : [`  ${runner} init --yes`, `  ${runner} doctor --install`];
@@ -417,11 +523,13 @@ async function main(): Promise<void> {
       return;
     case "create": {
       refuseOlderNode(process.versions.node);
+      const holder = command.openSource ? copyrightHolder() : undefined;
       const createdTarget = validateTargetDir(command.targetDir);
       const composed = await composeProject(command, PACKAGE_ROOT, PACKAGE_VERSION).catch((error: unknown) => {
         if (createdTarget) fs.rmSync(command.targetDir, { recursive: true, force: true });
         throw error;
       });
+      if (holder) addOpenSourceFiles(command, holder);
       if (composed.externalKit) {
         process.stdout.write(
           `Verified external kit ${composed.externalKit.specifier} (${composed.externalKit.files.length} files, sha256:${composed.externalKit.sha256})\n`,

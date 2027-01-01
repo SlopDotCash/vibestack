@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { copyDirectory } from "../src/compose.ts";
-import { EXAMPLES } from "../src/plan.ts";
+import { BUILTIN_TARGETS, EXAMPLES, TARGETS_DIR_ENV } from "../src/plan.ts";
 
 const execFileAsync = promisify(execFile);
 const pkgDir = path.resolve(import.meta.dirname, "..");
@@ -401,6 +401,143 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(readJson(path.join(cwd, "kit-project", "packages", "design-system", "package.json"))).toMatchObject({ name: "@kit/tokens" });
     const out = await runNode([cliPath, "manual-kit", "--target", "named-kit", "--no-install"], cwd, { CREATE_VIBESTACK_TARGETS_DIR: targets });
     expect(out).not.toContain("pnpm --filter");
+  }));
+
+  const configuredName = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "Example $& Team" };
+  const listing = "https://slop.cash/go/vibestack/projects/new";
+  const files = ["LICENSE", "CONTRIBUTING.md", "SECURITY.md"];
+  test.each([
+    ...BUILTIN_TARGETS.map(name => ["--target", name]),
+    ...EXAMPLES.map(name => ["--example", name]),
+  ])("--open-source is opt-in for %s %s", (flag, name) => withTempDir(async (cwd) => {
+    const plain = path.join(cwd, "plain");
+    const shared = path.join(cwd, "shared");
+    const args = [flag, name, "--no-install"];
+    await runNode([cliPath, plain, ...args], cwd);
+    await runNode([cliPath, shared, ...args, "--open-source"], cwd, configuredName);
+    for (const file of files) expect(fs.existsSync(path.join(plain, file))).toBe(false);
+    const read = (file: string) => fs.readFileSync(path.join(shared, file), "utf8");
+    const license = read("LICENSE");
+    expect(license).toContain("MIT License");
+    expect(license).toContain(`Copyright (c) ${new Date().getFullYear()} Example $& Team`);
+    expect(license).toContain("Permission is hereby granted");
+    const guide = read("CONTRIBUTING.md");
+    const { scripts } = readJson(path.join(shared, "package.json")) as { scripts: Record<string, string> };
+    const run = /Run `pnpm ([^`]+)`/.exec(guide)?.[1];
+    expect(run).toBeDefined();
+    expect(scripts[run ?? ""]).toBeTruthy();
+    expect(guide).toContain("`pnpm check`");
+    expect(scripts.check).toBeTruthy();
+    if (flag === "--target" && name === "evm") {
+      expect(guide).toContain("Use Node 26 or later, pnpm, and Foundry (`forge` and `anvil`).");
+      expect([...guide.matchAll(/`((?:pnpm|forge) [^`]+)`/g)].map(([, command]) => command)).toEqual([
+        "pnpm install",
+        expect.stringMatching(/^forge install --root "\$PWD\/contracts" --no-git foundry-rs\/forge-std@rev=[0-9a-f]{40}$/),
+        "pnpm exec vibestack doctor --install",
+        "pnpm run contracts:prepare",
+        "pnpm dev",
+        "pnpm check",
+      ]);
+      expect(scripts["contracts:prepare"]).toBeTruthy();
+    } else {
+      expect(guide).not.toContain("contracts:prepare");
+    }
+    expect(read("SECURITY.md")).toContain("Report a vulnerability");
+    expect(read("SECURITY.md")).toContain("Private vulnerability reporting");
+    const readme = read("README.md");
+    expect(readme).toContain("## Get help with this project");
+    expect(readme).toContain(listing);
+    expect(readme).toContain("free and optional");
+    const original = path.join(plain, "README.md");
+    if (fs.existsSync(original)) expect(fs.readFileSync(original, "utf8")).not.toContain(listing);
+    expect(await commitsIn(shared)).toHaveLength(1);
+    expect((await execFileAsync("git", ["status", "--porcelain"], { cwd: shared })).stdout).toBe("");
+    expect((await execFileAsync("git", ["remote"], { cwd: shared })).stdout).toBe("");
+  }));
+
+  test("--open-source requires a Git name before creating the project", () => withTempDir(async (cwd) => {
+    expect(await runNode([cliPath, "--help"], cwd)).toContain("--open-source");
+    await expect(runNode([cliPath, "no-name", "--open-source", "--no-install"], cwd, { GIT_CONFIG_COUNT: "0" }))
+      .rejects.toThrow("git config");
+    expect(fs.readdirSync(cwd)).toEqual([]);
+  }));
+
+  async function scaffoldOpenSourceKit(cwd: string, kitFiles: Record<string, string>) {
+    const kit = path.join(cwd, "kits", "custom");
+    fs.mkdirSync(kit, { recursive: true });
+    fs.writeFileSync(path.join(kit, "vibestack.json"), "{}");
+    for (const [file, content] of Object.entries(kitFiles)) fs.writeFileSync(path.join(kit, file), content);
+    await runNode([cliPath, "copy", "--target", "custom", "--open-source", "--no-install"], cwd,
+      { ...configuredName, [TARGETS_DIR_ENV]: path.dirname(kit) });
+    return (file: string) => fs.readFileSync(path.join(cwd, "copy", file), "utf8");
+  }
+
+  test("--open-source preserves existing target policies and README content", () => withTempDir(async (cwd) => {
+    const policies = Object.fromEntries(files.map(file => [file, "Already supplied"]));
+    const read = await scaffoldOpenSourceKit(cwd, { ...policies, "README.md": "# Custom" });
+    for (const file of files) expect(read(file)).toBe("Already supplied");
+    expect(read("README.md")).toMatch(/^# Custom\n\n## Get help with this project/);
+    expect(read("README.md")).toContain(listing);
+  }));
+
+  test.each([
+    {
+      name: "dev and test without a Vibestack dependency",
+      scripts: { dev: "node app.js", test: "node verify.js" },
+      launch: "pnpm dev", check: "pnpm test", needsCli: false,
+    },
+    {
+      name: "serve and test",
+      scripts: { serve: "node server.js", test: "node --test" },
+      launch: "pnpm serve", check: "pnpm test", needsCli: false,
+    },
+    {
+      name: "serve and verify",
+      scripts: { serve: "node server.js", check: " ", verify: "node verify.js" },
+      launch: "pnpm serve", check: "pnpm verify", needsCli: false,
+    },
+    {
+      name: "check alongside test and verify",
+      scripts: { dev: "node server.js", check: "node check.js", test: "node --test", verify: "node verify.js" },
+      launch: "pnpm dev", check: "pnpm check", needsCli: false,
+    },
+    {
+      name: "serve without a check script",
+      scripts: { serve: "node server.js" },
+      launch: "pnpm serve", check: "vibestack check", needsCli: true,
+    },
+    {
+      name: "verify without a launch script",
+      scripts: { verify: "node verify.js" },
+      launch: "vibestack studio --open", check: "pnpm verify", needsCli: true,
+    },
+  ])("--open-source generates CONTRIBUTING commands for $name", ({ scripts, launch, check, needsCli }) => withTempDir(async (cwd) => {
+    const read = await scaffoldOpenSourceKit(cwd, { "package.json": JSON.stringify({ name: "custom", scripts }) });
+    const guide = read("CONTRIBUTING.md");
+    expect(guide).toContain("Install dependencies with `pnpm install`.");
+    expect(guide).toContain(`Run \`${launch}\` from the project root.`);
+    expect(guide).toContain(`Before opening a pull request, run \`${check}\``);
+    expect(guide.includes("Install the Vibestack CLI.")).toBe(needsCli);
+  }));
+
+  const listingNote = `[Listing this project on Slop Cash](${listing}) is free and optional.`;
+  test("--open-source inserts the listing into an existing help section and preserves CRLF", () => withTempDir(async (cwd) => {
+    const before = "# Custom\r\n\r\n## Get help with this project\r\n";
+    const after = "\r\nAsk in the forum.\r\n\r\n## License\r\nSee LICENSE.";
+    const read = await scaffoldOpenSourceKit(cwd, { "README.md": before + after });
+    expect(read("README.md")).toBe(before + "\r\n" + listingNote + "\r\n" + after);
+  }));
+
+  test.each(["````", "~~~~"])("--open-source ignores the listing and help heading inside a %s fence", (fence) => withTempDir(async (cwd) => {
+    const original = ["# Custom", "", fence + "md", fence.slice(1), "## Get help with this project", listingNote, fence, ""].join("\n");
+    const read = await scaffoldOpenSourceKit(cwd, { "README.md": original });
+    expect(read("README.md")).toBe(original + "\n## Get help with this project\n\n" + listingNote + "\n");
+  }));
+
+  test("--open-source keeps an existing listing link and help section", () => withTempDir(async (cwd) => {
+    const original = `# Custom\n\n## Get help with this project\n\n[Our listing](${listing})\n`;
+    const read = await scaffoldOpenSourceKit(cwd, { "README.md": original });
+    expect(read("README.md")).toBe(original);
   }));
 
   test.skipIf(process.platform === "win32")("asks a person at a terminal whether to start Studio and the app, and starts pnpm dev only on yes", async () => {
