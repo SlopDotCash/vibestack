@@ -196,6 +196,10 @@
       "count": 17,
       "sha256": "675e097dd3c5b946d60c1547299f1598ba6a5d24a666202af4c5bdcaa624b50d"
     },
+    "packages/create-vibestack/test/evm-contract-name.test.ts": {
+      "count": 10,
+      "sha256": "96f8f427de371bc6b114589e20af1f75d28aad214cd9cd9eec5533ec9adb8a60"
+    },
     "packages/create-vibestack/test/external.test.ts": {
       "count": 5,
       "sha256": "899712a52c74aaa6599dbd7e3d021a72a9fc25fdd78e85705868129f0a9315a6"
