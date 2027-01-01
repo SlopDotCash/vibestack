@@ -67,6 +67,29 @@ describe('Studio simulation step results (spec/index.md, "Story: Preview the app
     expect(second).toMatchObject({ available: true, state: { state: 1, out: ["kept"] }, inv: true });
   });
 
+  it("unwraps an output envelope containing wide integers across two steps", async () => {
+    writeModel(`
+      export const initial = { balance: 115792089237316195423570985008687907853269984665640564039457584007913129639930n };
+      export function enabled(s, e) { return e.type === "bump" && typeof e.delta === "bigint"; }
+      export function step(s, e) { return { state: enabled(s, e) ? { balance: s.balance + e.delta } : s, out: [] }; }
+      export function inv(s) { return s.balance >= 0n; }
+      export function parseState(raw) { return raw && typeof raw === "object" && typeof raw.balance === "string" ? { balance: BigInt(raw.balance) } : undefined; }
+      export function parseEvent(raw) { return raw && typeof raw === "object" && raw.type === "bump" && typeof raw.delta === "string" ? { type: "bump", delta: BigInt(raw.delta) } : undefined; }
+    `);
+    const first = await simulator.simulate(root, "model", { event: { type: "bump", delta: "2" } });
+    expect(first).toMatchObject({
+      available: true,
+      state: { balance: "115792089237316195423570985008687907853269984665640564039457584007913129639932" },
+      inv: true,
+    });
+    const second = await simulator.simulate(root, "model", { state: first.state, event: { type: "bump", delta: "3" } });
+    expect(second).toMatchObject({
+      available: true,
+      state: { balance: "115792089237316195423570985008687907853269984665640564039457584007913129639935" },
+      inv: true,
+    });
+  });
+
   it("keeps the whole state when a permissive parser accepts both records", async () => {
     writeModel(`
       export const initial = { state: { count: 0 }, out: [] };
@@ -76,6 +99,26 @@ describe('Studio simulation step results (spec/index.md, "Story: Preview the app
     `);
     const result = await simulator.simulate(root, "model", { event: { type: "advance" } });
     expect(result).toMatchObject({ available: true, state: { state: { count: 1 }, out: ["kept"] } });
+  });
+
+  it("keeps plain state when the parser accepts only its wire form and also accepts the inner record", async () => {
+    writeModel(`
+      export const initial = { state: { count: 0n }, out: [] };
+      export function parseState(x) {
+        if (typeof x?.state?.count === "string" && Array.isArray(x.out)) {
+          return { state: { count: BigInt(x.state.count) }, out: x.out };
+        }
+        return typeof x?.count === "bigint" ? x : undefined;
+      }
+      export function enabled() { return true; }
+      export function step(s) { return { state: { count: s.state.count + 1n }, out: s.out }; }
+      export function inv(s) { return typeof s.state?.count === "bigint"; }
+    `);
+    const event = { type: "advance" };
+    const first = await simulator.simulate(root, "model", { event });
+    expect(first).toMatchObject({ available: true, state: { state: { count: "1" }, out: [] }, inv: true });
+    const second = await simulator.simulate(root, "model", { state: first.state, event });
+    expect(second).toMatchObject({ available: true, state: { state: { count: "2" }, out: [] }, inv: true });
   });
 
   it("distinguishes an output envelope and a record with extra fields without a parser", async () => {

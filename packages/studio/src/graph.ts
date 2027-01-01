@@ -1114,8 +1114,11 @@ function isOutputEnvelope(mod, value) {
   if (Object.keys(value).length !== 2 || !Object.hasOwn(value, "state") || !Object.hasOwn(value, "out")
     || !Array.isArray(value.out)) return false;
   // Older modules without a parser rely on the envelope shape alone.
-  return typeof mod.parseState !== "function"
-    || (mod.parseState(value) === undefined && mod.parseState(value.state) !== undefined);
+  if (typeof mod.parseState !== "function") return true;
+  if (mod.parseState(value) !== undefined) return false;
+  const wire = serializeWire(value);
+  return mod.parseState(wire) === undefined
+    && (mod.parseState(value.state) !== undefined || mod.parseState(wire.state) !== undefined);
 }
 
 function sampleParamValue(param, state, transName) {
