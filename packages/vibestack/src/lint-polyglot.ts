@@ -480,7 +480,7 @@ function lintSwiftFile(rel: string, source: string, issues: PolyglotLintIssue[])
     if (/environment\s*\[\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*\]\s*\?\?\s*"[^"]+"/i.test(raw)) {
       issues.push({ rule: "swift/secrets", file: rel, line: lineNo, message: "hardcoded fallback default for secret environment variable is forbidden" });
     }
-    if (/\b(?:execute|query|rawQuery)\s*\([^)]*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*(?:\\\(|"\s*\+\s*(?:(?![\s"])|"[^"]*\\\())/i.test(raw)) {
+    if (/\b(?:execute|query|rawQuery)\s*\([^)]*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*(?:\\\(|"\s*\+\s*(?:(?![\s"(])|\(+\s*(?:(?![\s"(])|"[^"]*\\()|"[^"]*\\\())/i.test(raw)) {
       issues.push({ rule: "swift/sql-injection", file: rel, line: lineNo, message: "SQL string interpolation/concatenation is forbidden; use bound parameters" });
     }
     checkSecretLogLine(secretVars, line, raw, /\b(?:print|debugPrint|NSLog|os_log|logger\.\w+)\s*\(/, "swift/secret-log", rel, lineNo, issues);
@@ -559,7 +559,7 @@ function lintKotlinFile(rel: string, source: string, issues: PolyglotLintIssue[]
     if (/System\.getenv\s*\(\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*\)\s*\?:\s*"[^"]+"/i.test(raw)) {
       issues.push({ rule: "kotlin/secrets", file: rel, line: lineNo, message: "hardcoded fallback default for secret environment variable is forbidden" });
     }
-    if (/\b(?:rawQuery|execSQL|executeQuery|executeUpdate)\s*\([^)]*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*(?:\$[A-Za-z_{]|"\s*\+\s*(?:(?![\s"])|"[^"]*\$[A-Za-z_{]))/i.test(raw)) {
+    if (/\b(?:rawQuery|execSQL|executeQuery|executeUpdate)\s*\([^)]*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*(?:\$[A-Za-z_{]|"\s*\+\s*(?:(?![\s"(])|\(+\s*(?:(?![\s"(])|"[^"]*\$[A-Za-z_{])|"[^"]*\$[A-Za-z_{]))/i.test(raw)) {
       issues.push({ rule: "kotlin/sql-injection", file: rel, line: lineNo, message: "SQL string interpolation/concatenation is forbidden; use bound parameters" });
     }
     checkSecretLogLine(secretVars, line, raw, /\b(?:println|print|Log\.[diewv]|logger\.\w+)\s*\(/, "kotlin/secret-log", rel, lineNo, issues);
