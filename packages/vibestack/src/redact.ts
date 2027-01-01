@@ -225,7 +225,8 @@ export function isSecretKeyName(key: string): boolean {
   const words = splitIdentifierWords(key);
   if (words.length === 0) return false;
   const normalized = words.join("_");
-  if (SAFE_TELEMETRY_KEYS.has(normalized)) return false;
+  if (SAFE_TELEMETRY_KEYS.has(normalized)) return false; 
+  if (/(?:^|_)pass_phrases?(?:_|$)/.test(normalized)) return true;
   for (const word of words) {
     if (
       word === "secret" ||
@@ -234,6 +235,10 @@ export function isSecretKeyName(key: string): boolean {
       word === "passwords" ||
       word === "passwd" ||
       word === "passwds" ||
+      word === "passphrase" ||
+      word === "passphrases" ||
+      word === "mnemonic" ||
+      word === "mnemonics" ||
       word === "credential" ||
       word === "credentials" ||
       word === "cookie" ||
