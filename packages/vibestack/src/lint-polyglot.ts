@@ -477,7 +477,7 @@ function lintSwiftFile(rel: string, source: string, issues: PolyglotLintIssue[])
     if (/(?<![A-Za-z0-9_.])\b(?:print|debugPrint|dump)\s*\(/.test(line)) {
       issues.push({ rule: "swift/no-print", file: rel, line: lineNo, message: "print()/debugPrint()/dump() is forbidden in Swift source" });
     }
-    if (/environment\s*\[\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*\]\s*\?\?\s*"[^"]+"/i.test(raw)) {
+    if (/environment\s*\[\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*(?:\]\s*\?\?\s*"[^"]+"|,\s*default\s*:\s*"[^"]+")/i.test(raw)) {
       issues.push({ rule: "swift/secrets", file: rel, line: lineNo, message: "hardcoded fallback default for secret environment variable is forbidden" });
     }
     if (/\b(?:execute|query|rawQuery)\s*\([^)]*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*\\\(/i.test(raw)) {
@@ -556,7 +556,7 @@ function lintKotlinFile(rel: string, source: string, issues: PolyglotLintIssue[]
     if (/(?<![A-Za-z0-9_.])\b(?:println|print)\s*\(/.test(line)) {
       issues.push({ rule: "kotlin/no-print", file: rel, line: lineNo, message: "println()/print() is forbidden in Kotlin source" });
     }
-    if (/System\.getenv\s*\(\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*\)\s*\?:\s*"[^"]+"/i.test(raw)) {
+    if (/(?:System\.getenv\s*\(\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*\)\s*\?:\s*"[^"]+"|System\.getenv\s*\(\s*\)\s*(?:\.\s*getOrDefault\s*\(\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*,\s*"[^"]+"|\[\s*"[^"]*(?:SECRET|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING_KEY|API_KEY|TOKEN|AUTH)[^"]*"\s*\]\s*\?:\s*"[^"]+"))/i.test(raw)) {
       issues.push({ rule: "kotlin/secrets", file: rel, line: lineNo, message: "hardcoded fallback default for secret environment variable is forbidden" });
     }
     if (/\b(?:rawQuery|execSQL|executeQuery|executeUpdate)\s*\([^)]*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*\$[A-Za-z_{]/i.test(raw)) {
