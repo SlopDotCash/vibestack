@@ -1,4 +1,4 @@
-// The studio's page: 48px top pipeline bar, 224px left rail, active lens canvas (Stories, States, Layout, Split),
+// The studio's page: responsive top pipeline bar, 224px left rail, active lens canvas (Stories, States, Layout, Split),
 // on-demand Activity Drawer, and ⌘K Command Palette. README, "Studio".
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Alert, Button, EmptyState, Skeleton, Spinner, cn } from "@repo/ui";

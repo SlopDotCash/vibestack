@@ -181,6 +181,10 @@
     "packages/studio/test/studio.test.vibe": {
       "count": 17,
       "sha256": "a49a34d95bf91c61ecddc53c146e3d20325ffb06c00ffbd1a5c3424af5921df3"
+    },
+    "packages/studio/test/workspace.test.vibe": {
+      "count": 1,
+      "sha256": "8f9abfef24f00c274a57a2dd61310050cf83f2afbe4124662943319341ad6eee"
     }
   },
   "create-vibestack": {

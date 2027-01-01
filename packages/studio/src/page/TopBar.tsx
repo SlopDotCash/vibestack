@@ -1,4 +1,4 @@
-// The 48px Top Bar kept light so initial Studio paint never pulls in Radix dialogs or diff code.
+// The Top Bar kept light so initial Studio paint never pulls in Radix dialogs or diff code.
 import { Button, Spinner, cn, focusRing } from "@repo/ui";
 import {
   S, can, dirtySpecs, failing, isDarkTheme, pipelineSteps, setDensity, setDrawer, setReviewOpen, setView, start,
@@ -36,7 +36,7 @@ function pipelineHeadline(steps: PipelineStep[]): { text: string; state: StageSt
   return { text: "In step", state: "idle" };
 }
 
-/** The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compact status stepper, and icon actions. */
+/** The Top Bar: sidebar toggle, project switcher, active lens switcher, compact status stepper, and icon actions. */
 export function TopBar({ onPublish, onDiscard }: { onPublish: () => void; onDiscard: () => void }) {
   const snap = S.snap;
   const dirty = dirtySpecs();
@@ -53,8 +53,8 @@ export function TopBar({ onPublish, onDiscard }: { onPublish: () => void; onDisc
   const statusMark = blocking ? "bad" : snap?.session.waiting ? "review" : snap?.session.previewing ? "ok" : "";
 
   return (
-    <header className="flex h-12 flex-none items-center justify-between gap-2 border-b border-border bg-card px-3">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="flex min-h-12 flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1 xl:flex-nowrap">
+      <div className="flex min-w-24 flex-1 items-center gap-2 xl:flex-none">
         <IconButton
           name="sidebar"
           label={S.railCollapsed ? "Show sidebar" : "Hide sidebar"}
@@ -63,26 +63,29 @@ export function TopBar({ onPublish, onDiscard }: { onPublish: () => void; onDisc
           active={!S.railCollapsed}
           onClick={toggleRail}
         />
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <span aria-hidden className="grid size-6 flex-none place-items-center rounded-sm bg-primary text-xs font-bold text-primary-foreground">S</span>
           {S.projects.length > 1 ? (
             <select aria-label="Project" value={S.project}
               onChange={(e) => { location.search = `?project=${encodeURIComponent(e.target.value)}`; }}
-              className={cn(focusRing, "max-w-36 truncate rounded-md border border-transparent bg-transparent py-1 pr-2 text-sm font-semibold text-foreground hover:bg-accent")}>
+              className={cn(focusRing, "min-w-0 max-w-36 truncate rounded-md border border-transparent bg-transparent py-1 pr-2 text-sm font-semibold text-foreground hover:bg-accent")}>
               {S.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           ) : (
             <span className="max-w-36 truncate text-sm font-semibold">{activeProject}</span>
           )}
         </div>
-        <span aria-hidden className="h-4 w-px bg-border" />
-        <div role="tablist" aria-label="Workspace mode" className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
+      </div>
+
+      <div className="order-last flex w-full flex-none items-center gap-2 xl:order-none xl:w-auto xl:mr-auto">
+        <span aria-hidden className="hidden h-4 w-px flex-none bg-border xl:block" />
+        <div role="tablist" aria-label="Workspace mode" className="flex flex-wrap items-center gap-0.5 rounded-md bg-muted p-0.5">
           {visibleModes.map((m) => {
             const active = S.view === m.id;
             return (
               <button key={m.id} type="button" role="tab" aria-selected={active}
                 onClick={() => setView(m.id)}
-                className={cn(focusRing, "flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors duration-fast",
+                className={cn(focusRing, "flex flex-none items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors duration-fast",
                   active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                 <Icon name={m.icon} className="size-3.5" />
                 <span>{m.label}</span>
@@ -111,7 +114,7 @@ export function TopBar({ onPublish, onDiscard }: { onPublish: () => void; onDisc
         </Tooltip>
       )}
 
-      <div className="flex flex-none items-center gap-1">
+      <div className="ml-auto flex max-w-full flex-none flex-wrap items-center justify-end gap-1">
         {S.view === "specs" && (
           <IconButton
             name="code"
