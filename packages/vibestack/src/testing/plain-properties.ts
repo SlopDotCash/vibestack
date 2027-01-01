@@ -99,14 +99,16 @@ export function deepEqual(a: unknown, b: unknown): boolean {
     const arrA = [...a];
     const arrB = [...b];
     const used = arrB.map(() => false);
-    const match = (at: number): boolean => at === arrA.length || arrB.some((other, index) => {
-      if (used[index] || !deepEqual(arrA[at], other)) return false;
-      used[index] = true;
-      if (match(at + 1)) return true;
-      used[index] = false;
+    outer: for (const item of arrA) {
+      for (let index = 0; index < arrB.length; index++) {
+        if (!used[index] && deepEqual(item, arrB[index])) {
+          used[index] = true;
+          continue outer;
+        }
+      }
       return false;
-    });
-    return match(0);
+    }
+    return true;
   }
   if (a instanceof Map || b instanceof Map) {
     if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) return false;
