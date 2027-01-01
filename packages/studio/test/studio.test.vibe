@@ -1105,6 +1105,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     const initialCheck = (try post("check", {})).status
     const checked = try settled()
     const beforeCreate = (try get("/api/prototypes")).body
+    const ctaSelector = '[data-proto-id="hero-cta "]'
 
     const sseLines: string[] = []
     try scoped(effect {
@@ -1116,8 +1117,8 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
       try until(effect () => sseLines.includes(": studio"), (ok) => ok, () => sseLines)
       try sleep("50 millis")
       try fs.makeDirectory(`${root}/prototype`, { recursive: true })
-      try fs.writeFileString(`${root}/prototype/style.css`, '[data-proto-id="hero-cta"] { background-color: rgb(12, 34, 56); color: rgb(255, 255, 255); }\n')
-      try fs.writeFileString(`${root}/prototype/index.html`, '<!doctype html><html><head><title>Home</title><link rel="stylesheet" href="./style.css"></head><body><button data-proto-id="hero-cta" data-story="spec/door.md, &quot;Story: Use the door&quot;" data-quint="move">Start trial</button><a href="settings.html">Settings</a></body></html>\n')
+      try fs.writeFileString(`${root}/prototype/style.css`, `${ctaSelector} { background-color: rgb(12, 34, 56); color: rgb(255, 255, 255); }\n`)
+      try fs.writeFileString(`${root}/prototype/index.html`, '<!doctype html><html><head><title>Home</title><link rel="stylesheet" href="./style.css"></head><body><button data-proto-id="hero-cta " data-story="spec/door.md, &quot;Story: Use the door&quot;" data-quint="move">Start trial</button><button data-proto-id="hero-cta">Compare plans</button><a href="settings.html">Settings</a></body></html>\n')
       try fs.writeFileString(`${root}/prototype/settings.html`, '<!doctype html><html><head><title>Settings</title></head><body><h1>Settings</h1></body></html>\n')
       try until(effect () => sseLines.includes("event: prototypes"), (ok) => ok, () => sseLines)
     })
@@ -1158,7 +1159,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     const iframeSandbox = try on(() => iframe().getAttribute("sandbox"))
     const iframeSrc = try on(() => iframe().getAttribute("src"))
     const frame = () => page.frameLocator("iframe")
-    const cta = () => frame().locator('[data-proto-id="hero-cta"]')
+    const cta = () => frame().locator(ctaSelector)
     try on(() => cta().waitFor())
     const ctaBg = try on(() => cta().evaluate((el) => el.ownerDocument.defaultView?.getComputedStyle(el).backgroundColor ?? ""))
     try on(() => frame().locator("html").evaluate((el) => { el.dataset.loadToken = "same-doc" }))
@@ -1171,7 +1172,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     const composer = () => notesAside().getByLabel("Prototype note")
     try on(() => composer().waitFor())
     const anchorVisible = [
-      try on(() => notesAside().locator("code").filter({ hasText: '[data-proto-id="hero-cta"]' }).isVisible()),
+      try on(() => notesAside().locator("code").filter({ hasText: ctaSelector }).isVisible()),
       try on(() => notesAside().getByText("“Start trial”").isVisible()),
     ]
     try on(() => composer().fill("Make CTA louder"))
@@ -1206,9 +1207,16 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
     try on(() => page.getByRole("button", { name: "Undo", exact: true }).click())
     try on(() => noteCard().getByText("Make CTA louder and wider").waitFor())
     const restoredAfterUndo = try fs.exists(notesPath)
+    const tokenAfterNotes = try on(() => frame().locator("html").evaluate((el) => el.dataset.loadToken ?? null))
+
+    try on(() => page.getByRole("button", { name: "Reload prototype", exact: true }).click())
+    try on(() => frame().locator("html:not([data-load-token])").waitFor())
+    try on(() => frame().getByRole("button", { name: "Note 1", exact: true }).waitFor())
+    const reloadedAnchor = try on(() => frame().locator(stored.notes[0].sel).textContent())
+    try check(() => assert.equal(reloadedAnchor, "Start trial"))
+
     try resolveNote()
     const unlinkedAfterFinalDelete = try fs.exists(notesPath)
-    const tokenAfterNotes = try on(() => frame().locator("html").evaluate((el) => el.dataset.loadToken ?? null))
 
     try on(() => page.getByRole("button", { name: "Interact", exact: true }).click())
     try on(() => frame().locator("style[data-vs-proto-cursor]").waitFor({ state: "detached" }))
@@ -1239,7 +1247,7 @@ Value initial of Log equals { enabled set to true, entries set to ${empty} }.
       railInitial: ["true", null],
       iframe: ["allow-scripts allow-forms", true, "rgb(12, 34, 56)"],
       anchorVisible: [true, true],
-      stored: [1, 1, ["id", "file", "sel", "txt", "xy", "at", "note"], "n1", "index.html", '[data-proto-id="hero-cta"]', "Start trial", true, true, "Make CTA louder"],
+      stored: [1, 1, ["id", "file", "sel", "txt", "xy", "at", "note"], "n1", "index.html", ctaSelector, "Start trial", true, true, "Make CTA louder"],
       pinAndNoReload: ["1", "same-doc", "same-doc"],
       edited: [1, "Make CTA louder and wider"],
       deleteAndUndo: [false, 0, true, false],

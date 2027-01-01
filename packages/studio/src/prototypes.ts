@@ -730,7 +730,7 @@ function isUnique(sel){
 }
 function protoAttr(el){
   var v=el.getAttribute&&el.getAttribute("data-proto-id");
-  return v&&v.trim()?v.trim():"";
+  return v&&v.trim()?v:"";
 }
 function buildSelector(target){
   if(!target||target===document.documentElement||target===document.body)return undefined;
