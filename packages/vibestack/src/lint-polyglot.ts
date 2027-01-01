@@ -104,7 +104,7 @@ interface CStyleTokenized {
   readonly rawLines: string[];
 }
 
-function tokenizeCStyle(source: string): CStyleTokenized {
+function tokenizeCStyle(source: string, interpolation?: "swift" | "kotlin"): CStyleTokenized {
   const rawLines = source.split(/\r?\n/);
   const codeLines: string[] = [];
   const commentLines = new Map<number, string[]>();
@@ -115,6 +115,9 @@ function tokenizeCStyle(source: string): CStyleTokenized {
   };
   let inBlock = false;
   let inTriple = false;
+  // String interpolation is code, not string text: Swift \( ... ) and Kotlin ${ ... }
+  // frames, innermost last, so policy rules see force unwraps and calls inside them.
+  const interp: { depth: number; triple: boolean; open: "(" | "{"; close: ")" | "}" }[] = [];
   for (let idx = 0; idx < rawLines.length; idx += 1) {
     const lineNo = idx + 1;
     const raw = rawLines[idx]!;
@@ -137,6 +140,14 @@ function tokenizeCStyle(source: string): CStyleTokenized {
         continue;
       }
       if (inTriple) {
+        if ((interpolation === "swift" && ch === "\\" && next === "(")
+          || (interpolation === "kotlin" && ch === "$" && next === "{")) {
+          interp.push(interpolation === "swift" ? { depth: 1, triple: true, open: "(", close: ")" } : { depth: 1, triple: true, open: "{", close: "}" });
+          inTriple = false;
+          out += " ";
+          i += 1;
+          continue;
+        }
         if (ch === '"' && next === '"' && raw[i + 2] === '"') {
           inTriple = false;
           i += 2;
@@ -145,9 +156,28 @@ function tokenizeCStyle(source: string): CStyleTokenized {
       }
       if (quote) {
         if (escaped) { escaped = false; continue; }
+        if (quote === '"' && ((interpolation === "swift" && ch === "\\" && next === "(")
+          || (interpolation === "kotlin" && ch === "$" && next === "{"))) {
+          interp.push(interpolation === "swift" ? { depth: 1, triple: false, open: "(", close: ")" } : { depth: 1, triple: false, open: "{", close: "}" });
+          quote = undefined;
+          out += " ";
+          i += 1;
+          continue;
+        }
         if (ch === "\\") { escaped = true; continue; }
         if (ch === quote) quote = undefined;
         continue;
+      }
+      const frame = interp[interp.length - 1];
+      if (frame && (ch === frame.open || ch === frame.close)) {
+        frame.depth += ch === frame.open ? 1 : -1;
+        if (frame.depth === 0) {
+          interp.pop();
+          if (frame.triple) inTriple = true;
+          else quote = '"';
+          out += " ";
+          continue;
+        }
       }
       if (ch === "/" && next === "/") {
         addComment(lineNo, raw.slice(i));
@@ -440,7 +470,7 @@ const SWIFT_COMMENT_RULES: CStyleCommentRules = {
 };
 
 function lintSwiftFile(rel: string, source: string, issues: PolyglotLintIssue[]): void {
-  const { codeLines, commentLines, rawLines } = tokenizeCStyle(source);
+  const { codeLines, commentLines, rawLines } = tokenizeCStyle(source, "swift");
   const isTest = SWIFT_TEST_FILE_RE.test(rel);
   checkCStyleComments(commentLines, rel, SWIFT_COMMENT_RULES, issues);
   const secretVars = collectTypedSecretVars(codeLines, /\b(?:let|var)\s+([A-Za-z_]\w*)\s*:\s*Secret\w*/);
@@ -504,7 +534,7 @@ const KOTLIN_COMMENT_RULES: CStyleCommentRules = {
 };
 
 function lintKotlinFile(rel: string, source: string, issues: PolyglotLintIssue[]): void {
-  const { codeLines, commentLines, rawLines } = tokenizeCStyle(source);
+  const { codeLines, commentLines, rawLines } = tokenizeCStyle(source, "kotlin");
   const isTest = KOTLIN_TEST_FILE_RE.test(rel);
   checkCStyleComments(commentLines, rel, KOTLIN_COMMENT_RULES, issues);
   const secretVars = collectTypedSecretVars(codeLines, /\b(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*Secret\w*/);
