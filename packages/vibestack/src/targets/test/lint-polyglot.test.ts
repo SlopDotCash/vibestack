@@ -321,6 +321,37 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
     const okRes = lintPolyglotOwner(okDir, "kotlin");
     expect(okRes.ok, JSON.stringify(okRes.issues)).toBe(true);
   });
+
+  it("flags hardcoded secret fallbacks via default-value accessors in Swift and Kotlin", () => {
+    const swiftDir = makeProject("vs-lint-swift-secretdefault-", {
+      "Sources/App.swift": [
+        "func load() {",
+        '    let a = ProcessInfo.processInfo.environment["API_SECRET", default: "dev"]',
+        '    let b = ProcessInfo.processInfo.environment["AUTH_TOKEN"] ?? "dev"',
+        '    let c = ProcessInfo.processInfo.environment["REGION", default: "us-east"]',
+        '    let d = ProcessInfo.processInfo.environment["API_SECRET", default: ""]',
+        '    let e = ProcessInfo.processInfo.environment["API_SECRET"]',
+        "}",
+      ].join("\n"),
+    });
+    const swiftRes = lintPolyglotOwner(swiftDir, "swift");
+    expect(swiftRes.issues.filter((i) => i.rule === "swift/secrets").length).toBe(2);
+
+    const ktDir = makeProject("vs-lint-kt-secretdefault-", {
+      "src/main/kotlin/App.kt": [
+        "fun load() {",
+        '    val a = System.getenv().getOrDefault("API_SECRET", "dev")',
+        '    val b = System.getenv()["AUTH_TOKEN"] ?: "dev"',
+        '    val c = System.getenv("API_SECRET") ?: "dev"',
+        '    val d = System.getenv().getOrDefault("REGION", "us-east")',
+        '    val e = System.getenv().getOrDefault("API_SECRET", "")',
+        '    val f = System.getenv("API_SECRET")',
+        "}",
+      ].join("\n"),
+    });
+    const ktRes = lintPolyglotOwner(ktDir, "kotlin");
+    expect(ktRes.issues.filter((i) => i.rule === "kotlin/secrets").length).toBe(3);
+  });
 });
 
 describe("checkPolyglotTestFiles on Solidity", () => {
