@@ -9,7 +9,7 @@ const inStyle = new RegExp(`(?<![\\w&-])(?:${hex}\\b|${functional}|${named}(?![\
 const namedOnly = new RegExp(`(?<![\\w&-])(?:${named})(?![\\w-])`, "i")
 const anywhere = new RegExp(`^${hex}$|(?<![\\w&[/-])${functional}`, "i")
 // A style object's property that holds a color, wherever the object is declared.
-const colored = /color$|^(?:background|border|outline|boxShadow|textShadow|textDecoration|columnRule|fill|stroke)/i
+const colored = /color$|^(?:background|border|outline|boxShadow|box-shadow|textShadow|text-shadow|textDecoration|text-decoration|columnRule|column-rule|fill|stroke)/i
 
 export interface DesignNode { type: string; parent?: DesignNode; name?: { name?: string }; key?: { name?: string; value?: unknown } }
 const attribute = (node: DesignNode | undefined): string | undefined => node && (node.type === "JSXAttribute" ? node.name?.name : attribute(node.parent))
