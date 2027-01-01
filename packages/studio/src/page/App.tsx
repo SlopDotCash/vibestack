@@ -1,4 +1,4 @@
-// The studio's page: 48px top pipeline bar, 224px left rail, active lens canvas (Stories, States, Layout, Split),
+// The studio's page: responsive top pipeline bar, 224px left rail, active lens canvas (Stories, States, Layout, Split),
 // on-demand Activity Drawer, and ⌘K Command Palette. README, "Studio".
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Alert, Button, EmptyState, Skeleton, Spinner, cn } from "@repo/ui";
@@ -89,7 +89,7 @@ export function App() {
     <>
       <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground max-sm:h-auto max-sm:min-h-screen">
         <TopBar onPublish={openPublish} onDiscard={() => setDiscarding(true)} />
-        <div className="flex min-h-0 flex-1 overflow-hidden max-sm:flex-col">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden max-sm:flex-col">
           {!S.railCollapsed && <Rail />}
           <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
             {(S.offline || S.snap?.problem) && (
@@ -128,15 +128,15 @@ export function App() {
               </div>
             ) : null}
           </main>
+          {hasOverlay && (
+            <ChunkErrorBoundary key={`${S.drawer}:${S.cmdOpen}:${publishing}:${discarding}:${S.reviewOpen}:${S.overwrite.length}`}>
+              <Suspense fallback={<div role="status" aria-label="Loading overlay" className="fixed inset-0 z-40 flex items-center justify-center bg-background/20"><Spinner label="Loading" /></div>}>
+                <BuildOverlays publishing={publishing} setPublishing={setPublishing} discarding={discarding} setDiscarding={setDiscarding} />
+              </Suspense>
+            </ChunkErrorBoundary>
+          )}
         </div>
       </div>
-      {hasOverlay && (
-        <ChunkErrorBoundary key={`${S.drawer}:${S.cmdOpen}:${publishing}:${discarding}:${S.reviewOpen}:${S.overwrite.length}`}>
-          <Suspense fallback={<div role="status" aria-label="Loading overlay" className="fixed inset-0 z-40 flex items-center justify-center bg-background/20"><Spinner label="Loading" /></div>}>
-            <BuildOverlays publishing={publishing} setPublishing={setPublishing} discarding={discarding} setDiscarding={setDiscarding} />
-          </Suspense>
-        </ChunkErrorBoundary>
-      )}
       <ToastBar />
     </>
   );
