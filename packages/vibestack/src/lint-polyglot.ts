@@ -313,7 +313,7 @@ const SOL_COMMENT_RULES: CStyleCommentRules = {
   warnRule: "solidity/hygiene",
   commentRule: "solidity/comments",
   disableRule: "solidity/disable-directives",
-  allowedRe: /^(?:\/\/\/|\/\*\*|\s*\*|\/\/\s*(?:SPDX-License-Identifier\s*:|[A-Za-z0-9_./-]+\.md\b|spec\/|@audit\b|--\s*\S))/i,
+  allowedRe: /^(?:\/\/\/|\/\*\*|\/\*\s*SPDX-License-Identifier\s*:|\s*\*|\/\/\s*(?:SPDX-License-Identifier\s*:|[A-Za-z0-9_./-]+\.md\b|spec\/|@audit\b|--\s*\S))/i,
   disableRe: /\b(forge-lint\s*:\s*disable[^\s(]*|slither-disable[^\s]*)\b(.*)$/i,
   forbiddenDisableRe: /\b(?:reentrancy-eth|arbitrary-send-eth|suicidal|controlled-delegatecall|tx-origin|unchecked-lowlevel)\b/i,
   strayMessage: "stray comment is forbidden; only SPDX, NatSpec, spec citations, @audit, and governed directives are allowed",
