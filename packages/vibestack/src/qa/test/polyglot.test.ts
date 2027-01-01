@@ -148,6 +148,20 @@ describe("qa/runners parsers and selection", () => {
     expect(cases[3]!.status).toBe("skipped");
   });
 
+  it("keeps XML entities literal inside CDATA while decoding them outside it", () => {
+    const cases = parseJunitXml(`<testsuite>
+      <testcase classname="Tests.MathTests" name="test_cdata">
+        <failure><![CDATA[expected &lt;div&gt; &#65; &amp; ok]]></failure>
+      </testcase>
+      <testcase classname="Tests.MathTests" name="test_plain">
+        <failure>expected &lt;div&gt; &#65; &amp; ok</failure>
+      </testcase>
+    </testsuite>`);
+
+    expect(cases[0]!.failureMessages).toEqual(["expected &lt;div&gt; &#65; &amp; ok"]);
+    expect(cases[1]!.failureMessages).toEqual(["expected <div> A & ok"]);
+  });
+
   it("parses forge test --json output with compiler log preamble and mixed duration formats", () => {
     const forgeOut = [
       "[⠒] Compiling...",
