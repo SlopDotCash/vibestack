@@ -141,10 +141,11 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
     const dir = makeProject("vs-lint-sol-parity-", {
       "lib/forge-std/Test.sol": "// stray comment in dependency ignored\ncontract Test {}\n",
       "src/Vault.sol": [
-        "// SPDX-License-Identifier: MIT",
+        "/* SPDX-License-Identifier: MIT */",
         "pragma solidity ^0.8.28;",
         "contract Vault {",
         "    // stray narrative comment",
+        "    /* stray block narrative */",
         "    // forge-lint: disable-next-line",
         "    // forge-lint: disable-next-line(tx-origin)",
         "    // slither-disable-next-line reentrancy-eth -- forbidden",
@@ -182,7 +183,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
     const res = lintPolyglotOwner(dir, "solidity");
     expect(res.ok).toBe(false);
     expect(res.issues.some((i) => i.file.startsWith("lib/"))).toBe(false);
-    expect(res.issues.filter((i) => i.rule === "solidity/comments").length).toBe(1);
+    expect(res.issues.filter((i) => i.rule === "solidity/comments").length).toBe(2);
     expect(res.issues.filter((i) => i.rule === "solidity/disable-directives").length).toBe(4);
     expect(res.issues.filter((i) => i.rule === "solidity/assembly").length).toBe(1);
     expect(res.issues.filter((i) => i.rule === "solidity/unchecked").length).toBe(1);
