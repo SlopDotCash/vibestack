@@ -29,8 +29,7 @@ it.live("workspace modes remain clickable beside the project switcher at narrow 
     const project = page.getByRole("combobox", { name: "Project", exact: true })
     assert.equal(await project.inputValue(), ".")
     const modes = page.getByRole("tablist", { name: "Workspace mode" })
-    for (const width of [320, 768]) {
-      await page.setViewportSize({ width, height: 720 })
+    const clickModes = async (width: number) => {
       for (const name of ["States", "Layout", "Split", "Prototypes", "Stories"]) {
         const tab = modes.getByRole("tab", { name, exact: true })
         const box = await tab.boundingBox()
@@ -40,6 +39,25 @@ it.live("workspace modes remain clickable beside the project switcher at narrow 
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
         await tab.and(page.locator('[aria-selected="true"]')).waitFor({ timeout: 2_000 })
       }
+    }
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 720 })
+      await clickModes(width)
+    }
+
+    const build = page.getByRole("button", { name: /^(App|Build)$/ })
+    const drawer = page.getByRole("complementary", { name: "Build", exact: true })
+    await page.setViewportSize({ width: 700, height: 720 })
+    await build.click()
+    await drawer.waitFor({ state: "visible" })
+    for (const width of [700, 320, 1280]) {
+      await page.setViewportSize({ width, height: 720 })
+      await clickModes(width)
+      assert.equal(await build.getAttribute("aria-expanded"), "true")
+      const headerBox = await page.getByRole("banner").boundingBox()
+      const drawerBox = await drawer.boundingBox()
+      if (!headerBox || !drawerBox) throw new Error("The header and open drawer must be visible")
+      assert.equal(drawerBox.y, headerBox.y + headerBox.height, `Build must start below the header at ${width}px`)
     }
   })
 }) } })
