@@ -488,8 +488,20 @@ contract ${contractName}Test is VaultConformanceBase {
   };
 }
 
+// Template identifiers and file stems must remain distinct even on case-insensitive filesystems.
+const reservedContractNames = new Set([
+  "deployscript",
+  "iscriptvm",
+  "ivault",
+  "vaultconformancebase",
+  "vaultreplay",
+  "vaultreplayharness",
+  "vaultreplaytest",
+]);
+
 export function scaffoldEvm(plan: ScaffoldPlan): void {
-  const contractName = toPascal(plan.projectName);
+  const candidate = toPascal(plan.projectName);
+  const contractName = reservedContractNames.has(candidate.toLowerCase()) ? `${candidate}Contract` : candidate;
 
   writeFiles(plan.targetDir, {
     ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontracts/cache/\ncontracts/broadcast/\ncontracts/lib/forge-std/\n`,
