@@ -376,7 +376,7 @@ function lintSolidityFile(rel: string, source: string, issues: PolyglotLintIssue
         message: "delegatecall requires an explicit @audit annotation comment",
       });
     }
-    if (/\bassembly\s*(?:"[^"]*"\s*)?\{/.test(line) && !hasLineCommentMatch(commentLines, lineNo, /@audit\b/)) {
+    if (/\bassembly\s*(?:"[^"]*"\s*)?(?:\([^)]*\)\s*)?\{/.test(line) && !hasLineCommentMatch(commentLines, lineNo, /@audit\b/)) {
       issues.push({
         rule: "solidity/assembly",
         file: rel,
