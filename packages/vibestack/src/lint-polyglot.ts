@@ -227,6 +227,7 @@ interface CStyleCommentRules {
   readonly forbiddenDisableRe: RegExp;
   readonly strayMessage: string;
   readonly allowParenSingleRule?: boolean;
+  readonly allowMultilineSpdxBlock?: boolean;
 }
 
 function checkCStyleComments(
@@ -235,8 +236,33 @@ function checkCStyleComments(
   cfg: CStyleCommentRules,
   issues: PolyglotLintIssue[],
 ): void {
+  const spdxBlockSegments = new Set<string>();
+  if (cfg.allowMultilineSpdxBlock) {
+    let blockKeys: string[] = [];
+    let blockText = "";
+    for (const [lineNo, list] of commentLines) {
+      for (let idx = 0; idx < list.length; idx += 1) {
+        const c = list[idx]!;
+        const opening = blockKeys.length === 0;
+        if (opening) {
+          const open = c.indexOf("/*");
+          if (open < 0 || c.indexOf("*/", open + 2) >= 0 || c.trimStart().startsWith("//")) continue;
+        }
+        blockKeys.push(lineNo + ":" + idx);
+        blockText += "\n" + c;
+        if (!opening && c.includes("*/")) {
+          if (/SPDX-License-Identifier\s*:/i.test(blockText)) {
+            for (const key of blockKeys) spdxBlockSegments.add(key);
+          }
+          blockKeys = [];
+          blockText = "";
+        }
+      }
+    }
+  }
   for (const [lineNo, list] of commentLines) {
-    for (const c of list) {
+    for (let idx = 0; idx < list.length; idx += 1) {
+      const c = list[idx]!;
       if (WARN_COMMENT_RE.test(c)) {
         issues.push({ rule: cfg.warnRule, file: rel, line: lineNo, message: "TODO/FIXME/LEGACY/DEPRECATED comments are forbidden" });
         continue;
@@ -256,7 +282,7 @@ function checkCStyleComments(
         }
         continue;
       }
-      if (!cfg.allowedRe.test(c)) {
+      if (!spdxBlockSegments.has(lineNo + ":" + idx) && !cfg.allowedRe.test(c)) {
         issues.push({ rule: cfg.commentRule, file: rel, line: lineNo, message: cfg.strayMessage });
       }
     }
@@ -318,6 +344,7 @@ const SOL_COMMENT_RULES: CStyleCommentRules = {
   forbiddenDisableRe: /\b(?:reentrancy-eth|arbitrary-send-eth|suicidal|controlled-delegatecall|tx-origin|unchecked-lowlevel)\b/i,
   strayMessage: "stray comment is forbidden; only SPDX, NatSpec, spec citations, @audit, and governed directives are allowed",
   allowParenSingleRule: true,
+  allowMultilineSpdxBlock: true,
 };
 const SOL_PRIVKEY_ASSIGN_RE = /\b(?:key|priv|private_?key|secret|signer)\w*\s*=\s*0x[0-9a-fA-F]{64}\b/i;
 const SOL_VM_PRIVKEY_RE = /\bvm\.(?:startBroadcast|addr)\s*\(\s*0x[0-9a-fA-F]{64}\b/;
