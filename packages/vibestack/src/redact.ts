@@ -107,6 +107,14 @@ const SECRET_VALUE_PATTERNS: readonly SecretPattern[] = [
   { name: "bearer-token", regex: /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { name: "basic-auth", regex: /\bBasic\s+[A-Za-z0-9+/=]{6,}/gi },
   {
+    name: "digest-negotiate-auth",
+    regex: /\b(?:Digest|Negotiate|NTLM)\s+(?:[A-Za-z][\w-]*=(?:"[^"]*"|[^\s,;]+)(?:\s*,\s*[A-Za-z][\w-]*=(?:"[^"]*"|[^\s,;]+))*|[A-Za-z0-9+/=_-]{8,})/gi,
+  },
+  {
+    name: "signature-header-value",
+    regex: /\b[A-Za-z0-9-]*signature\s*[:=]\s*"?(?=[^\s"',;]*[0-9=])[^\s"',;]{8,}(?:\s*,\s*[^\s"',;]+)*/gi,
+  },
+  {
     name: "url-userinfo",
     regex: /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s/@"'`<>]*:[^\s/@"'`<>]+@[^\s"'`<>]+/gi,
   },
