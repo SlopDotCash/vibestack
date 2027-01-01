@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hostedCiWorkspace, hostedVerify } from "../../chromium.ts";
 import { assignProofShard, syncSpecCacheRemote } from "../../commands.ts";
 import { isFreshDist, pageInputs, resolveViteServeCommand } from "../../explore.ts";
-import { executableDigest, hashFileBytes, lasting, stampsMatchRestored } from "../../installed.ts";
+import { executableDigest, hashFileBytes, isSkippedToolFile, lasting, stampsMatchRestored } from "../../installed.ts";
 import type { Spec } from "../../parse.ts";
 import { resolvePrefix } from "../../remote-cache.ts";
 import { parseStamps, runtimeToolchainFrom, sameParsed } from "../../toolchain.ts";
@@ -438,6 +438,15 @@ describe("U2: restored CI cache stamp matching", () => {
       else process.env.CI = prevCi;
       if (prevGha === undefined) delete process.env.GITHUB_ACTIONS;
       else process.env.GITHUB_ACTIONS = prevGha;
+    }
+  });
+
+  it("skips a tool package's documents but not runtime files that share a document's name", () => {
+    for (const doc of ["README.md", "LICENSE", "LICENSE.txt", "CHANGELOG.md", "NOTICE.html", "AUTHORS.rst"]) {
+      expect(isSkippedToolFile("some-tool", doc)).toBe(true);
+    }
+    for (const runtime of ["history.js", "History.js", "notice.mjs", "license.cjs", "authors.json", "copying.wasm", "changelog.node"]) {
+      expect(isSkippedToolFile("some-tool", runtime)).toBe(false);
     }
   });
 });
