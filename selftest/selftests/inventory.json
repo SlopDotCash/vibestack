@@ -185,8 +185,8 @@
   },
   "create-vibestack": {
     "packages/create-vibestack/test/cli.test.ts": {
-      "count": 41,
-      "sha256": "cf2238776fbd013124b6aca7614486caf5a064f189bb5fca59af9d0b7d42dfad"
+      "count": 51,
+      "sha256": "73c29b1eea86633885d6b7767edaf14a340ba00d3224a62e94c1de4857159673"
     },
     "packages/create-vibestack/test/everything-dev.live.test.ts": {
       "count": 2,
