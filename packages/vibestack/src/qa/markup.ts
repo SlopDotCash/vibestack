@@ -44,7 +44,7 @@ export function htmlBindings(file: string, text: string, result: StoryMarkup) {
   const doc = parse(text, {
     sourceCodeLocationInfo: true,
     onParseError: (error) => {
-      if (error.code === "duplicate-attribute" && /(?:^|[\s/'"])data-(?:story|quint)$/i.test(text.slice(0, error.startOffset))) {
+      if (error.code === "duplicate-attribute" && /(?:^|[ \t\n\f\r/'"])data-(?:story|quint)$/i.test(text.slice(0, error.startOffset))) {
         result.errors.push(file + ":" + error.startLine + " duplicate story or Quint attribute");
       }
     },
