@@ -321,6 +321,25 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
     const okRes = lintPolyglotOwner(okDir, "kotlin");
     expect(okRes.ok, JSON.stringify(okRes.issues)).toBe(true);
   });
+  it("flags path-qualified shells in Kotlin ProcessBuilder but allows plain tools", () => {
+    const dir = makeProject("vs-lint-kt-shellpath-", {
+      "src/main/kotlin/App.kt": [
+        '// spec/app.md, "Story: Run"',
+        "/** Shell escapes. */",
+        "fun danger(cmd: String) {",
+        '    ProcessBuilder("/bin/sh", "-c", cmd).start()',
+        '    ProcessBuilder(listOf("/bin/bash", "-c", cmd)).start()',
+        '    ProcessBuilder("cmd.exe", "/c", cmd).start()',
+        '    ProcessBuilder("C:\\\\Windows\\\\System32\\\\cmd.exe", "/c", cmd).start()',
+        '    ProcessBuilder("/usr/bin/git", "status").start()',
+        '    ProcessBuilder("git", "status").start()',
+        "}",
+      ].join("\n"),
+    });
+    const res = lintPolyglotOwner(dir, "kotlin");
+    const unsafe = res.issues.filter((i) => i.rule === "kotlin/unsafe");
+    expect(unsafe.map((i) => i.line)).toEqual([4, 5, 6, 7]);
+  });
 });
 
 describe("checkPolyglotTestFiles on Solidity", () => {
