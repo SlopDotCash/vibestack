@@ -254,6 +254,8 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   const stringKeys = await lint("string-keys.tsx", eslint, 'const s = { "background-color": "red", "color": "blue" }\nexport const A = () => <div style={s} />\n')
   expect(stringKeys.map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId])).toEqual([[1, literal], [1, literal]])
 
+  const kebabShadow = await lint("kebab-shadow.tsx", eslint, 'const s = { "box-shadow": "0 0 4px red", "text-shadow": "0 1px #fff", "text-decoration": "underline blue", "column-rule": "1px solid green" }\nexport const A = () => <div style={s} />\n')
+  expect(kebabShadow.map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId])).toEqual([[1, literal], [1, literal], [1, literal], [1, literal]])
   const multilineGood = await lint("multiline-good.tsx", eslint, '/* eslint-disable-next-line design-system/no-literal-colors\n   -- brand SVG color\n */\nexport const B = () => <svg fill="#4f46e5" />\n')
   expect(multilineGood).toEqual([])
 
