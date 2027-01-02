@@ -153,12 +153,16 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
         "    // forge-lint: disable-next-line naming -- ABI spec match",
         "    function bad(address payable target) external {",
         "        assembly { mstore(0, 1) }",
+        '        assembly ("memory-safe") { mstore(0, 2) }',
+        '        assembly "evm" ( ".gas" ) { mstore(0, 3) }',
         "        unchecked { uint256 x = 1 + 1; }",
         "        target.call{value: 1}(\"\");",
         "    }",
         "    function ok(address payable target) external {",
         "        // @audit safe bounded counter",
         "        unchecked { uint256 x = 1 + 1; }",
+        "        // @audit safe bounded store",
+        '        assembly ("memory-safe") { mstore(0, 4) }',
         "        (bool sent, ) = target.call{value: 1}(\"\");",
         "        require(sent);",
         "    }",
@@ -184,7 +188,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
     expect(res.issues.some((i) => i.file.startsWith("lib/"))).toBe(false);
     expect(res.issues.filter((i) => i.rule === "solidity/comments").length).toBe(1);
     expect(res.issues.filter((i) => i.rule === "solidity/disable-directives").length).toBe(4);
-    expect(res.issues.filter((i) => i.rule === "solidity/assembly").length).toBe(1);
+    expect(res.issues.filter((i) => i.rule === "solidity/assembly").length).toBe(3);
     expect(res.issues.filter((i) => i.rule === "solidity/unchecked").length).toBe(1);
     expect(res.issues.filter((i) => i.rule === "solidity/unchecked-call").length).toBe(1);
     expect(res.issues.filter((i) => i.rule === "solidity/hardcoded-private-key").length).toBe(1);
