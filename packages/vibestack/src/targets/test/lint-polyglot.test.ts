@@ -321,6 +321,30 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
     const okRes = lintPolyglotOwner(okDir, "kotlin");
     expect(okRes.ok, JSON.stringify(okRes.issues)).toBe(true);
   });
+  it("sees policy violations inside Swift and Kotlin string interpolation, not string text", () => {
+    const swiftDir = makeProject("vs-lint-swift-interp-", {
+      "Sources/App.swift": [
+        "func label(opt: Int?) -> String {",
+        '    let bad = "\\(opt!)"',
+        '    let text = "opt! and \\(opt)!"',
+        "    return bad + text",
+        "}",
+      ].join("\n"),
+    });
+    const swiftRes = lintPolyglotOwner(swiftDir, "swift");
+    expect(swiftRes.issues.filter((i) => i.rule === "swift/force-unwrap").map((i) => i.line)).toEqual([2]);
+    const kotlinDir = makeProject("vs-lint-kt-interp-", {
+      "src/main/kotlin/App.kt": [
+        "fun label(opt: Int?): String {",
+        '    val bad = "${opt!!}"',
+        '    val text = "opt!! and ${opt}!!"',
+        "    return bad + text",
+        "}",
+      ].join("\n"),
+    });
+    const kotlinRes = lintPolyglotOwner(kotlinDir, "kotlin");
+    expect(kotlinRes.issues.filter((i) => i.rule === "kotlin/force-unwrap").map((i) => i.line)).toEqual([2]);
+  });
 });
 
 describe("checkPolyglotTestFiles on Solidity", () => {
