@@ -208,7 +208,7 @@ export function fileStamp(file: string, follow = true): string {
 }
 
 export const hashFileBytes = (file: string) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const SKIPPED_DOC_NAME = /^(?:README|CHANGELOG|HISTORY|CONTRIBUTING|AUTHORS|NOTICE|LICENSE|LICENCE|COPYING)(?:\.[^.]*)?$/i;
+const SKIPPED_DOC_NAME = /^(?:README|CHANGELOG|HISTORY|CONTRIBUTING|AUTHORS|NOTICE|LICENSE|LICENCE|COPYING)(?:\.(?:txt|md|markdown|rst|adoc|html?))?$/i;
 export const isSkippedToolFile = (pkgName: string, entryName: string) =>
   /\.map$/i.test(entryName)
   || /\.md$/i.test(entryName)
