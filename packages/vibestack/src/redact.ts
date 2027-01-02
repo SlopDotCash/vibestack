@@ -54,6 +54,21 @@ const SECRET_QUERY_EXACT = new Set([
   "x-amz-credential",
   "x-amz-security-token",
   "code",
+  "csrf",
+  "csrf_token",
+  "xsrf",
+  "xsrf_token",
+  "_csrf",
+  "otp",
+  "totp",
+  "session",
+  "session_id",
+  "sessionid",
+  "session_key",
+  "auth_code",
+  "verification_code",
+  "mfa_code",
+  "one_time_code",
 ]);
 
 const SAFE_TELEMETRY_KEYS = new Set([
@@ -120,7 +135,7 @@ const SOLANA_KEYPAIR_CONTEXT_RE = /(?:keypair|secret|private)/i;
 
 const INLINE_ABSOLUTE_URL_RE = /\b(?:https?|wss?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp|ldaps?|smtps?):\/\/[^\s"'`<>()]+/gi;
 const INLINE_SECRET_PARAM_RE =
-  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|code)=([^&#\s"'`<>]+)/gi;
+  /([?&#])(key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|client[_-]?secret|sig|signature|password|passwd|auth[_-]?code|auth|credential|x-amz-signature|x-amz-credential|x-amz-security-token|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|_csrf|otp|totp|session(?:[_-]?(?:id|key))?|sessionid|verification[_-]?code|mfa[_-]?code|one[_-]?time[_-]?code|code)=([^&#\s"'`<>]+)/gi;
 
 const VALID_VOLATILE_KINDS = new Set<string>([
   "uuid",
